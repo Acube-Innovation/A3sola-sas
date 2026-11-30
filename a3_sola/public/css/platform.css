@@ -4096,6 +4096,28 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 .a3s-pkg__chip { display: inline-block; padding: 0.1rem 0.55rem; border-radius: var(--radius-pill); font-size: 0.75rem; font-weight: 600;
 	background: rgba(42, 51, 66, 0.06); color: var(--color-text-muted); }
 .a3s-pkg__chip.is-set { background: rgba(40, 200, 64, 0.12); color: #1a7f2e; }
+.a3s-pkg__chip.is-missing { background: rgba(247, 144, 9, 0.12); color: #93370d; }
+.a3s-cat__table .a3s-pkg__chip { white-space: nowrap; }
+
+/* Items, Bundles and BOMs (admin): the editors' item lines, facts and links. */
+.a3s-cat__lead { margin: -0.4rem 0 1rem; }
+[data-papers-note][hidden] { display: none; }
+.a3s-cat__lines { display: grid; gap: 0.5rem; }
+.a3s-cat__line { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 4.5rem 2rem; gap: 0.6rem; align-items: center; }
+.a3s-cat__line > * { min-width: 0; }
+.a3s-cat__line--head { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-muted); }
+.a3s-cat__line .a3s-field { gap: 0; }
+.a3s-cat__unit { font-size: 0.875rem; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a3s-cat__add { margin-top: 0.9rem; justify-self: start; }
+.a3s-cat__facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 0; font-size: 0.875rem; }
+.a3s-cat__facts b { display: block; font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-muted); }
+.a3s-cat__links { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.6rem; }
+.a3s-cat__check { align-self: end; }
+.a3s-cat__check .a3s-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
+@media (max-width: 640px) {
+	.a3s-cat__line { grid-template-columns: minmax(0, 1fr) 5.5rem 2rem; }
+	.a3s-cat__line .a3s-cat__unit, .a3s-cat__line--head > :nth-child(3) { display: none; }
+}
 .a3s-pkg__headacts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .a3s-pkg__tabs { margin-bottom: 1rem; }
 /* The desk form's ten tabs, all in sight: they wrap rather than scroll. */

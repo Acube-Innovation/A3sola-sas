@@ -491,32 +491,60 @@ def _squash(file_name):
 	return (file_name or "").lower().replace(" ", "").replace("_", "").replace("-", "")
 
 
-def _is_datasheet(file_name):
+#: The types Administration > Items files an Item's papers under (api/portal_catalog.PAPER_TYPES).
+DATASHEET_TYPE = "Data Sheet"
+CERTIFICATE_TYPE = "Test Certificate"
+
+
+def _is_datasheet(file_name, doc_type=None):
+	"""A data sheet: filed as one on the Items page, else named so."""
+	if doc_type:
+		return doc_type == DATASHEET_TYPE
 	return "datasheet" in _squash(file_name)
 
 
-def _is_certificate(file_name):
-	"""A BIS licence, its renewal, an added-models letter or an IEC test certificate: named
-	certificate, licence, renewal, BIS or IEC - and not a data sheet."""
+def _is_certificate(file_name, doc_type=None):
+	"""A BIS licence, its renewal, an added-models letter or an IEC test certificate: filed as a
+	Test Certificate on the Items page, else named certificate, licence, renewal, BIS or IEC - and
+	not a data sheet."""
+	if doc_type:
+		return doc_type == CERTIFICATE_TYPE
 	name = (file_name or "").lower()
 	return not _is_datasheet(file_name) and (
 		any(word in _squash(file_name) for word in ("certificate", "licence", "license", "renewal"))
 		or bool(re.search(r"(^|[^a-z])(bis|iec)([^a-z]|$)", name)))
 
 
+def inverter_items(models):
+	"""The inverter Items of these Inverter Models: an Item whose Model is one (Administration >
+	Items), or a package's inverter row pairing the model with its Item."""
+	if not models:
+		return []
+	items = frappe.get_all("Item", filters={"model": ["in", models]}, pluck="name")
+	items += frappe.get_all("Solar Package Inverter", filters={"inverter_model": ["in", models],
+		"inverter_item": ["is", "set"]}, pluck="inverter_item", distinct=True)
+	return list(dict.fromkeys(items))
+
+
 def component_files(inst, kind, match, every=False):
-	"""Files attached to the job's panel items ("panel") or inverter models ("inverter") whose
-	name `match`es: the newest per item, or all of them with `every`."""
+	"""Files attached to the job's panel items ("panel") or its inverters - their Inverter Models
+	and their Items ("inverter") - that `match` by document type, else by name: the newest per
+	record, or all of them with `every`."""
 	if kind == "inverter":
-		owners = [("Inverter Model", r.inverter_model) for r in inst.get("inverters") or [] if r.inverter_model]
+		# The row's own model; the package's only where the row names none.
+		models = list(dict.fromkeys(r.inverter_model or r.get("package_model") for r in inst.get("inverters") or []
+			if r.inverter_model or r.get("package_model")))
+		owners = [("Inverter Model", m) for m in models] + [("Item", i) for i in inverter_items(models)]
 	else:
 		owners = [("Item", r.panel_item) for r in inst.get("panels") or [] if r.panel_item]
 	files, seen = [], set()
 	for doctype, name in dict.fromkeys(owners):
 		for f in frappe.get_all("File", filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0},
-				fields=["file_url", "file_name"], order_by="creation desc"):
+				fields=["file_url", "file_name", "a3s_document_type"], order_by="creation desc"):
+			# A file typed on the Items page is matched by its type; an untyped one by its name.
+			doc_type = f.a3s_document_type if f.a3s_document_type in (DATASHEET_TYPE, CERTIFICATE_TYPE, "Warranty Card", "Other") else None
 			# One certificate covering two of the job's panels (550 and 565 Wp) is listed once.
-			if match(f.file_name) and f.file_url not in seen:
+			if match(f.file_name, doc_type) and f.file_url not in seen:
 				seen.add(f.file_url)
 				files.append({"label": f.file_name if every else name, "url": f.file_url})
 				if not every:
