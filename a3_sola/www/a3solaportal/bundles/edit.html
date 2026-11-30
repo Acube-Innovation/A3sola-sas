@@ -1,0 +1,49 @@
+{% extends "templates/portal_shell.html" %}
+
+{#- One Product Bundle: its details, then the items in it with their quantities (portal_kit_edit.js). -#}
+{% block portal_content %}
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">{{ page_name }}</h2>
+		<p class="a3s-main__sub">{% if data.name %}{{ data.name }}{% else %}Name the bundle, then add the items that go in it.{% endif %}</p>
+	</div>
+	<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/bundles">&larr; Back to bundles</a>
+</div>
+
+<form class="a3s-edit a3s-edit--single" data-kit-form novalidate>
+	<div class="a3s-edit__main">
+		<section class="a3s-card a3s-edit__card">
+			<h3 class="a3s-edit__card-title">Bundle</h3>
+			<div class="a3s-form__grid" data-kit-fields></div>
+		</section>
+		<section class="a3s-card a3s-edit__card">
+			<h3 class="a3s-edit__card-title">Items in the bundle <span class="a3s-edit__toggle-count" data-kit-count></span></h3>
+			<p class="a3s-field__hint a3s-cat__lead">Each item with how many go into one bundle. A bundle cannot hold another bundle.</p>
+			<div class="a3s-cat__lines" role="table" aria-label="Items and quantities">
+				<div class="a3s-cat__line a3s-cat__line--head" role="row">
+					<span role="columnheader">Item</span><span role="columnheader">Quantity</span><span role="columnheader">Unit</span>
+					<span role="columnheader"><span class="a3s-sr-only">Remove</span></span>
+				</div>
+				<div data-kit-rows role="rowgroup"></div>
+			</div>
+			<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm a3s-cat__add" data-kit-add>
+				<span aria-hidden="true">+</span><span>Add item</span>
+			</button>
+		</section>
+		<div class="a3s-form__actions">
+			<button type="submit" class="a3s-btn a3s-btn--primary" data-save>
+				<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg><span>{{ "Save changes" if data.name else "Create bundle" }}</span>
+			</button>
+			<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/bundles">Cancel</a>
+			<p class="a3s-attach__status" data-status role="status" aria-live="polite" hidden></p>
+		</div>
+	</div>
+</form>
+
+<script type="application/json" id="a3s-kit-data" data-kit="bundles">{{ data | tojson }}</script>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_combo.js?v={{ a3s_asset_version('js/portal_combo.js') }}"></script>
+<script src="/assets/a3_sola/js/portal_kit_edit.js?v={{ a3s_asset_version('js/portal_kit_edit.js') }}"></script>
+{% endblock %}

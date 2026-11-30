@@ -51,6 +51,9 @@ OFFERED = {
 		# What the bank asks for the loan (Jan Samarth), and the site as it is before the work.
 		"Income Tax Return", "Land Tax Receipt", "Building Tax Receipt", "Pre-Installation Photo"),
 	"Portal Application": ("PM Surya Ghar Acknowledgement", "Feasibility Report", "E-Token", "Net Meter Agreement"),
+	# A panel's, inverter's or meter's papers (Administration > Items): Form 2 and Form 3 take the
+	# data sheet and the BIS/IEC test certificates from here (api/portal_tasks.component_files).
+	"Item": ("Data Sheet", "Test Certificate", "Warranty Card", "Other"),
 }
 
 

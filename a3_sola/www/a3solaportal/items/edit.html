@@ -1,0 +1,70 @@
+{% extends "templates/portal_shell.html" %}
+
+{#- One Item: its details and specification on the left (portal_item_edit.js), its papers on the
+    right - the Attachments card, for a panel, an inverter or a meter once it is saved. -#}
+{% block portal_content %}
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">{{ page_name }}</h2>
+		<p class="a3s-main__sub">{% if data.name %}{{ data.name }} &middot; {{ data["values"].item_group }}{% else %}Name it, choose its group and unit, then save. Papers can be attached once it is saved.{% endif %}</p>
+	</div>
+	<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/items">&larr; Back to items</a>
+</div>
+
+<div class="a3s-edit">
+	<form class="a3s-edit__main" data-item-form novalidate>
+		<section class="a3s-card a3s-edit__card">
+			<h3 class="a3s-edit__card-title">Item</h3>
+			<div class="a3s-form__grid" data-item-fields></div>
+		</section>
+		<section class="a3s-card a3s-edit__card" data-spec-card>
+			<h3 class="a3s-edit__card-title" data-spec-title>Specification</h3>
+			<div class="a3s-form__grid" data-spec-fields></div>
+		</section>
+		<div class="a3s-form__actions">
+			<button type="submit" class="a3s-btn a3s-btn--primary" data-save>
+				<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg><span>{{ "Save changes" if data.name else "Create item" }}</span>
+			</button>
+			<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/items">Cancel</a>
+			<p class="a3s-attach__status" data-status role="status" aria-live="polite" hidden></p>
+		</div>
+	</form>
+
+	<aside class="a3s-edit__side">
+		{%- if data.name and data.kind %}
+		{%- with att_doctype="Item", att_name=data.name %}{%- include "templates/includes/portal_attachments.html" %}{% endwith %}
+		{%- endif %}
+		{#- Papers wait for a saved panel, inverter or meter; this card says so, and the script
+		    shows it as soon as the group chosen is one of them. -#}
+		<section class="a3s-card a3s-edit__card" data-papers-note{% if data.name and data.kind %} hidden{% endif %}>
+			<h3 class="a3s-edit__card-title">Papers</h3>
+			<p class="a3s-field__hint" data-papers-text>
+				{%- if data.kind %}Save the item first, then attach its data sheet, test certificate and warranty card here.
+				{%- else %}Panels, inverters and meters keep their data sheet, test certificate and warranty card here. Choose one of their groups to add them.{% endif %}
+			</p>
+		</section>
+		{%- if data.name %}
+		<section class="a3s-card a3s-edit__card">
+			<h3 class="a3s-edit__card-title">Bundle and BOM</h3>
+			<ul class="a3s-cat__links">
+				{%- if data.is_bundle %}
+				<li><a class="a3s-textlink" href="/a3solaportal/bundles/edit?name={{ data.name | urlencode }}">Open its bundle</a></li>
+				{%- endif %}
+				{%- if data.default_bom %}
+				<li><a class="a3s-textlink" href="/a3solaportal/boms/edit?name={{ data.default_bom | urlencode }}">Open its BOM ({{ data.default_bom }})</a></li>
+				{%- else %}
+				<li><a class="a3s-textlink" href="/a3solaportal/boms/edit?item={{ data.name | urlencode }}">Make a BOM for this item</a></li>
+				{%- endif %}
+			</ul>
+		</section>
+		{%- endif %}
+	</aside>
+</div>
+
+<script type="application/json" id="a3s-item-data">{{ data | tojson }}</script>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_combo.js?v={{ a3s_asset_version('js/portal_combo.js') }}"></script>
+<script src="/assets/a3_sola/js/portal_item_edit.js?v={{ a3s_asset_version('js/portal_item_edit.js') }}"></script>
+{% endblock %}

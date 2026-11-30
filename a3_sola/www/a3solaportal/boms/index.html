@@ -1,0 +1,45 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">BOMs</h2>
+		<p class="a3s-main__sub">What an item is built from. Saving a change makes a new version and switches the old one off.</p>
+	</div>
+	<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/boms/edit">
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-ledger"></use></svg>
+		<span>New BOM</span>
+	</a>
+</div>
+
+<div class="a3s-users__bar">
+	<div class="a3s-ce-tabs" role="tablist" aria-label="BOM status" data-cat-tabs>
+		{%- for value, label in [("active", "Active"), ("off", "Switched off"), ("", "All")] %}
+		<button type="button" role="tab" data-tab="{{ value }}" aria-selected="{{ 'true' if loop.first else 'false' }}">
+			<span>{{ label }}</span><span class="a3s-ce-tabs__n" data-count="{{ value }}">0</span>
+		</button>
+		{%- endfor %}
+	</div>
+	<input class="a3s-toolbar__search a3s-users__search" type="search" placeholder="Search BOM or item" aria-label="Search BOMs" data-cat-search>
+</div>
+
+<p class="a3s-attach__status" data-page-status role="status" aria-live="polite" hidden></p>
+
+<div class="a3s-card a3s-tablewrap">
+	<table class="a3s-table a3s-cat__table">
+		<thead><tr><th>BOM</th><th class="a3s-table__num">Lines</th><th class="a3s-table__num">Cost</th><th>Status</th><th>Used by</th><th><span class="a3s-sr-only">Actions</span></th></tr></thead>
+		<tbody data-cat-rows></tbody>
+	</table>
+	<div class="a3s-empty" data-cat-empty hidden>
+		<span class="a3s-empty__icon"><svg class="a3s-ic a3s-ic--lg" aria-hidden="true"><use href="#ic-ledger"></use></svg></span>
+		<h3 class="a3s-empty__title">No BOMs yet</h3>
+		<p class="a3s-empty__text">Create the first one and it will appear here.</p>
+	</div>
+</div>
+
+<script type="application/json" id="a3s-catalog-data" data-catalog="boms">{{ data | tojson }}</script>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_catalog.js?v={{ a3s_asset_version('js/portal_catalog.js') }}"></script>
+{% endblock %}

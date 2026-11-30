@@ -747,6 +747,8 @@ Each page has **one self-contained script**: an IIFE in `"use strict"` mode, wit
 | `a3_sola/public/js/portal_project_board.js` | The best reference for `call`, `esc` and `modal` |
 | `a3_sola/public/js/portal_record_edit.js` | Form save, status and busy-button pattern |
 | `a3_sola/public/js/portal_supplier_bill.js` | A full task page: upload, read, edit tables, modals |
+| `a3_sola/public/js/portal_kit_edit.js` | Item lines (`.a3s-cat__line`): a searchable item, quantity and unit per line, "+ Add item" and × remove. Lines are grid rows, not a table, so each line's dropdown is never clipped |
+| `a3_sola/public/js/portal_catalog.js` | One list script for several admin lists (Items, Bundles, BOMs): tabs with counts, filters, search and row actions |
 
 **Known quirks** (don't copy them as rules):
 - `.a3s-badge` is defined twice in `platform.css` (around lines 282 and 1615). The later definition wins.
