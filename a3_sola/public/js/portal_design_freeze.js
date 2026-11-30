@@ -192,8 +192,7 @@
 
 		/* Freeze last, under everything it settles. */
 		if (s.can_freeze) {
-			html += '<div class="a3s-dsgn__freeze"><div class="a3s-form__actions"><button type="button" class="a3s-btn a3s-btn--primary" data-act="freeze">FREEZE DESIGN</button></div>' +
-				'<p class="a3s-field__hint">Freezing keeps the ' + (structural ? "structure BOM" : "material BOM") + ' above on the project and completes the task. Everything here stays changeable afterwards.</p></div>';
+			html += '<div class="a3s-dsgn__freeze"><div class="a3s-form__actions"><button type="button" class="a3s-btn a3s-btn--primary" data-act="freeze">FREEZE DESIGN</button></div></div>';
 		}
 		/* No Procurement card: the procurement tasks are on the project's board, and the draft ones
 		   still follow the BOMs above (api/design_freeze.refresh_procurement). */
@@ -282,8 +281,12 @@
 				.catch(function (err) { setStatus(err.message, "error"); });
 		}
 		if (act.dataset.act === "freeze") {
+			// One freeze at a time: a second click would only queue behind the first.
+			if (act.disabled) return;
+			act.disabled = true;
 			setStatus("Freezing…");
-			call("freeze").then(function (s) { apply(s, "Design frozen."); }).catch(function (err) { setStatus(err.message, "error"); });
+			call("freeze").then(function (s) { apply(s, "Design frozen."); })
+				.catch(function (err) { act.disabled = false; setStatus(err.message, "error"); });
 		}
 	});
 

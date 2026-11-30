@@ -480,11 +480,13 @@ def _make_job_bom(inst, bom_field, base, items):
 		"is_default": 0,
 		"project": inst.get("project"),
 		"items": items,
+		# Inserted submitted: BOM.validate - a price and item lookup per line - runs once,
+		# not again on a separate submit (it was over half the queries of a design freeze).
+		"docstatus": 1,
 	})
 	if base:
 		bom.update({k: v for k, v in frappe.db.get_value("BOM", base, ["rm_cost_as_per", "buying_price_list"], as_dict=True).items() if v})
 	bom.insert(ignore_permissions=True)
-	bom.submit()
 	# ERPNext makes the first BOM of an item its default; a job's own BOM is never anyone's default.
 	if frappe.db.get_value("BOM", bom.name, "is_default"):
 		frappe.db.set_value("BOM", bom.name, "is_default", 0)
