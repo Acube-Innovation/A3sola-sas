@@ -400,12 +400,15 @@ def release_dangling_links(installation, save=False):
 		row.task_document = None
 		if row.status == "In Progress":
 			row.status = "Pending"
-	for reg in inst.documents:
-		if reg.source_doctype and reg.source_document and not (
-			frappe.db.exists("DocType", reg.source_doctype) and frappe.db.exists(reg.source_doctype, reg.source_document)
-		):
+	# A register row or the loan pointer naming a cancelled document is let go of too: Frappe
+	# refuses to save a link to one, and cancelling (or deleting) the loan saves this job.
+	# The generated-document log too: its row keeps the document and file, only the pointer goes.
+	for reg in list(inst.get("documents") or []) + list(inst.get("generated_documents") or []):
+		if reg.source_doctype and reg.source_document and _gone_or_cancelled(reg.source_doctype, reg.source_document):
 			reg.source_doctype = None
 			reg.source_document = None
+	if inst.get("loan_application") and _gone_or_cancelled("Loan Application", inst.loan_application):
+		inst.loan_application = None
 	if released and save:
 		inst.flags.ignore_validate_update_after_submit = True
 		inst.save(ignore_permissions=True)
@@ -415,6 +418,13 @@ def release_dangling_links(installation, save=False):
 			_("Task document(s) no longer exist and were unlinked: {0}").format("; ".join(released)),
 		)
 	return released
+
+
+def _gone_or_cancelled(doctype, name):
+	if not frappe.db.exists("DocType", doctype):
+		return True
+	status = frappe.db.get_value(doctype, name, "docstatus")
+	return status is None or cint(status) == 2
 
 
 def _release(row):
