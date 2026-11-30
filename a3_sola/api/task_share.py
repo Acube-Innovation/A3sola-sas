@@ -120,7 +120,8 @@ def share_links(installation, task_code, urls):
 def _file_name(name, url):
 	path = urlsplit(url).path
 	if path.startswith("/api/method/"):
-		return "{0}.pdf".format(name)
+		# The site photo prints as a picture; every other paper as a PDF.
+		return "{0}.{1}".format(name, "jpg" if path.endswith("site_photo_print.image") else "pdf")
 	return path.rsplit("/", 1)[-1] or name
 
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Acube Innovations and contributors
 # For license information, please see license.txt
 """The National Portal's acknowledgement read into the Portal Registration task (api/portal_ack),
-and the task's Applied By starting as the person it is assigned to."""
+and the task's Applied By starting as the person completing it."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -35,19 +35,16 @@ class TestPortalAck(FrappeTestCase):
 	def test_another_document_is_not_read(self):
 		self.assertFalse(portal_ack.is_acknowledgement("Digital Sanction for your application"))
 
-	def test_applied_by_starts_as_the_tasks_assignee(self):
+	def test_applied_by_starts_as_the_one_completing_the_task(self):
 		from a3_sola.www.a3solaportal.collections import task_source
 
 		inst = frappe.db.get_value("Installation Stage Log", {"stage_code": "NPA", "parenttype": "Solar Installation",
 			"task_document": ["is", "not set"]}, "parent")
 		if not inst:
 			self.skipTest("No project with an open NPA task.")
+		# Even with someone else assigned, the one filling it in applied.
 		someone = frappe.db.get_value("User", {"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]})
 		frappe.db.delete("Installation Task Assignee", {"parent": inst, "stage_code": "NPA"})
 		frappe.get_doc({"doctype": "Installation Task Assignee", "parent": inst, "parenttype": "Solar Installation",
 			"parentfield": "task_assignees", "stage_code": "NPA", "user": someone, "idx": 99}).db_insert()
-		self.assertEqual(task_source("portal-applications", inst, "NPA").get("applied_by"), someone)
-		# Nobody assigned: the one filling it in.
-		frappe.db.delete("Installation Task Assignee", {"parent": inst, "stage_code": "NPA"})
-		frappe.db.set_value("Installation Stage Log", {"parent": inst, "stage_code": "NPA"}, "assigned_to", None)
 		self.assertEqual(task_source("portal-applications", inst, "NPA").get("applied_by"), "Administrator")

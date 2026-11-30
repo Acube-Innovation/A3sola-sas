@@ -195,6 +195,9 @@ def create_solar_installation(sales_order):
 			"project_manager": frappe.session.user,
 		}
 	)
+	# What the customer's earlier records already know, where the order did not say: the survey
+	# the design was made from, the roof as surveyed, the customer's DISCOM ID.
+	fill_from_earlier(installation, consumer)
 	if installation.is_financed:
 		# The loan bank starts as the consumer's own; the quotation's lender, when named, stands.
 		for field, value in installation_lead.consumer_bank(installation.solar_consumer, installation.lender).items():
@@ -224,3 +227,23 @@ def create_solar_installation(sales_order):
 
 	kyc.register_for_installation(installation.name)
 	return installation.name
+
+
+def fill_from_earlier(installation, consumer):
+	"""Blank fields of a project taken from the customer's earlier records: its site survey (the
+	design's, else the customer's latest), the roof (the customer's, else the survey's, else the
+	design's) and the DISCOM ID. A value the project already has stays."""
+	design = frappe.db.get_value("Solar Design Estimate", installation.solar_design_estimate,
+		["site_survey", "roof_type"], as_dict=True) if installation.get("solar_design_estimate") else None
+	survey = (design and design.site_survey) or consumer.get("site_survey")
+	if survey and not frappe.db.exists("Site Survey", survey):
+		survey = None
+	values = {
+		"site_survey": survey,
+		"roof_type": consumer.get("roof_type") or (survey and frappe.db.get_value("Site Survey", survey, "roof_type"))
+			or (design and design.roof_type),
+		"discom_id": consumer.get("discom_id"),
+	}
+	for field, value in values.items():
+		if value and not installation.get(field):
+			installation.set(field, value)

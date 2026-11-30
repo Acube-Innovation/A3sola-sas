@@ -48,7 +48,9 @@ class LoanApplication(Document):
 		if not self.solar_installation:
 			return
 		for field, value in loan_defaults(self.solar_installation).items():
-			if value not in (None, "") and self.get(field) in (None, "", 0):
+			# The status moves on from Not Applied once the approval letter is in (approval_letter.loan_values).
+			blank = self.get(field) in (None, "", 0) or (field == "status" and self.get(field) == "Not Applied")
+			if value not in (None, "") and blank:
 				self.set(field, value)
 
 	def pull_survey_evidence(self):
@@ -249,7 +251,7 @@ def loan_defaults(installation):
 		)
 	survey = _survey_of(inst)
 	district = section.district or address.county or address.city
-	return {
+	values = {
 		"consumer_name": consumer.consumer_name or inst.get("consumer_name"),
 		"discom_consumer_id": inst.get("consumer_number") or consumer.consumer_number,
 		# The DISCOM ID is the section office's code - "Chalakudy - 5661" is 5661.
@@ -271,6 +273,15 @@ def loan_defaults(installation):
 		"quotation": inst.get("quotation"),
 		"project_cost_all_inclusive": inst.get("gross_contract_value"),
 	}
+	# The Digital Approval Letter on the Jan Samarth task: the branch's address, the loan's interest
+	# rate and tenure, the day it was applied for, and its status - where the job does not say.
+	from a3_sola.api import approval_letter
+
+	for field, value in approval_letter.loan_values(approval_letter.job_letter(inst.name)).items():
+		# The letter's Jan Samarth ID is the official one, over one typed on the job before it came.
+		if value not in (None, "") and (values.get(field) in (None, "", 0) or field == "jan_samarth_id"):
+			values[field] = value
+	return values
 
 
 def _jan_samarth_reference(installation):

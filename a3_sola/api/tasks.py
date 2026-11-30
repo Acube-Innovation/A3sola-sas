@@ -793,6 +793,33 @@ def complete_from_board(installation, task_code=None, remarks=None, confirmed=0)
 COMPLETED_ON_FIELDS = ("completed_on", "actual_completion_date", "actual_end_date")
 
 
+def sync_task_documents(inst):
+	"""Each completed task's document says Completed too, with its completion date: however the
+	task was completed - from its page, from the board, by a date its save filled in - the record
+	never stays Pending under a done task. Written directly (no save, which would sync back), and
+	only for this app's own task records still in draft whose status offers Completed - never an
+	ERPNext document (a Sales Order's status is ERPNext's own: To Deliver and Bill), nor a submitted
+	one, whose status its submission set."""
+	for row in inst.get("stages") or []:
+		if row.status != "Completed" or not (row.task_doctype and row.task_document):
+			continue
+		meta = frappe.get_meta(row.task_doctype)
+		if frappe.db.get_value("Module Def", meta.module, "app_name") != "a3_sola":
+			continue
+		status = meta.get_field("status")
+		if not status or "Completed" not in (status.options or "").split("\n"):
+			continue
+		current = frappe.db.get_value(row.task_doctype, row.task_document, ["status", "docstatus"], as_dict=True)
+		if not current or current.docstatus != 0:
+			continue
+		values = {} if current.status == "Completed" else {"status": "Completed"}
+		for field in COMPLETED_ON_FIELDS:
+			if meta.has_field(field) and not frappe.db.get_value(row.task_doctype, row.task_document, field):
+				values[field] = row.actual_completion_date or today()
+		if values:
+			frappe.db.set_value(row.task_doctype, row.task_document, values, update_modified=False)
+
+
 def missing_documents(inst, task_code):
 	"""The task's required documents (marked * on its Documents panel) still without a file."""
 	from a3_sola.api.portal_tasks import _panel
@@ -817,6 +844,9 @@ def complete_from_page(slug, name):
 	inst = frappe.get_doc("Solar Installation", installation)
 	row = _get_stage(inst, code)
 	if row.status in DONE:
+		# The task was completed already - by this page's own save (a date that completes it),
+		# or from the board: its document says so too.
+		sync_task_documents(inst)
 		return {"route": record_route("projects", inst.name), "already": 1}
 	if not may_complete(inst, code):
 		frappe.throw(_("Only the task's assignee or a manager can complete it."), frappe.PermissionError)

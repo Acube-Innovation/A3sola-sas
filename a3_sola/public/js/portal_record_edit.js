@@ -88,8 +88,14 @@
 	function prefill(root) {
 		Array.prototype.forEach.call(root.querySelectorAll("[data-prefill]:not([data-prefilled])"), function (el) {
 			el.setAttribute("data-prefilled", "1");
-			if (String(el.value || "").trim() !== "") return;
+			/* Blank - or still at the value that means "not yet" (a loan Not Applied: data-prefill-over). */
+			var v = String(el.value || "").trim();
+			var over = el.dataset.prefillOver;
+			if (v !== "" && !(el.type === "number" && Number(v) === 0) && v !== over && over !== "*") return;
+			if (v === el.dataset.prefill) return;
 			el.value = el.dataset.prefill;
+			/* A list shown as a searchable box (portal_combo_fields) shows the value it now holds. */
+			if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
 			var hint = el.parentNode.querySelector("[data-prefill-hint]");
 			if (hint) hint.hidden = false;
 		});

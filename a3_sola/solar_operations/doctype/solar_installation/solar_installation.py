@@ -376,6 +376,12 @@ class SolarInstallation(Document):
 		# the document that carries it out, and the job is In Progress from the order.
 		stages.recompute(self)
 
+	def on_update_after_submit(self):
+		# A completed task's own record says Completed too, however it was completed (api/tasks).
+		from a3_sola.api.tasks import sync_task_documents
+
+		sync_task_documents(self)
+
 	def before_update_after_submit(self):
 		"""Execution happens after submit, so the guards must run here too.
 

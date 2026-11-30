@@ -179,7 +179,9 @@ def get_document_context(installation, template=None, source=None):
 			"package": package,
 			"section": section,
 			"address": address,
-			"loan": loan,
+			# On the printed copy only: the sanction number, the Jan Samarth digital sanction's until
+			# the bank's own is entered (sanction_number).
+			"loan": _printed_loan(loan, inst),
 			"commissioning": commissioning,
 			"agreement": agreement,
 			"task": task,
@@ -1147,3 +1149,23 @@ def _installations_for(doc):
 			"Solar Installation", filters={"company": doc.name, "docstatus": ["<", 2]}, pluck="name"
 		)
 	return []
+
+
+def sanction_number(loan, inst=None):
+	"""The loan's sanction number as the bank's papers print it: the bank's own (Loan Sanction No),
+	else the job's, else the Jan Samarth digital sanction's - "Digital Sanction for your
+	application : ANS-SOLAR-…" on the approval letter, the sanction the loan has until the bank's."""
+	if not loan:
+		return ""
+	return (loan.get("loan_sanction_no") or (inst.get("loan_sanction_no") if inst else None)
+		or loan.get("jan_samarth_id") or (inst.get("jan_samarth_id") if inst else None) or "")
+
+
+def _printed_loan(loan, inst):
+	"""A copy of the loan to print from, its sanction number filled (sanction_number) - never the
+	record itself, which may be saved after the print."""
+	if not loan:
+		return loan
+	copy = frappe._dict(loan.as_dict())
+	copy.loan_sanction_no = sanction_number(loan, inst)
+	return copy

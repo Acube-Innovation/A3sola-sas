@@ -43,6 +43,12 @@ from a3_sola.api.settings import get_value
 #   map            target fieldname -> source fieldname, or a tuple of source fieldnames
 #                  meaning "the first of these that has a value"
 #   defaults       target fieldname -> a literal, used only when the map produced nothing
+#   upstream       target fieldname -> "Doctype.field" (or a tuple of them, first set wins),
+#                  read from the customer's other records - its lead, customer, survey, design
+#                  - when the source itself does not hold it (UPSTREAM). Used only where the map
+#                  produced nothing; a Select takes only a value it offers, through `convert`.
+#   convert        target fieldname -> {value: target value}, for a Select whose choices are
+#                  worded differently on the record it is read from
 #   card_*         what the card shows once the step is done
 #   needs_setting  an A3 Sola Settings check that must be on for the step to be offered
 #   kind_label     what the card calls the target, where the portal's name for it is not
@@ -84,6 +90,8 @@ CHAIN = {
 				"company": "company",
 				"customer": "customer",
 				"lead": "name",
+				# The dealer who brought the lead brings the customer.
+				"dealer": "a3s_dealer",
 				# Where the lead is is where the plant usually goes.
 				"site_city": "city",
 				"site_district": "district",
@@ -172,6 +180,14 @@ CHAIN = {
 				"roof_type": "roof_type",
 				"company": "company",
 			},
+			"upstream": {
+				# What the customer's lead and survey already say about the plant.
+				"subsidy_scheme": "Lead.subsidy_scheme",
+				"building_type": "Site Survey.building_type",
+				"system_type": "Site Survey.system_type",
+				"subsidy_option": "Site Survey.subsidy_option",
+			},
+			"convert": {"building_type": {"Residential": "Residence Building", "Commercial": "Commercial Building"}},
 		},
 	],
 	"Solar Consumer": [
@@ -244,6 +260,14 @@ CHAIN = {
 				"roof_type": "roof_type",
 				"company": "company",
 			},
+			"upstream": {
+				# What the customer's lead and survey already say about the plant.
+				"subsidy_scheme": "Lead.subsidy_scheme",
+				"building_type": "Site Survey.building_type",
+				"system_type": "Site Survey.system_type",
+				"subsidy_option": "Site Survey.subsidy_option",
+			},
+			"convert": {"building_type": {"Residential": "Residence Building", "Commercial": "Commercial Building"}},
 		},
 	],
 	"Site Survey": [
@@ -263,7 +287,13 @@ CHAIN = {
 				"roof_type": "roof_type",
 				"additional_civil_cost": "additional_civil_cost",
 				"company": "company",
+				# The survey's own answers about the plant.
+				"building_type": "building_type",
+				"system_type": "system_type",
+				"subsidy_option": "subsidy_option",
 			},
+			"upstream": {"subsidy_scheme": "Lead.subsidy_scheme"},
+			"convert": {"building_type": {"Residential": "Residence Building", "Commercial": "Commercial Building"}},
 		},
 	],
 	"Solar Design Estimate": [
@@ -306,6 +336,10 @@ CHAIN = {
 				"email_id": "email_id",
 				"company": "company",
 			},
+			"upstream": {
+				"site_survey": ("Solar Design Estimate.site_survey", "Solar Consumer.site_survey"),
+				"district": ("Solar Consumer.site_district", "Solar Consumer.permanent_district", "Lead.district"),
+			},
 		},
 	],
 	"Solar Proposal": [
@@ -323,6 +357,11 @@ CHAIN = {
 				"solar_consumer": "solar_consumer",
 				"solar_design_estimate": "solar_design_estimate",
 				"company": "company",
+			},
+			"upstream": {
+				"solar_package": "Solar Design Estimate.solar_package",
+				"territory": "Lead.territory",
+				"source": "Lead.source",
 			},
 		},
 	],
@@ -459,18 +498,77 @@ def mapped_values(step, doc):
 				out[df.fieldname] = value
 		return out
 	for target_field, source in (step.get("map") or {}).items():
-		if not meta.get_field(target_field) and target_field != "name":
+		df = meta.get_field(target_field)
+		if not df and target_field != "name":
 			continue
 		sources = source if isinstance(source, tuple) else (source,)
 		for source_field in sources:
 			value = doc.name if source_field == "name" else doc.get(source_field)
+			value = (step.get("convert") or {}).get(target_field, {}).get(value, value)
+			if df and df.fieldtype == "Select" and value not in (df.options or "").split("\n"):
+				continue  # a choice the new record does not offer
 			if value not in (None, "", 0):
 				out[target_field] = value
 				break
+	if step.get("upstream"):
+		_fill_upstream(step, meta, doc, out)
 	for target_field, value in (step.get("defaults") or {}).items():
 		if meta.get_field(target_field) and not out.get(target_field):
 			out[target_field] = value
 	return out
+
+
+#: How a record names the customer's other records: {doctype: (fields that may hold it)}.
+UPSTREAM = {
+	"Solar Consumer": ("solar_consumer",),
+	"Lead": ("lead",),
+	"Site Survey": ("site_survey",),
+	"Solar Design Estimate": ("solar_design_estimate", "design_estimate"),
+}
+
+
+#: Fields that link an Indian District record.
+DISTRICT_SOURCES = ("Solar Consumer.site_district", "Solar Consumer.permanent_district", "Lead.district")
+
+
+def _related(doc, out):
+	"""The customer's records the new one belongs to - its lead, customer, survey and design -
+	as the source and the values carried so far name them, each read only where the person may."""
+	found = {doc.doctype: doc}
+	queue = [out, doc]
+	while queue:
+		holder = queue.pop(0)
+		for doctype, fields in UPSTREAM.items():
+			if doctype in found:
+				continue
+			name = next((holder.get(f) for f in fields if holder.get(f)), None)
+			if name and frappe.db.exists(doctype, name) and frappe.has_permission(doctype, "read", name):
+				found[doctype] = frappe.get_doc(doctype, name)
+				queue.append(found[doctype])
+	return found
+
+
+def _fill_upstream(step, meta, doc, out):
+	"""Each `upstream` field the map left blank, from the first of the customer's records that has it."""
+	related = None
+	for target_field, sources in step["upstream"].items():
+		df = meta.get_field(target_field)
+		if not df or out.get(target_field) not in (None, "", 0):
+			continue
+		if related is None:
+			related = _related(doc, out)
+		for source in sources if isinstance(sources, tuple) else (sources,):
+			doctype, field = source.split(".", 1)
+			value = related[doctype].get(field) if doctype in related else None
+			value = (step.get("convert") or {}).get(target_field, {}).get(value, value)
+			if df.fieldtype == "Select" and value not in (df.options or "").split("\n"):
+				continue
+			if value and df.fieldtype == "Data" and source in DISTRICT_SOURCES:
+				# A district typed as text is its name ("Ernakulam"), not its record's ("Ernakulam, Kerala").
+				value = frappe.db.get_value("Indian District", value, "district_name") or value
+			if value not in (None, "", 0):
+				out[target_field] = value
+				break
 
 
 def make_customer_from_lead(lead):

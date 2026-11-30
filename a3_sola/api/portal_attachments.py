@@ -15,6 +15,8 @@ read, so a PAN uploaded here counts as the PAN. A typed file on the lead counts 
 customer too (api/kyc), so the customer's KYC status is re-derived after every change.
 """
 
+import os
+
 import frappe
 from frappe import _
 from frappe.utils import format_datetime
@@ -127,8 +129,64 @@ def share_with_customer(doctype, name, file_url, document_type):
 
 
 def _listing(doctype, name):
-	"""What the card paints: the record's files."""
-	return {"files": _files(doctype, name)}
+	"""What the card paints: the record's files, then the customer's it belongs to (_inherited)."""
+	files = _files(doctype, name)
+	return {"files": files, "inherited": _inherited(doctype, name, {f["file_url"] for f in files})}
+
+
+def _customer_of_record(doctype, name):
+	"""The customer a record belongs to - its `solar_consumer` - when it is not the customer itself."""
+	if doctype == CONSUMER or not name:
+		return None
+	df = frappe.get_meta(doctype).get_field("solar_consumer")
+	if not df or df.fieldtype != "Link" or df.options != CONSUMER:
+		return None
+	consumer = frappe.db.get_value(doctype, name, "solar_consumer")
+	return consumer if consumer and frappe.db.exists(CONSUMER, consumer) else None
+
+
+def _inherited(doctype, name, own=()):
+	"""The customer's files - its KYC papers, its site photos, its lead's - shown on every record of
+	the customer (its lead, survey, proposal, quotation, order, project) without being copied:
+	read-only here, kept and removed on the customer. Only for someone who can read the customer;
+	a file the record holds itself is listed once, as its own."""
+	out = _job_letters(doctype, name, own)
+	own = set(own) | {f["file_url"] for f in out}
+	consumer = _customer_of_record(doctype, name)
+	if not consumer or not frappe.has_permission(CONSUMER, "read", consumer):
+		return out
+	label = _("Customer")
+	return out + [{**f, "can_remove": False, "from": label} for f in _files(CONSUMER, consumer) if f["file_url"] not in own]
+
+
+#: Records that show the job's Digital Approval Letter from its Jan Samarth task: the loan's.
+SHOWS_JOB_LETTER = ("Loan Application",)
+
+
+def _job_letters(doctype, name, own=()):
+	"""The Jan Samarth task's Digital Approval Letter, on the loan application of its job - read-only,
+	kept on the task."""
+	if doctype not in SHOWS_JOB_LETTER or not name:
+		return []
+	from a3_sola.solar_operations.doctype.installation_task.installation_task import approval_letters
+
+	installation = frappe.db.get_value(doctype, name, "solar_installation")
+	out = []
+	for task in frappe.get_all("Installation Task", filters={"solar_installation": installation, "task_code": "DAL",
+			"docstatus": ["<", 2]}, pluck="name") if installation else []:
+		if not frappe.has_permission("Installation Task", "read", task):
+			continue
+		for f in approval_letters(frappe.get_doc("Installation Task", task)):
+			if f["file_url"] in own or any(o["file_url"] == f["file_url"] for o in out):
+				continue
+			row = frappe.db.get_value("File", {"file_url": f["file_url"]}, ["name", "file_size", "owner", "creation"],
+				as_dict=True) or frappe._dict()
+			out.append({"name": row.name, "file_name": f["file_name"] if f["file_name"] != _("Digital Approval Letter")
+				else os.path.basename(f["file_url"]), "file_url": f["file_url"], "document_type": "Digital Approval Letter",
+				"size": frappe.utils.cint(row.file_size), "by": frappe.utils.get_fullname(row.owner) if row.owner else "",
+				"on": format_datetime(row.creation, "d MMM yyyy, h:mm a") if row.creation else "",
+				"can_remove": False, "from": _("Jan Samarth task")})
+	return out
 
 
 def _kyc_types():
@@ -294,6 +352,15 @@ def _read_letter(doctype, name, content, filename, password):
 		"source": source}
 
 
+def _read_loan_letter(doctype, name, content, filename, password):
+	from a3_sola.api import approval_letter
+
+	found, source = approval_letter.read_content(content, filename)
+	installation = frappe.db.get_value(doctype, name, "solar_installation") if name else None
+	return {"fields": approval_letter.loan_values(found), "warnings": approval_letter.warnings(found, installation),
+		"source": source}
+
+
 def _read_ack(doctype, name, content, filename, password):
 	from a3_sola.api import portal_ack
 	from a3_sola.api.kseb_bill import extract_text
@@ -312,6 +379,7 @@ READERS = {
 	(CONSUMER, "Aadhaar Front"): _read_aadhaar_front, (CONSUMER, "Aadhaar Back"): _read_aadhaar_back,
 	(CONSUMER, "Bank Proof"): _read_bank, (CONSUMER, "Bank Passbook"): _read_bank, (CONSUMER, "Cancelled Cheque"): _read_bank,
 	("Installation Task", "Digital Approval Letter"): _read_letter,
+	("Loan Application", "Digital Approval Letter"): _read_loan_letter,
 	("Portal Application", "PM Surya Ghar Acknowledgement"): _read_ack,
 }
 

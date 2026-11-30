@@ -84,13 +84,16 @@
 	   The Jan Samarth letter gives the task its reference and approval date. */
 	var READERS = {
 		"Installation Task": { "Digital Approval Letter": "a3_sola.api.approval_letter.read" },
+		"Loan Application": { "Digital Approval Letter": "a3_sola.api.approval_letter.read_for_loan" },
 		"Portal Application": { "PM Surya Ghar Acknowledgement": "a3_sola.api.portal_ack.read" }
 	};
 	var LABELS = { approval_reference: "Jan Samarth Reference", approval_received_on: "Approval Received On",
 		application_number: "Application Number", application_date: "Application Date",
 		national_portal_application_id: "National Portal Application ID",
 		bank_account_holder_name: "Account Holder Name", bank_account_no: "Account Number", bank_name: "Bank",
-		bank_branch: "Branch", bank_ifsc_code: "IFSC Code" };
+		bank_branch: "Branch", bank_ifsc_code: "IFSC Code",
+		branch_address: "Branch Address", interest_rate: "Interest Rate", tenure_months: "Tenure (months)",
+		applied_on: "Applied On", jan_samarth_id: "Jan Samarth ID", status: "Status" };
 	/* The document a field is read from, as its note says - "From Aadhaar card" (portal_read_from.js) -
 	   and the offer beside a field already holding a value: "Aadhaar card says: …". */
 	var SOURCES = { "KSEB Bill": "KSEB bill", "Aadhaar Front": "Aadhaar card", "Aadhaar Back": "Aadhaar card",
@@ -159,7 +162,12 @@
 		var status = card.querySelector("[data-attach-status]");
 		var types = [];
 		var readable = [];
-		function got(data) { return (data && data.files) || []; }
+		/* The customer's files, shown on its other records read-only (api/portal_attachments._inherited). */
+		var inherited = [];
+		function got(data) {
+			if (data && data.inherited) inherited = data.inherited;
+			return (data && data.files) || [];
+		}
 		/* The page's form, which Read fills: none on a view page. */
 		/* Asked each time, not once: on a create page the card comes before the form it fills. */
 		function hasForm() { return !!document.querySelector("#a3s-record-edit-form, #a3s-record-form, #a3s-lead-edit-form, #a3s-lead-form"); }
@@ -212,7 +220,7 @@
 			var openUrl = f.file_url || (f.file && window.URL ? (f.blobUrl = f.blobUrl || URL.createObjectURL(f.file)) : "");
 			if (openUrl) { a.href = openUrl; a.target = "_blank"; a.rel = "noopener"; a.title = "Open " + f.file_name; }
 			text.appendChild(a);
-			text.appendChild(el("span", "a3s-attach__meta", [size(f.size), f.by, f.on].filter(Boolean).join(" · ")));
+			text.appendChild(el("span", "a3s-attach__meta", [f.from ? "From " + f.from.toLowerCase() : "", size(f.size), f.by, f.on].filter(Boolean).join(" · ")));
 			fileCell.appendChild(text);
 			tr.appendChild(fileCell);
 
@@ -245,7 +253,7 @@
 			/* Read: the document read by OCR, its details filled into the form - where there is a
 			   form to fill: the record's edit or create page. A file waiting for a new record is
 			   read from the browser's copy. */
-			if (hasForm() && f.document_type && readable.indexOf(f.document_type) !== -1) {
+			if (hasForm() && !f.from && f.document_type && readable.indexOf(f.document_type) !== -1) {
 				var readBtn = el("button", "a3s-attach__read");
 				readBtn.type = "button";
 				readBtn.title = "Read " + f.file_name + " and fill the form from it";
@@ -301,7 +309,8 @@
 		}
 
 		function paint(files, changed) {
-			var shown = files;
+			/* The record's own files, then the customer's - not held ones, on a record not made yet. */
+			var shown = held ? files : files.concat(inherited);
 			list.textContent = "";
 			shown.forEach(function (f) { list.appendChild(row(f)); });
 			table.hidden = !shown.length;
@@ -557,7 +566,7 @@
 				? "PAN or another document: pick its type, then choose or drop the file. Up to " + data.max_file_mb + " MB each."
 				: "Pick a document type, then choose or drop files. Up to " + data.max_file_mb + " MB each." +
 					(hasForm() && readable.length ? " Then choose Read on each document to fill the form from it." : "");
-			paint(data.files || []);
+			paint(got(data));
 			drop.hidden = !data.can_upload;
 		}).catch(function (e) { setStatus(e.message, "error"); });
 	});

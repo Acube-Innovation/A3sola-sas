@@ -6,6 +6,9 @@ reference and its date the day the approval came:
 
 	Digital Sanction for your application : ANS-SOLAR-18883537-6148915
 	Date : 28 October 2026
+
+It also gives the loan's tentative terms and the bank branch, which the Loan Application takes
+(loan_values): the interest rate, the tenure, the amount and the branch's address.
 """
 
 import re
@@ -41,7 +44,54 @@ def parse(text):
 	date = re.search(r"^\s*Date\s*:?\s*(\d{1,2}\s*[A-Za-z]{3,9}\s*,?\s*\d{4}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})", text, re.MULTILINE)
 	if date:
 		out["date"] = _date(date.group(1))
+	out.update(_terms(text))
 	return {k: v for k, v in out.items() if v}
+
+
+def _terms(text):
+	"""The letter's Loan Details and Bank Branch Details: two columns side by side, each a label
+	then its value - "Interest Rate   6.0 %", "Loan Tenure   10 Years", the branch's address
+	running on over the lines below its label in the right-hand column."""
+	out = {}
+	rate = re.search(r"Interest\s*Rate\s*:?\s*(\d{1,2}(?:\.\d+)?)\s*%", text, re.IGNORECASE)
+	if rate:
+		out["interest_rate"] = float(rate.group(1))
+	tenure = re.search(r"(?:Loan\s*)?Tenure\s*:?\s*(\d{1,3})\s*(Years?|Yrs?|Months?)", text, re.IGNORECASE)
+	if tenure:
+		out["tenure_months"] = int(tenure.group(1)) * (1 if tenure.group(2).lower().startswith("m") else 12)
+	amount = re.search(r"Loan\s*Amount\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]{4,})", text, re.IGNORECASE)
+	if amount:
+		out["loan_amount"] = float(amount.group(1).replace(",", ""))
+	for key, label in (("branch_name", r"Branch\s*Name"), ("ifsc", r"IFSC\s*Code"), ("bank_code", r"Bank\s*Code")):
+		found = re.search(label + r"\s*:?\s*([A-Z0-9][A-Z0-9 .&()-]*?)\s*$", text, re.IGNORECASE | re.MULTILINE)
+		if found:
+			out[key] = found.group(1).strip()
+	out["branch_address"] = _branch_address(text)
+	return out
+
+
+def _branch_address(text):
+	"""The branch's address: what follows its label, and what stands in the same column on the
+	lines below, up to the next label (Contact Details) or a blank line after it."""
+	lines = text.split("\n")
+	for i, line in enumerate(lines):
+		label = re.search(r"Branch\s*Address\s*:?", line, re.IGNORECASE)
+		if not label:
+			continue
+		column = label.start()
+		parts = [line[label.end():].strip()]
+		for nxt in lines[i + 1:i + 6]:
+			if re.search(r"Contact\s*Details|Processing\s*Fees|Vendor", nxt[column:] if len(nxt) > column else "", re.IGNORECASE):
+				break
+			piece = nxt[column:].strip() if len(nxt) > column else ""
+			if not piece:
+				if parts[-1]:
+					break
+				continue
+			parts.append(piece)
+		address = re.sub(r"\s+", " ", " ".join(p for p in parts if p)).strip(" ,")
+		return address or None
+	return None
 
 
 def _date(value):
@@ -57,6 +107,56 @@ def _date(value):
 def task_values(read):
 	"""The task's fields from what the letter gave."""
 	return {field: read[key] for field, key in FIELDS if read.get(key)}
+
+
+#: The Loan Application fields the letter fills: (field, what is read). The letter's date is the
+#: day the loan was applied for and approved in principle on Jan Samarth.
+LOAN_FIELDS = (("branch_address", "branch_address"), ("interest_rate", "interest_rate"),
+	("tenure_months", "tenure_months"), ("applied_on", "date"), ("jan_samarth_id", "reference"))
+#: Where a loan stands once the bank has approved it in principle: with the bank, under review.
+LOAN_STATUS = "Under Review"
+
+
+def loan_values(read):
+	"""The Loan Application's fields from what the letter gave - and its status, once it is read."""
+	out = {field: read[key] for field, key in LOAN_FIELDS if read.get(key)}
+	if read.get("reference"):
+		out["status"] = LOAN_STATUS
+	return out
+
+
+def job_letter(installation):
+	"""What the job's Digital Approval Letter says, read from the Jan Samarth task's file: {} when
+	there is none or it cannot be read. Each file is read once - its reading kept by its URL."""
+	from a3_sola.solar_operations.doctype.installation_task.installation_task import approval_letters
+
+	if not installation:
+		return {}
+	tasks = frappe.get_all("Installation Task", filters={"solar_installation": installation, "task_code": "DAL",
+		"docstatus": ["<", 2]}, pluck="name", order_by="modified desc")
+	for task in tasks:
+		for f in approval_letters(frappe.get_doc("Installation Task", task)):
+			found = _read_file(f["file_url"])
+			if found.get("reference"):
+				return found
+	return {}
+
+
+def _read_file(file_url):
+	key = "a3s_approval_letter::" + (file_url or "")
+	cached = frappe.cache.get_value(key)
+	if cached is not None:
+		return cached
+	found = {}
+	name = frappe.db.get_value("File", {"file_url": file_url}, "name") if file_url else None
+	if name:
+		try:
+			doc = frappe.get_doc("File", name)
+			found, _source = read_content(doc.get_content(), doc.file_name or file_url)
+		except Exception:
+			found = {}
+	frappe.cache.set_value(key, found, expires_in_sec=7 * 24 * 3600)
+	return found
 
 
 def read_content(content, filename):
@@ -115,9 +215,30 @@ def read(installation=None, task=None):
 		"source": source}
 
 
+@frappe.whitelist(methods=["POST"])
+def read_for_loan(installation=None, name=None, **kwargs):
+	"""Read the letter posted as `file` into a Loan Application's form: its fields, and a warning
+	when it names someone other than the job's customer. Nothing is saved."""
+	if not (frappe.has_permission("Loan Application", "create") or frappe.has_permission("Loan Application", "write")):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	upload = (frappe.request.files.getlist("file") or [None])[0] if frappe.request and frappe.request.files else None
+	if not upload:
+		frappe.throw(_("No file was sent."), frappe.ValidationError)
+	content = upload.stream.read()
+	if len(content) > get_max_file_size():
+		frappe.throw(_("{0} is larger than {1} MB.").format(upload.filename, get_max_file_size() // (1024 * 1024)),
+			frappe.ValidationError)
+	if not installation and name and frappe.db.exists("Loan Application", name):
+		installation = frappe.db.get_value("Loan Application", name, "solar_installation")
+	found, source = read_content(content, upload.filename)
+	return {"fields": loan_values(found), "name": found.get("name"), "warnings": warnings(found, installation),
+		"source": source}
+
+
 def fill_task(task_name, content, filename):
-	"""A letter attached to a saved Jan Samarth task fills its reference and date where they
-	are blank - attached from its own page, where there is no form to fill."""
+	"""A letter attached to a saved Jan Samarth task fills its date where it is blank, and its
+	reference - the letter's is the official one, so it replaces one typed before it came. The job
+	and its loan applications take the reference with it (share_jan_samarth_id)."""
 	task = frappe.get_doc("Installation Task", task_name)
 	if task.task_code != "DAL" or task.docstatus != 0:
 		return {}
@@ -125,7 +246,20 @@ def fill_task(task_name, content, filename):
 		found, _source = read_content(content, filename)
 	except Exception:
 		return {}
-	values = {k: v for k, v in task_values(found).items() if not task.get(k)}
-	if values:
-		frappe.db.set_value("Installation Task", task_name, values)
+	return apply_to_task(task, found)
+
+
+def apply_to_task(task, found):
+	"""What the letter gives, onto the Jan Samarth task `task`: its reference always, its date
+	where blank; and the reference onto the job and its loans in place of the one it replaces."""
+	from a3_sola.solar_operations.doctype.installation_task.installation_task import share_jan_samarth_id
+
+	values = {k: v for k, v in task_values(found).items() if k == "approval_reference" or not task.get(k)}
+	values = {k: v for k, v in values.items() if task.get(k) != v}
+	if not values:
+		return {}
+	old = task.get("approval_reference")
+	frappe.db.set_value("Installation Task", task.name, values)
+	if values.get("approval_reference") and task.solar_installation:
+		share_jan_samarth_id(task.solar_installation, values["approval_reference"], replaces=old)
 	return values
