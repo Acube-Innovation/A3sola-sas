@@ -9,7 +9,12 @@
 	.ka .title { text-align: center; font-weight: bold; text-decoration: underline; margin-bottom: 4mm; }
 	.ka .plain { font-weight: normal; }
 	{#- The stamp paper's printed head: the docx starts its title about 160mm down the sheet. #}
-	.ka .stamp { height: 142mm; }
+	{#- Measured on the Kerala e-stamp paper: it may be written on from 159mm down (its "Please
+	    write or type below this line") to 250mm (the QR block); the title starts at ~164mm. #}
+	.ka .stamp { height: 146mm; }
+	{#- The stamp paper prints only the title and the first paragraph below its head; the
+	    agreement goes on from the top of page 2. #}
+	.ka .stamp + .title + p { page-break-after: always; }
 	.ka p { margin: 0 0 2.5mm; }
 	.ka ol { margin: 0 0 3mm; padding-left: 8mm; }
 	.ka li { margin: 0 0 2mm; padding-left: 1mm; }
