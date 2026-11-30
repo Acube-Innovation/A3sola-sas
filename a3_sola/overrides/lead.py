@@ -15,6 +15,27 @@ def validate(doc, method=None):
 	dealer_from_owner(doc)
 
 
+def on_update(doc, method=None):
+	sync_customer_name(doc)
+
+
+def sync_customer_name(doc):
+	"""A lead renamed once it has its customer renames the customer too; the customer's save
+	carries the name on to the ERPNext Customer and its open records (SolarConsumer.sync_name).
+	Run after the lead is written, so the customer's own sync back to the lead finds it the same."""
+	consumer = doc.get("solar_consumer")
+	name = (doc.lead_name or "").strip()
+	if not consumer or not name or not doc.has_value_changed("lead_name"):
+		return
+	if not frappe.db.exists("Solar Consumer", consumer) or frappe.db.get_value("Solar Consumer", consumer, "consumer_name") == name:
+		return
+	customer = frappe.get_doc("Solar Consumer", consumer)
+	customer.consumer_name = name
+	customer.flags.ignore_permissions = True
+	customer.flags.ignore_mandatory = True
+	customer.save()
+
+
 def dealer_from_owner(doc):
 	"""A dealer chosen as the lead's owner is its dealer too: the Dealer field is what lets a
 	dealer see a lead (api/partner_scope), so an owner who could not see his own lead would
