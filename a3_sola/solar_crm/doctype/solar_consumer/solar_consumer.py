@@ -67,6 +67,39 @@ class SolarConsumer(Document):
 		record_links.consumer_saved(self)
 		self.sync_lead()
 		self.sync_salutation()
+		self.sync_name()
+
+	def sync_name(self):
+		"""The customer's name is the ERPNext Customer's too - the quotation and sales order read
+		it from there - checked on every save, so one left behind by an earlier rename is put
+		right too. A rename also reaches the open records that show it: a draft survey,
+		eligibility check, proposal, quotation, sales order or loan application, and the
+		projects. A submitted quotation or order keeps the name it was issued in."""
+		name = (self.consumer_name or "").strip()
+		if not name:
+			return
+		if self.customer and frappe.db.exists("Customer", self.customer) \
+				and frappe.db.get_value("Customer", self.customer, "customer_name") != name:
+			frappe.db.set_value("Customer", self.customer, "customer_name", name)
+		if not self.has_value_changed("consumer_name"):
+			return
+		drafts = [("Site Survey", "customer_name", {"solar_consumer": self.name}),
+			("Subsidy Eligibility Check", "consumer_name", {"solar_consumer": self.name}),
+			("Solar Proposal", "customer_name", {"solar_consumer": self.name}),
+			("Quotation", "customer_name", {"solar_consumer": self.name}),
+			("Loan Application", "consumer_name", {"solar_consumer": self.name})]
+		if self.customer:
+			drafts.append(("Sales Order", "customer_name", {"customer": self.customer}))
+		for doctype, field, filters in drafts:
+			for row in frappe.get_all(doctype, filters={**filters, "docstatus": 0}, fields=["name", "title"]
+					if frappe.get_meta(doctype).has_field("title") else ["name"]):
+				values = {field: name}
+				# ERPNext titles a quotation or order by its customer's name.
+				if row.get("title") is not None:
+					values["title"] = name
+				frappe.db.set_value(doctype, row.name, values, update_modified=False)
+		for inst in frappe.get_all("Solar Installation", filters={"solar_consumer": self.name, "docstatus": ["<", 2]}, pluck="name"):
+			frappe.db.set_value("Solar Installation", inst, "consumer_name", name, update_modified=False)
 
 	def sync_salutation(self):
 		"""The salutation set or changed here is the ERPNext Customer's too - the quotation and

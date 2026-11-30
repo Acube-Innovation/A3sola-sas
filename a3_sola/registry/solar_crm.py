@@ -87,6 +87,8 @@ DOC_EVENTS = {
 	"Lead": {
 		"before_insert": ["a3_sola.api.partner_scope.stamp_dealer"],
 		"validate": ["a3_sola.overrides.lead.validate"],
+		# A renamed lead renames its customer, and through it the ERPNext Customer.
+		"on_update": ["a3_sola.overrides.lead.on_update"],
 	},
 	"Opportunity": {
 		"validate": ["a3_sola.overrides.opportunity.validate"],
