@@ -672,16 +672,11 @@ def task_source(slug, installation, task_code):
 	if target.get("name") or target.get("doctype") != get_collection(slug)["doctype"]:
 		return None
 	values = {k: v for k, v in (target.get("route_options") or {}).items() if v not in (None, "")}
-	# Who applied, registered or paid starts as the person the task is assigned to - else the
-	# one filling it in.
+	# Who applied starts as the one filling the task in - the person who completes it - not
+	# whoever it is assigned to; it can still be changed on the form.
 	meta = frappe.get_meta(target["doctype"])
 	if meta.has_field("applied_by") and not values.get("applied_by"):
-		from a3_sola.api import task_assignees
-
-		inst = frappe.get_doc("Solar Installation", installation)
-		row = next((r for r in inst.stages if r.stage_code == task_code), None)
-		people = task_assignees.people(inst, task_code) or ([row.assigned_to] if row and row.get("assigned_to") else [])
-		values["applied_by"] = people[0] if people else frappe.session.user
+		values["applied_by"] = frappe.session.user
 	return values
 
 
@@ -1640,7 +1635,24 @@ PORTAL_PREFILL = {
 		"Solar Consumer", installation_lead.consumer_bank(doc.solar_consumer, doc.lender)
 	),
 	"Solar Consumer": lambda doc: ("customer name", {"bank_account_holder_name": doc.consumer_name}),
+	# The Jan Samarth task's Digital Approval Letter: the branch's address, the loan's terms, the
+	# day it was applied for and its status (api/approval_letter.loan_values).
+	"Loan Application": lambda doc: ("approval letter", _loan_letter(doc)),
 }
+
+#: A value that still means "not filled in" on an edit form, so an offered value replaces it:
+#: a loan still Not Applied once its approval letter is in.
+PORTAL_PREFILL_OVER = {
+	# "*": whatever it holds, where the offered value differs - the letter's Jan Samarth ID is the
+	# official one.
+	"Loan Application": {"status": "Not Applied", "jan_samarth_id": "*"},
+}
+
+
+def _loan_letter(doc):
+	from a3_sola.api import approval_letter
+
+	return approval_letter.loan_values(approval_letter.job_letter(doc.get("solar_installation")))
 
 #: Fields that follow another while they still match it, as {doctype: {field: source}}: the
 #: account holder is the consumer until somebody says otherwise, so renaming the consumer
@@ -1706,6 +1718,7 @@ def apply_prefill(doc, groups):
 	rule = PORTAL_PREFILL.get(doc.doctype)
 	follows = PORTAL_FOLLOWS.get(doc.doctype, {})
 	sums = PORTAL_SUMS.get(doc.doctype, {})
+	over = PORTAL_PREFILL_OVER.get(doc.doctype, {})
 	if not (rule or follows or sums):
 		return groups
 	source, values = rule(doc) if rule else ("", {})
@@ -1713,9 +1726,13 @@ def apply_prefill(doc, groups):
 		for s in g["sections"]:
 			for spec in s["fields"]:
 				value = values.get(spec["fieldname"])
-				if value and spec["value"] in ("", None):
+				replaces = over.get(spec["fieldname"])
+				blank = spec["value"] in ("", None, 0, "0", 0.0) or spec["value"] == replaces or (
+					replaces == "*" and spec["value"] != value)
+				if value not in (None, "", 0) and blank:
 					spec["prefill"] = value
 					spec["prefill_from"] = source
+					spec["prefill_over"] = over.get(spec["fieldname"])
 				if spec["fieldname"] in follows:
 					spec["follows"] = follows[spec["fieldname"]]
 				if spec["fieldname"] in sums:

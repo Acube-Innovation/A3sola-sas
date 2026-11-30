@@ -253,14 +253,18 @@ class InstallationTask(Document):
 
 
 # ------------------------------------------------------------------ form actions
-def share_jan_samarth_id(installation, reference):
+def share_jan_samarth_id(installation, reference, replaces=None):
 	"""Put the Jan Samarth reference on the job, and on each of its loan applications whose
-	Jan Samarth ID is blank - written directly, so a submitted application takes it too."""
-	if frappe.db.get_value("Solar Installation", installation, "jan_samarth_id") != reference:
+	Jan Samarth ID is blank - or is `replaces`, the reference it corrects (one typed before the
+	approval letter came) - written directly, so a submitted application takes it too."""
+	before = frappe.db.get_value("Solar Installation", installation, "jan_samarth_id")
+	if before != reference:
 		frappe.db.set_value("Solar Installation", installation, "jan_samarth_id", reference, update_modified=False)
-	for loan in frappe.get_all("Loan Application", filters={"solar_installation": installation, "docstatus": ["<", 2],
-			"jan_samarth_id": ["is", "not set"]}, pluck="name"):
-		frappe.db.set_value("Loan Application", loan, "jan_samarth_id", reference, update_modified=False)
+	stale = [v for v in (replaces, before) if v and v != reference]
+	for loan in frappe.get_all("Loan Application", filters={"solar_installation": installation, "docstatus": ["<", 2]},
+			fields=["name", "jan_samarth_id"]):
+		if not loan.jan_samarth_id or loan.jan_samarth_id in stale:
+			frappe.db.set_value("Loan Application", loan.name, "jan_samarth_id", reference, update_modified=False)
 
 
 def jan_samarth_reference(installation):

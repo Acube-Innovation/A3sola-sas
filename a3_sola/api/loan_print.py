@@ -40,6 +40,7 @@ def pdf(name, document=None, download=0, signed=1):
 	for field, value in loan_defaults(inst).items():
 		if value not in (None, "") and loan.get(field) in (None, "", 0):
 			loan.set(field, value)
+	loan.loan_sanction_no = documents.sanction_number(loan)
 	pages = []
 	for code in ([DOCUMENTS[document]] if document else PRINTED):
 		tpl = _template(code, inst.company)
@@ -123,6 +124,7 @@ def proposal(installation, download=0, signed=1):
 	for field, value in loan_defaults(inst).items():
 		if value not in (None, "") and loan.get(field) in (None, "", 0):
 			setattr(loan, field, value)
+	loan.loan_sanction_no = documents.sanction_number(loan)
 	tpl = _template(PROPOSAL, inst.company)
 	context = documents.get_document_context(inst, tpl, source=("Loan Application", name) if name else
 		("Solar Installation", inst.name))

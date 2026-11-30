@@ -368,3 +368,11 @@ a3_sola.patches.v1_3.jan_samarth_id_from_task
 a3_sola.patches.v1_3.proposal_summary_wording
 # Leads an event's QR registration made are marked Created at Event: the leads list shows the event as who created them.
 a3_sola.patches.v1_3.lead_created_at_event
+# Accept Customer (ACPT) lists the pre-installation site photo - the photo, or a collage of several.
+a3_sola.patches.v1_3.accept_customer_site_photo
+# Running projects take the site survey, roof and DISCOM ID from the customer's earlier records where blank.
+a3_sola.patches.v1_3.project_fields_from_earlier_records
+# The Jan Samarth ID is the approval letter's where a different one was typed before it came.
+a3_sola.patches.v1_3.jan_samarth_id_from_letter
+# A completed task's own record says Completed, however the task was completed.
+a3_sola.patches.v1_3.completed_task_documents

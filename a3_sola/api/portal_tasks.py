@@ -157,6 +157,9 @@ def _panel(inst, task_code):
 			# A file someone filed here (not a live print, not yet verified) can be taken off.
 			"removable": bool(d.attachment and not live and not d.is_verified),
 		})
+	if task_code in SITE_PHOTO_TASKS:
+		# The site photo, unless one was uploaded here: the photo the site has, or a collage.
+		rows = site_photo_rows(inst, rows)
 	if task_code == JAN_SAMARTH_TASK:
 		# The customer's papers first (PAN, Aadhaar, bank proof, KSEB bill, then tax papers), then
 		# the task's own, the approval letter last.
@@ -583,6 +586,8 @@ def form3_rows(inst, rows):
 #: Jan Samarth's task: its site photo and quotation are fetched where they already are.
 JAN_SAMARTH_TASK = "DAL"
 SITE_PHOTO = "Pre-installation site photo"
+#: The tasks whose portal takes the site photo - accepting the customer for the loan, and Jan Samarth.
+SITE_PHOTO_TASKS = ("ACPT", JAN_SAMARTH_TASK)
 #: The customer's papers Jan Samarth asks for - KYC and tax - shown from the customer (the site photo is its own
 #: row, fetched from the customer too - site_photos).
 JAN_SAMARTH_CUSTOMER = (
@@ -599,19 +604,34 @@ JAN_SAMARTH_TITLES = {SITE_PHOTO: "Pre-Installation Site Photo"}
 BANK_QUOTATION = "Bank Quotation"
 
 
+def site_photo_rows(inst, rows):
+	"""The site photo row, when no photo was uploaded on the task: generated from the
+	pre-installation photos filed on the customer, lead, site survey or proposal, or the survey's
+	own images - the photo itself, or a collage of several (api/site_photo_print)."""
+	from a3_sola.api import site_photo_print
+
+	for d in rows:
+		if d["name"] != SITE_PHOTO:
+			continue
+		d["name"] = JAN_SAMARTH_TITLES[SITE_PHOTO]
+		if d.get("file_url") or "files" in d:
+			continue
+		count = len(site_photos(inst))
+		if count:
+			d.update({"kind": "Generated", "prints": site_photo_print.prints(inst.name, count)})
+	return rows
+
+
 def jan_samarth_rows(inst, rows):
-	"""Jan Samarth's site photo and quotation, when not uploaded on the task: the pre-installation
-	photos filed on the customer, lead, site survey or proposal, or the survey's own images; and
-	a file attached to the job's quotation when there is no quotation to print."""
+	"""Jan Samarth's quotation, when not uploaded on the task: a file attached to the job's
+	quotation when there is no quotation to print. (Its site photo is site_photo_rows'.)"""
 	out = []
 	for d in rows:
 		if d.get("file_url") or "files" in d:
 			out.append(d)
 			continue
 		files = []
-		if d["name"] == SITE_PHOTO:
-			files = [{"label": p["caption"], "url": p["url"]} for p in site_photos(inst)]
-		elif d["name"] == BANK_QUOTATION:
+		if d["name"] == BANK_QUOTATION:
 			quotation = job_quotation(inst)
 			files = [{"label": "", "url": u} for u in frappe.get_all("File", filters={"attached_to_doctype": "Quotation",
 				"attached_to_name": quotation, "is_folder": 0}, pluck="file_url", order_by="creation desc")[:1]] if quotation else []

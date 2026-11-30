@@ -112,11 +112,12 @@
 					{%- else %}
 					<label for="fld-{{ f.fieldname }}">{{ f.label | e }}{% if f.reqd %} <span class="a3s-req">*</span>{% endif %}</label>
 						{%- if f.type == "Select" %}
-						<select id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}">
+						<select id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}"{%- if f.prefill not in (None, "") %} data-prefill="{{ f.prefill | e }}"{% if f.prefill_over %} data-prefill-over="{{ f.prefill_over | e }}"{% endif %}{% endif %}>
 							{%- for opt in f.options %}
 							<option value="{{ opt | e }}"{% if opt == f.value %} selected{% endif %}>{{ (opt | e) or "—" }}</option>
 							{%- endfor %}
 						</select>
+						{%- if f.prefill not in (None, "") %}<span class="a3s-field__hint" data-prefill-hint hidden>From the {{ f.prefill_from | e }} - change it if it differs.</span>{% endif %}
 						{%- elif f.type == "Link" %}
 							{%- if f.many %}
 							<input type="text" id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" value="{{ f.value | e }}"
@@ -135,7 +136,8 @@
 							</select>
 							{%- endif %}
 						{%- elif f.type in ("Small Text", "Text") %}
-						<textarea id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" rows="3">{{ f.value | e }}</textarea>
+						<textarea id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" rows="3"{%- if f.prefill not in (None, "") %} data-prefill="{{ f.prefill | e }}"{% if f.prefill_over %} data-prefill-over="{{ f.prefill_over | e }}"{% endif %}{% endif %}>{{ f.value | e }}</textarea>
+						{%- if f.prefill not in (None, "") %}<span class="a3s-field__hint" data-prefill-hint hidden>From the {{ f.prefill_from | e }} - change it if it differs.</span>{% endif %}
 						{%- elif f.type == "Attach Image" %}
 						{#- The picture uploads as soon as it is chosen; the hidden input carries the URL the
 						    upload returned, so the form posts it like any other value. -#}
@@ -166,12 +168,14 @@
 							</span>
 						</div>
 						{%- elif f.type == "Date" %}
-						<input type="date" id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" value="{{ f.value | e }}">
+						<input type="date" id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" value="{{ f.value | e }}"{%- if f.prefill not in (None, "") %} data-prefill="{{ f.prefill | e }}"{% if f.prefill_over %} data-prefill-over="{{ f.prefill_over | e }}"{% endif %}{% endif %}>
+						{%- if f.prefill not in (None, "") %}<span class="a3s-field__hint" data-prefill-hint hidden>From the {{ f.prefill_from | e }} - change it if it differs.</span>{% endif %}
 						{%- elif f.type == "Datetime" %}
 						<input type="datetime-local" id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" value="{{ f.value | e }}">
 						{%- elif f.input == "number" %}
 						<input type="number" step="{{ f.step }}" id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" value="{{ f.value | e }}"
-						       {%- if f.sum_of %} data-sum-of="{{ f.sum_of | e }}"{% endif %}>
+						       {%- if f.sum_of %} data-sum-of="{{ f.sum_of | e }}"{% endif %}{%- if f.prefill not in (None, "") %} data-prefill="{{ f.prefill | e }}"{% if f.prefill_over %} data-prefill-over="{{ f.prefill_over | e }}"{% endif %}{% endif %}>
+						{%- if f.prefill not in (None, "") %}<span class="a3s-field__hint" data-prefill-hint hidden>From the {{ f.prefill_from | e }} - change it if it differs.</span>{% endif %}
 						{%- else %}
 						<input type="{{ f.input }}" id="fld-{{ f.fieldname }}" name="{{ f.fieldname }}" value="{{ f.value | e }}"
 						       {% if f.input == "email" %}autocomplete="email" spellcheck="false"{% elif f.input == "tel" %}autocomplete="tel"{% endif %}

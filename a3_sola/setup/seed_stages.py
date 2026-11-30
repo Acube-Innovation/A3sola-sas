@@ -137,17 +137,20 @@ TASKS = [
 	# that takes a loan. (No Net Metering Agreement: the team does not use it here.)
 	_task("ACPT", "Accept Customer", "Internal", 1, "Installation Task", role=DOCS, task_type="ACPT",
 	      applicability="Financed Sales Only",
+	      # The site photo is fetched where it already is, as one picture - a collage when the
+	      # site has several (api/portal_tasks.site_photo_rows).
 	      documents=[("Bank Quotation", 1, "BANK-QUOTATION"),
-	                 ("Consumer-vendor agreement", 1, "MNRE-CONSUMER-VENDOR-AGREEMENT")],
+	                 ("Consumer-vendor agreement", 1, "MNRE-CONSUMER-VENDOR-AGREEMENT"),
+	                 ("Pre-installation site photo", 1, None)],
 	      description="The customer accepted on the PM Surya Ghar portal for the loan; the RIM quotation "
-	                  "and the consumer-vendor agreement generated for them to sign."),
+	                  "and the consumer-vendor agreement generated for them to sign, with the site photo."),
 	# The loan's approval on the Jan Samarth portal: PM Surya Ghar work, shown only on a job
 	# that takes a loan (the board leaves it out otherwise, as it does the Bank column).
 	_task("DAL", "Jan Samarth", "Bank", 1, "Installation Task", role=DOCS, task_type="DAL",
 	      applicability="Financed Sales Only",
 	      # The site photo and the RIM quotation are fetched where they already are: the photo from
-	      # the customer, lead, site survey or proposal, the quotation printed from the job's own
-	      # (api/portal_tasks.jan_samarth_rows).
+	      # the customer, lead, site survey or proposal, one picture or a collage
+	      # (api/portal_tasks.site_photo_rows), the quotation printed from the job's own.
 	      documents=[("Digital Approval Letter", 1, None),
 	                 ("Pre-installation site photo", 1, None),
 	                 ("Bank Quotation", 1, "BANK-QUOTATION")],
