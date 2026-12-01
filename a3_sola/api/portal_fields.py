@@ -146,15 +146,15 @@ def is_open_reference(doctype, user=None):
 	role that reads it: a plain reference list - places, the board's sections and tariffs,
 	sources, segments - shared across the site.
 
-	Not for a partner (a dealer, a contractor), who sees his own records only. Not a
-	document with a lifecycle (submittable), a child or single table, anything a company owns
-	(it has a company field), anything narrowed per user by a permission query, or the
-	people and setup records in NOT_REFERENCE.
+	A partner (a dealer, a contractor) is offered them too: he fills in the same customer and
+	lead forms, and a district or a section is not one of anyone's records - his own records
+	stay his through the rules below, which keep every record list closed. Not a document
+	with a lifecycle (submittable), a child or single table, anything a company owns (it has
+	a company field), anything narrowed per user by a permission query, or the people and
+	setup records in NOT_REFERENCE.
 	"""
-	from a3_sola.api.partner_scope import is_partner
-
 	user = user or frappe.session.user
-	if user == "Guest" or is_partner(user) or doctype in NOT_REFERENCE:
+	if user == "Guest" or doctype in NOT_REFERENCE:
 		return False
 	if doctype in COMPANY_REFERENCE:
 		return True

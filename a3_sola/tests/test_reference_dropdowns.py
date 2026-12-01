@@ -51,11 +51,19 @@ class TestReferenceDropdowns(FrappeTestCase):
 		with _no_read("Indian District"):
 			self.assertTrue(link_choices("Indian District"))
 
-	def test_a_partner_does_not(self):
+	def test_a_partner_gets_them_too(self):
+		# A dealer fills in customers and leads: their districts and sections must be offered.
+		if not frappe.db.count("Indian District"):
+			self.skipTest("No districts on this site.")
 		frappe.set_user(self.dealer)
-		self.assertFalse(is_open_reference("Indian District"))
+		self.assertTrue(is_open_reference("Indian District"))
 		with _no_read("Indian District"):
-			self.assertEqual(link_choices("Indian District"), [])
+			self.assertTrue(link_choices("Indian District"))
+
+	def test_a_partner_gets_no_records(self):
+		frappe.set_user(self.dealer)
+		for doctype in ("Customer", "Solar Consumer", "Lead", "Solar Installation", "User"):
+			self.assertFalse(is_open_reference(doctype), doctype)
 
 	def test_records_that_are_not_reference_lists_stay_closed(self):
 		frappe.set_user(self.staff)
