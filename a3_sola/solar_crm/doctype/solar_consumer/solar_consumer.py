@@ -14,7 +14,7 @@ from frappe.model.document import Document
 from frappe.utils import cint, flt
 
 from a3_sola.api.naming import set_name
-from a3_sola.api import kyc, record_links
+from a3_sola.api import districts, kyc, record_links
 from a3_sola.api.permissions import assert_same_company
 
 IFSC_PATTERN = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
@@ -35,6 +35,12 @@ LINKS = (
 class SolarConsumer(Document):
 	def autoname(self):
 		set_name(self, "consumer_series_prefix", ".YYYY.-.#####", fallback="SOL-CON")
+
+	def _validate_links(self):
+		# Frappe checks links before any hook runs, so a district given as "KOTTAYAM" (an
+		# Aadhaar card, a bill, a typed value) becomes "Kottayam, Kerala" here, not in validate.
+		districts.tidy(self, [(f"{prefix}_district", f"{prefix}_state") for prefix in ADDRESS_PREFIXES])
+		super()._validate_links()
 
 	def validate(self):
 		self.ensure_lead()
