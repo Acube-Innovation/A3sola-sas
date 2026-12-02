@@ -387,10 +387,9 @@ def detail_columns(doc=None, prefill=None):
 					spec["label"] = _("Electricity Tariff")
 					spec["hint"] = ""
 				elif df.options == "Solar Package":
-					# Draft packages are offered as well as Active ones, so an estimate can be made on
-					# a package still being checked; retired (inactive) ones are not. One already on
-					# the estimate still shows below.
-					choices = link_choices(df.options, filters=[["is_active", "=", 1]])
+					# Active packages only: a Draft one is still being checked, a retired one is
+					# switched off (link_choices). One already on the estimate still shows below.
+					choices = link_choices(df.options)
 				else:
 					choices = link_choices(df.options)
 				if value and not any(c["value"] == value for c in choices):

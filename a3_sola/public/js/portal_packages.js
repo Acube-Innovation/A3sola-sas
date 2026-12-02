@@ -148,7 +148,7 @@
 			btn.disabled = true;
 			call("set_status", { name: p.name, status: to }).then(function () {
 				return reload().then(function () {
-					setStatus(pageStatus, p.package_name + (to === "Active" ? " is Active." : " is Draft. Estimates still offer it."), "ok");
+					setStatus(pageStatus, p.package_name + (to === "Active" ? " is Active." : " is Draft. It is no longer offered until it is made Active again."), "ok");
 				});
 			}).catch(function (err) { btn.disabled = false; setStatus(pageStatus, err.message, "error"); });
 		}

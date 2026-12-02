@@ -1,6 +1,7 @@
 /* Administration > Items, Bundles and BOMs: the lists (a3_sola.api.portal_catalog). One script for
    the three pages; the boot data's data-catalog says which list this is. Rows filter in the
-   browser; Disable, Enable, Make default and Switch off are a click on the row. */
+   browser; Disable, Enable, Make default and Switch off are a click on the row;
+   Duplicate opens the editor filled in from the row, as a new record. */
 (function () {
 	"use strict";
 
@@ -56,6 +57,10 @@
 		return '<a class="a3s-icon-btn a3s-icon-btn--framed" href="' + EDIT + "?name=" + encodeURIComponent(name) +
 			'" title="Edit" aria-label="Edit ' + esc(label) + '">' + icon("edit") + "</a>";
 	}
+	function copyBtn(name, label) {
+		return '<a class="a3s-icon-btn a3s-icon-btn--framed" href="' + EDIT + "?copy=" + encodeURIComponent(name) +
+			'" title="Duplicate" aria-label="Duplicate ' + esc(label) + '">' + icon("stack") + "</a>";
+	}
 	function actBtn(act, title, ic, label) {
 		return '<button type="button" class="a3s-icon-btn a3s-icon-btn--framed" data-act="' + act + '" title="' + title +
 			'" aria-label="' + title + " " + esc(label) + '">' + icon(ic) + "</button>";
@@ -86,7 +91,7 @@
 					'<td data-label="Specification">' + (spec ? esc(spec) : '<span class="a3s-table__muted">—</span>') + "</td>" +
 					'<td data-label="Papers">' + papers + "</td>" +
 					'<td data-label="Status" class="a3s-table__status">' + (r.disabled ? badge("Disabled", "lost-quotation") : badge("Active", "converted")) + "</td>" +
-					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.item_name) +
+					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.item_name) + copyBtn(r.name, r.item_name) +
 					(r.disabled ? actBtn("enable", "Enable", "check", r.item_name) : actBtn("disable", "Disable", "power", r.item_name)) + "</div></td>";
 			}
 		},
@@ -103,7 +108,7 @@
 					esc(r.description || (r.name !== r.label ? r.name : "")) + "</span></td>" +
 					'<td data-label="Items in it">' + (shown || '<span class="a3s-table__muted">—</span>') + more + "</td>" +
 					'<td data-label="Status" class="a3s-table__status">' + (r.disabled ? badge("Disabled", "lost-quotation") : badge("Active", "converted")) + "</td>" +
-					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.label) +
+					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.label) + copyBtn(r.name, r.label) +
 					(r.disabled ? actBtn("enable", "Enable", "check", r.label) : actBtn("disable", "Disable", "power", r.label)) + "</div></td>";
 			}
 		},
@@ -129,7 +134,7 @@
 					'<td data-label="Cost" class="a3s-table__num">' + money(r.total_cost) + "</td>" +
 					'<td data-label="Status" class="a3s-table__status">' + status + "</td>" +
 					'<td data-label="Used by">' + used + "</td>" +
-					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.name) +
+					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.name) + copyBtn(r.name, r.name) +
 					(on && !r.is_default ? actBtn("default", "Make default", "star", r.name) : "") +
 					(r.docstatus === 1 ? (on ? actBtn("off", "Switch off", "power", r.name) : actBtn("on", "Switch on", "check", r.name)) : "") +
 					"</div></td>";

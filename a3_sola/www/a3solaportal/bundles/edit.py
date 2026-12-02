@@ -16,8 +16,8 @@ def get_context(context):
 	args = frappe.form_dict
 	require_login("/a3solaportal/bundles/edit" + ("?name=" + args.name if args.get("name") else ""))
 	require_admin()
-	data = portal_catalog.bundle(name=args.get("name") or None)
-	title = (data["values"].get("item_name") or data["name"]) if data["name"] else "New bundle"
+	data = portal_catalog.bundle(name=args.get("name") or None, copy_of=args.get("copy") or None)
+	title = (data["values"].get("item_name") or data["name"]) if data["name"] else ("Copy of " + data["copy_of"] if data.get("copy_of") else "New bundle")
 	fill_shell(
 		context,
 		active_route="/a3solaportal/bundles",

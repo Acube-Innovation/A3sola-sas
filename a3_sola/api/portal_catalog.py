@@ -127,6 +127,11 @@ def _set_selling_rate(item, uom, rate):
 	doc.save()
 
 
+def _copy_name(label):
+	"""The name a duplicate starts with: the original's, marked as a copy, to be renamed."""
+	return _("{0} (copy)").format(label)
+
+
 # ------------------------------------------------------------------ items
 @frappe.whitelist()
 def items():
@@ -151,9 +156,16 @@ def items():
 
 
 @frappe.whitelist()
-def item(name=None):
-	"""One Item for its editor - or a new one's blanks - with the choices its fields offer."""
+def item(name=None, copy_of=None):
+	"""One Item for its editor - or a new one's blanks - with the choices its fields offer.
+	`copy_of`: a new Item filled in from that one (Duplicate on the list), saved only when the
+	person saves it, under a name of its own."""
 	require_admin()
+	if copy_of and not name:
+		data = item(name=copy_of)
+		data["values"].update({"item_code": "", "item_name": _copy_name(data["values"].get("item_name") or copy_of), "disabled": 0})
+		data.update({"name": "", "copy_of": copy_of, "is_bundle": False, "default_bom": ""})
+		return data
 	if name and not frappe.db.exists("Item", name):
 		raise frappe.DoesNotExistError(_("Item {0} does not exist.").format(name))
 	doc = frappe.get_doc("Item", name) if name else None
@@ -258,9 +270,15 @@ def bundles():
 
 
 @frappe.whitelist()
-def bundle(name=None):
-	"""One bundle for its editor - or a new one's blanks - and the Items it can list."""
+def bundle(name=None, copy_of=None):
+	"""One bundle for its editor - or a new one's blanks - and the Items it can list.
+	`copy_of`: a new bundle with that one's items, group and description (Duplicate on the list)."""
 	require_admin()
+	if copy_of and not name:
+		data = bundle(name=copy_of)
+		data["values"].update({"item": "", "item_name": _copy_name(data["values"].get("item_name") or copy_of), "disabled": 0})
+		data.update({"name": "", "copy_of": copy_of})
+		return data
 	doc = frappe.get_doc("Product Bundle", name) if name else None
 	item_name = frappe.db.get_value("Item", doc.new_item_code, "item_name") if doc else ""
 	return {
@@ -362,9 +380,16 @@ def boms():
 
 
 @frappe.whitelist()
-def bom(name=None, item=None):
-	"""One BOM for its editor - or a new one's blanks, for `item` if given - and the Items it can list."""
+def bom(name=None, item=None, copy_of=None):
+	"""One BOM for its editor - or a new one's blanks, for `item` if given - and the Items it can list.
+	`copy_of`: a new BOM with that one's lines and quantity (Duplicate on the list). The item it
+	makes is left to choose: a new BOM becomes its item's default, so that is a choice made on purpose."""
 	require_admin()
+	if copy_of and not name:
+		data = bom(name=copy_of)
+		data["values"].update({"item": item or "", "is_active": 1, "is_default": 1, "docstatus": 0})
+		data.update({"name": "", "copy_of": copy_of, "used_by": []})
+		return data
 	doc = frappe.get_doc("BOM", name) if name else None
 	return {
 		"name": doc.name if doc else "",

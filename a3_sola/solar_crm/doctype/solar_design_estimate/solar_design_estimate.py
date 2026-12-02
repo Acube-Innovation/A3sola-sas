@@ -600,7 +600,7 @@ class SolarDesignEstimate(Document):
 				make = frappe.db.get_value("Component Make", row.panel_make, ["technology", "is_dcr"], as_dict=True)
 				if make:
 					row.panel_variant = row.panel_variant or make.technology
-					row.panel_type = row.panel_type or ("DCR" if make.is_dcr else "Non-DCR")
+					row.panel_type = row.panel_type or panel_item_type(row.get("item_code")) or ("DCR" if make.is_dcr else "Non-DCR")
 				mismatch = make_mismatch(row.panel_make, row.panel_variant)
 				if mismatch:
 					frappe.throw(_("Optional add-on row {0}: {1}").format(row.idx, mismatch), title=_("Panel Make Mismatch"))
@@ -775,6 +775,8 @@ class SolarDesignEstimate(Document):
 				frappe.throw(
 					_("Solar panel row {0}: {1}").format(row.idx, mismatch), title=_("Panel Make Mismatch")
 				)
+			if not row.panel_type:
+				row.panel_type = panel_item_type(row.get("panel_item"))
 			if row.panel_make and not row.panel_type:
 				is_dcr = frappe.db.get_value("Component Make", row.panel_make, "is_dcr")
 				row.panel_type = "DCR" if is_dcr else "Non-DCR"
@@ -2062,6 +2064,19 @@ def panel_item_values(item_name, is_dcr=None):
 	return {"wp": flt(found.group(1)) if found else 0, "type": panel_type}
 
 
+def panel_item_type(item_code):
+	"""A panel Item's own DCR type - "DCR" or "Non-DCR" - from its name, else its DCR tick; ""
+	for no Item. A make can sell both kinds (Renewsys has DCR and Non-DCR panels), so the Item
+	named on a row decides, not the make's DCR flag."""
+	if not item_code:
+		return ""
+	values = frappe.db.get_value("Item", item_code, ["item_name", "is_dcr"], as_dict=True) \
+		if frappe.get_meta("Item").has_field("is_dcr") else frappe._dict(item_name=frappe.db.get_value("Item", item_code, "item_name"))
+	if not values:
+		return ""
+	return panel_item_values(values.item_name or item_code, values.get("is_dcr"))["type"]
+
+
 def make_mismatch(make, technology):
 	"""Why `make` does not belong under `technology`, or None when it does or either is unset."""
 	if not (make and technology):
@@ -2242,7 +2257,8 @@ def package_panel_rows(package):
 			"panel_item": module.module_item or None,
 			"specification": module.module_specification or None,
 			"alternate_makes": module.get("module_alternate_makes") or None,
-			"panel_type": "DCR" if make.is_dcr or package.is_dcr_compliant else "Non-DCR",
+			"panel_type": panel_item_type(module.module_item)
+				or ("DCR" if make.is_dcr or package.is_dcr_compliant else "Non-DCR"),
 			"panel_capacity_wp": module.module_wattage,
 			"panel_count": cint(module.module_count) or None,
 			"panel_variant": make.technology,

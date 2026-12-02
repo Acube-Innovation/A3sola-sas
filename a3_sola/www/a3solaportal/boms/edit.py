@@ -16,8 +16,8 @@ def get_context(context):
 	args = frappe.form_dict
 	require_login("/a3solaportal/boms/edit" + ("?name=" + args.name if args.get("name") else ""))
 	require_admin()
-	data = portal_catalog.bom(name=args.get("name") or None, item=args.get("item") or None)
-	title = data["name"] if data["name"] else "New BOM"
+	data = portal_catalog.bom(name=args.get("name") or None, copy_of=args.get("copy") or None, item=args.get("item") or None)
+	title = data["name"] if data["name"] else ("Copy of " + data["copy_of"] if data.get("copy_of") else "New BOM")
 	fill_shell(
 		context,
 		active_route="/a3solaportal/boms",

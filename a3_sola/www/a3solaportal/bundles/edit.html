@@ -5,7 +5,7 @@
 <div class="a3s-page__head">
 	<div>
 		<h2 class="a3s-main__title">{{ page_name }}</h2>
-		<p class="a3s-main__sub">{% if data.name %}{{ data.name }}{% else %}Name the bundle, then add the items that go in it.{% endif %}</p>
+		<p class="a3s-main__sub">{% if data.name %}{{ data.name }}{% elif data.copy_of %}A new bundle with the items in {{ data.copy_of }}. Give it its own name, change what differs, then create it.{% else %}Name the bundle, then add the items that go in it.{% endif %}</p>
 	</div>
 	<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/bundles">&larr; Back to bundles</a>
 </div>
