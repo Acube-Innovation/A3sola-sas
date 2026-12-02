@@ -5,7 +5,7 @@
 <div class="a3s-page__head">
 	<div>
 		<h2 class="a3s-main__title">{{ page_name }}</h2>
-		<p class="a3s-main__sub">{% if data.name %}{{ data["values"].item }}{% else %}Choose the item it makes, then add what it is built from.{% endif %}</p>
+		<p class="a3s-main__sub">{% if data.name %}{{ data["values"].item }}{% elif data.copy_of %}A new BOM with the lines of {{ data.copy_of }}. Choose the item it makes - it becomes that item's default BOM - then create it.{% else %}Choose the item it makes, then add what it is built from.{% endif %}</p>
 	</div>
 	<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/boms">&larr; Back to BOMs</a>
 </div>

@@ -6,7 +6,7 @@
 <div class="a3s-page__head">
 	<div>
 		<h2 class="a3s-main__title">{{ page_name }}</h2>
-		<p class="a3s-main__sub">{% if data.name %}{{ data.name }} &middot; {{ data["values"].item_group }}{% else %}Name it, choose its group and unit, then save. Papers can be attached once it is saved.{% endif %}</p>
+		<p class="a3s-main__sub">{% if data.name %}{{ data.name }} &middot; {{ data["values"].item_group }}{% elif data.copy_of %}A new item filled in from {{ data.copy_of }}. Give it its own name, change what differs, then create it. Papers are not copied.{% else %}Name it, choose its group and unit, then save. Papers can be attached once it is saved.{% endif %}</p>
 	</div>
 	<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/items">&larr; Back to items</a>
 </div>
