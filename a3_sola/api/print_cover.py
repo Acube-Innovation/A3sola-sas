@@ -896,6 +896,9 @@ def plant_item_rows(est, commercials=None):
 	commercials = commercials or est.commercials()
 	lines = {line["key"]: flt(line["amount"]) for line in commercials["lines"]}
 	rows = [{"item": plant_description(est), "amount": sum(lines.get(k, 0) for k in PLANT_LINES)}]
+	# An add-on taken (not an Option) is charged in the estimate's commercials, so it is a line
+	# of the cost here too - else it is neither in the price nor under Optional Add-ons.
+	rows += taken_add_on_rows(est)
 	discount = 0.0
 	for doctype, sign in CHARGES:
 		for name in frappe.get_all(doctype, filters={"solar_design_estimate": est.name, "docstatus": ["<", 2]}, pluck="name"):
@@ -906,6 +909,12 @@ def plant_item_rows(est, commercials=None):
 					label = item.description or item.get("structure_type") or item.get("cable_type") or doctype
 					rows.append({"item": PRINTED_AS.get(label.strip(), label), "amount": flt(item.amount), "right": True})
 	return rows, discount
+
+
+def taken_add_on_rows(est):
+	"""The estimate's add-ons taken into the price (Option = No), a cost line each."""
+	return [{"item": (r.item or r.item_code or "").strip() or "Add-on", "amount": flt(r.amount), "right": True}
+		for r in est.get("optional_add_ons") or [] if not r.is_option and flt(r.amount)]
 
 
 def plant_cost_rows(est):
@@ -999,21 +1008,29 @@ def _battery_kwh(batteries):
 
 def _battery_makes(batteries):
 	"""'Dyness' or 'Dyness / Pylontech': the batteries' makes, each once, in row order."""
+	return _makes(batteries, "battery_make")
+
+
+def _makes(rows, field):
+	"""The rows' makes by name, each once, in row order, joined with ' / '."""
 	names = []
-	for r in batteries:
-		name = frappe.db.get_value("Component Make", r.battery_make, "make_name") if r.battery_make else ""
+	for r in rows:
+		name = frappe.db.get_value("Component Make", r.get(field), "make_name") if r.get(field) else ""
 		if name and name not in names:
 			names.append(name)
 	return " / ".join(names)
 
 
 def _option_label(est, number):
-	"""'Option 2 – 25kWp with 30kW Inverter', and for a hybrid or off-grid plant
-	'Option 1 – 3kWp with 5kW Inverter and 5.12kWh Battery by Dyness': the option as the
-	client heads its cost table."""
+	"""'Option 2 – 25kWp with 30kW Solinteg Inverter', and for a hybrid or off-grid plant
+	'Option 1 – 3kWp with 5kW Solis Inverter and 5.12kWh Battery by Dyness': the option as the
+	client heads its cost table, the inverter's make telling options of one size apart."""
 	kwp = _kwp(est)
-	inv_kw = sum(flt(r.inverter_capacity_kw) * (cint(r.nos) or 1) for r in est.get("inverters") or [] if not r.get("is_option"))
-	label = " with ".join(p for p in ("{0:g}kWp".format(kwp) if kwp else "", "{0:g}kW Inverter".format(inv_kw) if inv_kw else "") if p)
+	inverters = [r for r in est.get("inverters") or [] if not r.get("is_option")]
+	inv_kw = sum(flt(r.inverter_capacity_kw) * (cint(r.nos) or 1) for r in inverters)
+	inv_make = _makes(inverters, "inverter_make")
+	inverter = "{0:g}kW {1}Inverter".format(inv_kw, inv_make + " " if inv_make else "") if inv_kw else ""
+	label = " with ".join(p for p in ("{0:g}kWp".format(kwp) if kwp else "", inverter) if p)
 	batteries = [r for r in est.get("batteries") or [] if not r.get("is_option")]
 	kwh = _battery_kwh(batteries)
 	if kwh:

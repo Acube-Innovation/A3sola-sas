@@ -22,7 +22,7 @@
 		</button>
 		{%- endfor %}
 	</div>
-	{#- The system and the phase: each filters the list as soon as it is chosen (portal_packages.js). -#}
+	{#- The system, the phase, subsidy and tier: each filters the list as soon as it is chosen (portal_packages.js). -#}
 	<select class="a3s-toolbar__select" aria-label="Filter by system" data-package-filter="system_type">
 		<option value="">All systems</option>
 		{%- for opt in system_options %}
@@ -32,6 +32,18 @@
 	<select class="a3s-toolbar__select" aria-label="Filter by phase" data-package-filter="connection_type">
 		<option value="">All phases</option>
 		{%- for opt in phase_options %}
+		<option value="{{ opt | e }}">{{ opt | e }}</option>
+		{%- endfor %}
+	</select>
+	{#- Subsidy and DCR are one: only a DCR package gets the subsidy (solar_package.package_subsidy). -#}
+	<select class="a3s-toolbar__select" aria-label="Filter by subsidy" data-package-filter="dcr">
+		<option value="">Subsidy &amp; non-subsidy</option>
+		<option value="DCR">Subsidy (DCR)</option>
+		<option value="Non-DCR">Non-subsidy (Non-DCR)</option>
+	</select>
+	<select class="a3s-toolbar__select" aria-label="Filter by tier" data-package-filter="tier">
+		<option value="">All tiers</option>
+		{%- for opt in tier_options %}
 		<option value="{{ opt | e }}">{{ opt | e }}</option>
 		{%- endfor %}
 	</select>

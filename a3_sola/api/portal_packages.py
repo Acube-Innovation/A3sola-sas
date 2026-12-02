@@ -70,12 +70,14 @@ def packages():
 	from a3_sola.solar_crm.doctype.solar_package.solar_package import default_prices
 
 	rows = frappe.get_all(DOCTYPE, fields=["name", "specification_code", "package_name", "capacity_kw", "system_type",
-		"connection_type", "tier", "status", "is_active", "item", "bom", "company", "modified"],
+		"connection_type", "tier", "status", "is_active", "is_dcr_compliant", "item", "bom", "company", "modified"],
 		order_by="capacity_kw asc, package_name asc")
 	prices = default_prices([r.name for r in rows])
 	counts = {"Active": 0, "Draft": 0}
 	for r in rows:
 		r.status = r.status or "Draft"
+		# The panels' kind, as the DCR filter and the list name it.
+		r.dcr = "DCR" if r.is_dcr_compliant else "Non-DCR"
 		counts[r.status] = counts.get(r.status, 0) + 1
 		price = prices.get(r.name)
 		r.net_rate = flt(price.net_rate) if price else 0
