@@ -217,7 +217,7 @@
   {
    "bold": 1,
    "default": "Draft",
-   "description": "Draft until checked. Design estimates offer Draft and Active packages alike.",
+   "description": "Draft until checked. Only Active packages are offered in estimates, events and other package lists.",
    "fieldname": "status",
    "fieldtype": "Select",
    "in_list_view": 1,

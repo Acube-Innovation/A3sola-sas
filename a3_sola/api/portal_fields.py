@@ -214,6 +214,11 @@ def link_choices(doctype, filters=None, limit=None):
 			return []
 	else:
 		return []
+	if doctype == "Solar Package":
+		# Only packages ready to sell: switched on and Active. A Draft package is still being
+		# checked and is offered nowhere; one already on a record still shows (the callers
+		# add the current value back).
+		filters = (filters or []) + [["is_active", "=", 1], ["status", "=", "Active"]]
 	if doctype == "DISCOM Section":
 		# Only the sections in KSEB's directory - those with a code - read as
 		# "Changanassery – 4638 (Kottayam)": the code, and the district that tells apart two

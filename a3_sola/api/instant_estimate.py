@@ -87,6 +87,8 @@ def candidate_packages(company, names=None, system_type=None, connection_type=No
 	(priced without it)."""
 	system = package_system(system_type)
 	filters = {"system_type": system}
+	# Only packages ready to sell: a Draft one is still being checked.
+	filters["status"] = "Active"
 	if connection_type in CONNECTION_TYPES:
 		filters["connection_type"] = connection_type
 	if subsidy_option == WITH_SUBSIDY or (system == "On-Grid" and subsidy_option != WITHOUT_SUBSIDY):
