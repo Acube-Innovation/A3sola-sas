@@ -1022,9 +1022,10 @@ def _makes(rows, field):
 
 
 def _option_label(est, number):
-	"""'Option 2 – 25kWp with 30kW Solinteg Inverter', and for a hybrid or off-grid plant
-	'Option 1 – 3kWp with 5kW Solis Inverter and 5.12kWh Battery by Dyness': the option as the
-	client heads its cost table, the inverter's make telling options of one size apart."""
+	"""'Option 2 – 25KW 3PH System (25kWp with 30kW Solinteg Inverter)', and for a hybrid or
+	off-grid plant 'Option 1 – 3kWp-5kW-5kWh 1PH Hybrid (3kWp with 5kW Solis Inverter and
+	5.12kWh Battery by Dyness)': the option as the client heads its cost table - its package by
+	name, then the plant, the inverter's make telling options of one size apart."""
 	kwp = _kwp(est)
 	inverters = [r for r in est.get("inverters") or [] if not r.get("is_option")]
 	inv_kw = sum(flt(r.inverter_capacity_kw) * (cint(r.nos) or 1) for r in inverters)
@@ -1036,7 +1037,11 @@ def _option_label(est, number):
 	if kwh:
 		makes = _battery_makes(batteries)
 		label += " and {0:g}kWh Battery{1}".format(kwh, " by " + makes if makes else "")
-	return "Option {0}{1}".format(number, " – " + label if label else "")
+	package = (frappe.db.get_value("Solar Package", est.solar_package, "package_name") or est.solar_package) \
+		if est.get("solar_package") else ""
+	if package and label:
+		label = "{0} ({1})".format(package, label)
+	return "Option {0}{1}".format(number, " – " + (label or package) if (label or package) else "")
 
 
 #: How much of a printed page section 3.3 may fill, and what each block takes, in mm. The
@@ -1062,7 +1067,9 @@ def cost_pages(options, kseb_rows, kseb_note, add_on_rows=0):
 	add_ons_mm = 14 + 12 + add_on_rows * (LINE_MM + 2) if add_on_rows else 0
 	pages, current, used = [], [], HEADINGS_MM
 	for option in options:
-		need = (OPTION_MM if option["label"] else 12) + _rows_mm(option["rows"])
+		# A label runs to about 75 characters a line; OPTION_MM allows for two.
+		label_lines = -(-len(option["label"]) // 75) if option["label"] else 0
+		need = (OPTION_MM + LINE_MM * max(0, label_lines - 2) if option["label"] else 12) + _rows_mm(option["rows"])
 		if current and used + need > PAGE_MM:
 			pages.append({"options": current, "kseb": False, "add_ons": False})
 			current, used = [], CONTINUED_MM
