@@ -2,7 +2,7 @@
 // For license information, please see license.txt
 //
 // Delete a lead or a customer with everything made for them (api/cascade_delete).
-// The button first asks what would go and shows it; Delete then removes it all.
+// The button first asks what would go and shows it, each kind ticked; Delete removes the ticked ones.
 (function () {
 	"use strict";
 	var btn = document.querySelector("[data-cascade-delete]");
@@ -59,9 +59,11 @@
 		};
 	}
 
+	/* Each kind with a tick: all ticked, as the delete takes everything; one unticked stays. */
 	function list(counts) {
-		return '<ul class="a3s-cascade__list">' + counts.map(function (c) {
-			return "<li><span>" + esc(c.label) + "</span><b>" + esc(c.count) + "</b></li>";
+		return '<ul class="a3s-cascade__list a3s-cascade__list--pick">' + counts.map(function (c) {
+			return '<li><label class="a3s-check"><input type="checkbox" checked data-pick="' + esc(c.doctype) + '" data-count="' + esc(c.count) + '">' +
+				"<span>" + esc(c.label) + "</span></label><b>" + esc(c.count) + "</b></li>";
 		}).join("") + "</ul>";
 	}
 
@@ -83,21 +85,41 @@
 			if (p.kept.contacts) kept.push(p.kept.contacts + (p.kept.contacts === 1 ? " contact" : " contacts"));
 			if (p.kept.addresses) kept.push(p.kept.addresses + (p.kept.addresses === 1 ? " address" : " addresses"));
 			m.body.innerHTML = '<p class="a3s-cascade__text"><b>' + esc(p.title) + "</b> (" + esc(p.name) + ") and the " + esc(p.total) +
-				" records made for them will be deleted, with their attachments:</p>" + list(p.counts) +
+				" records made for them are listed below. Ticked ones will be deleted, with their attachments; untick what you want to keep.</p>" + list(p.counts) +
+				'<p class="a3s-cascade__text a3s-cascade__note" data-keep-note hidden>What you keep stays, but no longer points to what is deleted.</p>' +
 				(kept.length ? '<p class="a3s-cascade__text">' + esc(kept.join(" and ")) + " also used by someone else will stay, without this " + esc(kind) + ".</p>" : "") +
 				'<div class="a3s-form__actions"><button type="button" class="a3s-btn a3s-cascade__ok" data-ok>' +
 				'<svg class="a3s-ic" aria-hidden="true"><use href="#ic-trash"></use></svg><span>Delete ' + esc(p.total) + " records</span></button>" +
 				'<button type="button" class="a3s-btn a3s-btn--ghost" data-close>Cancel</button></div>';
 			var ok = m.body.querySelector("[data-ok]");
+			var picks = Array.prototype.slice.call(m.body.querySelectorAll("[data-pick]"));
+			function ticked() { return picks.filter(function (c) { return c.checked; }); }
+			function label() {
+				var n = ticked().reduce(function (sum, c) { return sum + Number(c.dataset.count || 0); }, 0);
+				return "Delete " + n + (n === 1 ? " record" : " records");
+			}
+			function refresh() {
+				var some = ticked().length;
+				ok.querySelector("span").textContent = label();
+				ok.disabled = !some;
+				m.body.querySelector("[data-keep-note]").hidden = some === picks.length;
+				picks.forEach(function (c) { c.closest("li").classList.toggle("is-kept", !c.checked); });
+			}
+			picks.forEach(function (c) { c.addEventListener("change", refresh); });
 			ok.focus();
 			ok.addEventListener("click", function () {
+				var chosen = ticked().map(function (c) { return c.dataset.pick; });
+				if (!chosen.length) return;
 				ok.disabled = true; ok.classList.add("is-busy"); ok.querySelector("span").textContent = "Deleting…"; m.status("");
-				call("delete", { doctype: args.doctype, name: args.name }).then(function (r) {
-					window.location.href = r.redirect;
+				picks.forEach(function (c) { c.disabled = true; });
+				call("delete", { doctype: args.doctype, name: args.name, doctypes: chosen }).then(function (r) {
+					/* The lead or customer kept: its page is still there, showing what is left. */
+					if (r.redirect) window.location.href = r.redirect; else window.location.reload();
 				}).catch(function (err) {
 					m.status(err.message, "error");
-					ok.classList.remove("is-busy"); ok.querySelector("span").textContent = "Delete " + p.total + " records";
-					ok.disabled = false;
+					ok.classList.remove("is-busy");
+					picks.forEach(function (c) { c.disabled = false; });
+					refresh();
 				});
 			});
 		}).catch(function (err) {
