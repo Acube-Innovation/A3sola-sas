@@ -260,8 +260,12 @@ def preview(doctype, name):
 
 
 @frappe.whitelist(methods=["POST"])
-def delete(doctype, name, confirm=None):
+def delete(doctype, name, confirm=None, doctypes=None):
 	"""Delete the lead or customer and everything gathered with it, or nothing at all.
+
+	`doctypes`, the kinds ticked in the dialog (a list, or its JSON): only records of those
+	go. The rest stay, with their links to what goes cleared - an estimate kept when its
+	customer goes names no customer. Without it, everything goes, as before.
 
 	The Delete button is the confirmation. `confirm` is ignored: an older page still sends it.
 	"""
@@ -270,11 +274,30 @@ def delete(doctype, name, confirm=None):
 	if plan["blockers"]:
 		frappe.throw(_("{0} cannot be deleted: {1}. Ask your office to cancel those first.").format(
 			doc.name, ", ".join(f"{b['doctype']} {b['name']}" for b in plan["blockers"])), title=_("Not deleted"))
+	# The contacts and addresses as the dialog listed them, then the kinds ticked: a contact
+	# ticked goes even when its lead stays; one unticked stays, without the links to what goes.
+	parties = _party_records(plan["found"])
+	chosen = _chosen(doctypes)
+	if chosen is not None:
+		plan["found"] = {dt: v for dt, v in plan["found"].items() if dt in chosen}
+		parties = {dt: (d, k) if dt in chosen else ([], k + d) for dt, (d, k) in parties.items()}
 	found = plan["found"]
-	parties = _party_records(found)
 	summary = _summary(doc, plan, parties)
+	if not summary["total"]:
+		frappe.throw(_("Tick at least one kind of record to delete."), title=_("Nothing to delete"))
 	run(found, parties)
-	return {"deleted": summary["counts"], "total": summary["total"], "redirect": ROOTS[doctype]}
+	# The lead or customer itself kept: the page it was deleted from is still there.
+	root_gone = doc.name in found.get(doc.doctype, ())
+	return {"deleted": summary["counts"], "total": summary["total"], "redirect": ROOTS[doctype] if root_gone else ""}
+
+
+def _chosen(doctypes):
+	"""The ticked kinds as a set, or None when the caller chose none (delete everything)."""
+	if doctypes is None:
+		return None
+	if isinstance(doctypes, str):
+		doctypes = frappe.parse_json(doctypes)
+	return {dt for dt in doctypes or () if dt in CASCADE_SET or dt in ("Contact", "Address")}
 
 
 def run(found, parties):

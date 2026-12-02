@@ -71,7 +71,8 @@ def plant_amount(est):
 	raised against the estimate. KSEB fees are a reimbursement and stay out of it; the
 	Special Discount is the quotation's discount, not a lower rate."""
 	lines = {line["key"]: flt(line["amount"]) for line in est.commercials()["lines"]}
-	plant = sum(lines.get(k, 0) for k in PLANT_LINES)
+	# With the add-ons taken into the price (Option = No), as the estimate's commercials charge them.
+	plant = sum(lines.get(k, 0) for k in PLANT_LINES) + lines.get("optional_add_ons", 0)
 	for doctype, sign in CHARGES:
 		if sign > 0:
 			plant += _charge_total(doctype, est.name)

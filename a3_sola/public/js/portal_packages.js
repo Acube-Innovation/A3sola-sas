@@ -8,7 +8,7 @@
 	var meta = document.querySelector('meta[name="csrf-token"]');
 	var csrf = meta ? meta.getAttribute("content") : "";
 	var boot = JSON.parse(document.getElementById("a3s-packages-data").textContent);
-	var state = { packages: boot.packages, counts: boot.counts, total: boot.total, status: "Active", q: "", system_type: "", connection_type: "" };
+	var state = { packages: boot.packages, counts: boot.counts, total: boot.total, status: "Active", q: "", system_type: "", connection_type: "", dcr: "", tier: "" };
 	var rows = document.querySelector("[data-package-rows]");
 	var empty = document.querySelector("[data-package-empty]");
 	var pageStatus = document.querySelector("[data-page-status]");
@@ -53,14 +53,16 @@
 			return (!state.status || p.status === state.status) &&
 				(!state.system_type || p.system_type === state.system_type) &&
 				(!state.connection_type || p.connection_type === state.connection_type) &&
-				(!q || [p.package_name, p.specification_code, p.name, kw(p.capacity_kw), p.system_type, p.tier].join(" ").toLowerCase().indexOf(q) !== -1);
+				(!state.dcr || p.dcr === state.dcr) &&
+				(!state.tier || p.tier === state.tier) &&
+				(!q || [p.package_name, p.specification_code, p.name, kw(p.capacity_kw), p.system_type, p.tier, p.dcr].join(" ").toLowerCase().indexOf(q) !== -1);
 		});
 		rows.innerHTML = list.map(function (p) {
 			var active = p.status === "Active";
 			return '<tr data-package="' + esc(p.name) + '">' +
 				'<td data-label="Package"><a class="a3s-table__link" href="' + EDIT + "?name=" + encodeURIComponent(p.name) + '">' + esc(p.package_name) + "</a>" +
 				'<span class="a3s-table__meta">' + esc(p.specification_code || "") + " &middot; " + esc(p.name) + "</span></td>" +
-				'<td data-label="System">' + esc(kw(p.capacity_kw)) + '<span class="a3s-table__meta">' + esc([p.system_type, p.connection_type, p.tier].filter(Boolean).join(" · ")) + "</span></td>" +
+				'<td data-label="System">' + esc(kw(p.capacity_kw)) + '<span class="a3s-table__meta">' + esc([p.system_type, p.connection_type, p.dcr, p.tier].filter(Boolean).join(" · ")) + "</span></td>" +
 				'<td data-label="Net rate" class="a3s-table__num">' + money(p.net_rate) + (p.system_cost ? '<span class="a3s-table__meta">MRP ' + money(p.system_cost) + "</span>" : "") + "</td>" +
 				'<td data-label="Status" class="a3s-table__status"><span class="a3s-badge ' + (active ? "a3s-badge--converted" : "a3s-badge--open") + '">' + esc(p.status) + "</span></td>" +
 				'<td data-label="Item &amp; BOM"><span class="a3s-pkg__chips">' +
@@ -75,7 +77,7 @@
 		}).join("");
 		empty.hidden = list.length > 0;
 		/* A filter that hides every package says so, not "No packages here yet". */
-		var filtered = state.status || state.q || state.system_type || state.connection_type;
+		var filtered = state.status || state.q || state.system_type || state.connection_type || state.dcr || state.tier;
 		empty.querySelector(".a3s-empty__title").textContent = filtered && state.packages.length ? "No packages match" : "No packages here yet";
 		empty.querySelector(".a3s-empty__text").textContent = filtered && state.packages.length
 			? "Try another system, phase or status, or clear the search." : "Add the first one and it will appear here.";
