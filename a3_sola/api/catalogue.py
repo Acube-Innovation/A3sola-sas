@@ -10,8 +10,8 @@ was set up for - has neither: it sees every Item and prices in the Selling Setti
 before.
 
 A new tenant starts with an empty catalogue and answers the catalogue setup questions
-(www/a3solaportal/catalogue-setup): ready-made items, bundles, BOMs and packages are added on
-request (`apply_setup`). Each is a copy the tenant owns - an Item "<code> - <company abbr>",
+(www/a3solaportal/catalogue-setup): the global items, bundles, BOMs and packages - those the
+platform team ticked Global (`a3s_global`) in the desk - are added on request (`apply_setup`). Each is a copy the tenant owns - an Item "<code> - <company abbr>",
 its make and tax templates the tenant's own; a bundle or BOM of the copied Items - so nothing
 the tenant has is linked to another company's, and a change it makes stays its own.
 Ready-made packages arrive as drafts and nothing arrives priced: the tenant puts in its own.
@@ -265,17 +265,30 @@ def setup_pending(company):
 
 
 # ------------------------------------------------------------------ what is on offer
+GLOBAL = "a3s_global"
+
+
+def _global(doctype):
+	return frappe.db.has_column(doctype, GLOBAL)
+
+
 def ready_made_items():
-	"""Items any company may take: not a package's own Item, not another company's own make."""
-	return set(frappe.get_all("Item", filters={"disabled": 0, "item_group": ["!=", _package_group()]},
+	"""The global Items: ticked Global, enabled, not a package's own Item or a system Item."""
+	if not _global("Item"):
+		return set()
+	return set(frappe.get_all("Item", filters={GLOBAL: 1, "disabled": 0, "item_group": ["!=", _package_group()]},
 		pluck="name")) - others_own() - system_items()
 
 
 def ready_made_bundles():
-	"""Product Bundles made of ready-made Items only: {bundle: [its Items]}."""
+	"""The global Product Bundles whose Items are all global or system Items: {bundle: [its Items]}."""
+	if not _global("Product Bundle"):
+		return {}
 	ready = ready_made_items() | system_items()
 	out = {}
-	filters = {"disabled": 0} if frappe.get_meta("Product Bundle").has_field("disabled") else {}
+	filters = {GLOBAL: 1}
+	if frappe.get_meta("Product Bundle").has_field("disabled"):
+		filters["disabled"] = 0
 	for b in frappe.get_all("Product Bundle", filters=filters, fields=["name", "new_item_code"]):
 		parts = frappe.get_all("Product Bundle Item", filters={"parent": b.name, "parenttype": "Product Bundle"},
 			pluck="item_code")
@@ -286,13 +299,12 @@ def ready_made_bundles():
 
 
 def ready_made_boms():
-	"""The first company's active BOMs, made of ready-made Items: the ones a tenant may copy."""
-	from a3_sola.setup.install import default_company
-
+	"""The global BOMs whose Items are all global or system Items, one per Item."""
+	if not _global("BOM"):
+		return []
 	ready = ready_made_items() | system_items()
 	out, seen = [], set()
-	# One per Item: its default, else its newest.
-	for b in frappe.get_all("BOM", filters={"company": default_company(), "is_active": 1, "docstatus": 1},
+	for b in frappe.get_all("BOM", filters={GLOBAL: 1, "is_active": 1, "docstatus": 1},
 		fields=["name", "item"], order_by="is_default desc, creation desc"):
 		if b.item in seen:
 			continue
@@ -303,12 +315,81 @@ def ready_made_boms():
 	return out
 
 
-def offer():
-	"""How many of each kind are on offer, for the setup questions."""
-	from a3_sola.setup import seed_data
+def ready_made_packages():
+	"""The global Solar Packages of a company without its own catalogue."""
+	if not _global("Solar Package"):
+		return []
+	scoped = frappe.get_all("Company", filters={OWN: 1}, pluck="name") if _has(OWN) else []
+	return frappe.get_all("Solar Package", filters={GLOBAL: 1, "company": ["not in", scoped or [""]]},
+		pluck="name", order_by="capacity_kw asc, name asc")
 
+
+def offer():
+	"""What is on offer, for the setup questions: how many of each, and the packages' sizes."""
+	packages = ready_made_packages()
+	kw = sorted({frappe.utils.flt(k) for k in frappe.get_all("Solar Package", filters={"name": ["in", packages or [""]]},
+		pluck="capacity_kw") if k})
 	return {"items": len(ready_made_items()), "bundles": len(ready_made_bundles()), "boms": len(ready_made_boms()),
-		"packages": len(seed_data.SOLAR_PACKAGES)}
+		"packages": len(packages), "kw": [kw[0], kw[-1]] if kw else []}
+
+
+# ------------------------------------------------------------------ ticking Global in the desk
+def _mark_global(items):
+	"""Tick these Items Global too: a global bundle, BOM or package brings its Items with it."""
+	system = system_items()
+	marked = []
+	for item in {i for i in items if i and i not in system}:
+		if frappe.db.exists("Item", item) and not frappe.db.get_value("Item", item, GLOBAL):
+			frappe.db.set_value("Item", item, GLOBAL, 1)
+			marked.append(item)
+	if marked:
+		frappe.msgprint(_("Also ticked Global, as part of it: {0}").format(", ".join(sorted(marked)[:20])
+			+ (" …" if len(marked) > 20 else "")), alert=True)
+
+
+def _first_company_only(doc, company=None):
+	"""Only the platform's own records are global: never a client's copy."""
+	if not doc.get(GLOBAL):
+		return False
+	if company and owns_catalogue(company):
+		frappe.throw(_("Only the platform's own records can be Global, not a client's."), title=_("Not Global"))
+	return True
+
+
+def global_item(doc, method=None):
+	if doc.get(GLOBAL) and doc.name in others_own():
+		frappe.throw(_("Only the platform's own items can be Global, not a client's."), title=_("Not Global"))
+
+
+def global_bundle(doc, method=None):
+	if doc.get(GLOBAL) and (doc.new_item_code in others_own()):
+		frappe.throw(_("Only the platform's own bundles can be Global, not a client's."), title=_("Not Global"))
+	if doc.get(GLOBAL):
+		_mark_global([doc.new_item_code] + [r.item_code for r in doc.get("items") or []])
+
+
+def global_bom(doc, method=None):
+	if _first_company_only(doc, doc.get("company")):
+		_mark_global([doc.item] + [r.item_code for r in doc.get("items") or []])
+
+
+def global_package(doc, method=None):
+	"""A global package's Items and BOMs are global too."""
+	if not _first_company_only(doc, doc.get("company")):
+		return
+	items, boms = [], []
+	for table in doc.meta.get_table_fields():
+		for row in doc.get(table.fieldname) or []:
+			for f in frappe.get_meta(table.options).fields:
+				if f.fieldtype == "Link" and f.options == "Item":
+					items.append(row.get(f.fieldname))
+				elif f.fieldtype == "Link" and f.options == "BOM" and row.get(f.fieldname):
+					boms.append(row.get(f.fieldname))
+	for bom in set(boms):
+		if frappe.db.get_value("BOM", bom, "docstatus") == 1 and not frappe.db.get_value("BOM", bom, GLOBAL):
+			frappe.db.set_value("BOM", bom, GLOBAL, 1)
+		items += [frappe.db.get_value("BOM", bom, "item")] + frappe.get_all("BOM Item", filters={"parent": bom}, pluck="item_code")
+	_mark_global(items)
 
 
 # ------------------------------------------------------------------ the answers
@@ -332,8 +413,9 @@ def apply_setup(company, items=False, bundles=False, boms=False, packages=False,
 		for name in ready_made_boms():
 			done["boms"] += copier.bom(name)
 	if packages:
-		progress(_("Adding packages"))
-		done["packages"] = _seed_packages(company)
+		progress(_("Copying packages"))
+		for name in ready_made_packages():
+			done["packages"] += copier.package(name)
 	done["copied_items"] = copier.copied
 	done["have"] = {"items": frappe.db.count("Company Item", {"company": company}),
 		"packages": frappe.db.count("Solar Package", {"company": company})}
@@ -380,6 +462,7 @@ class Copier:
 		doc = frappe.copy_doc(source)
 		doc.item_code = code
 		doc.name = None
+		doc.set(GLOBAL, 0)
 		doc.item_name = source.item_name
 		doc.default_bom = None
 		# ERPNext prices a new Item's standard rate in the default price list: the company's
@@ -417,6 +500,7 @@ class Copier:
 		doc = frappe.copy_doc(source)
 		doc.new_item_code = new_item
 		doc.name = None
+		doc.set(GLOBAL, 0)
 		for row in doc.items:
 			row.item_code = self.code(row.item_code)
 		doc.flags.ignore_permissions = True
@@ -433,7 +517,7 @@ class Copier:
 			return 0
 		bom = frappe.copy_doc(source)
 		bom.update({"item": item, "company": self.company, "is_default": 0, "is_active": 1,
-			"rm_cost_as_per": "Valuation Rate", "buying_price_list": None})
+			"rm_cost_as_per": "Valuation Rate", "buying_price_list": None, GLOBAL: 0})
 		for field in ("project", "routing"):
 			if bom.meta.has_field(field):
 				bom.set(field, None)
@@ -449,6 +533,84 @@ class Copier:
 			frappe.flags.mute_messages = muted
 		return 1
 
+	#: A company's own record of the same name, by these fields, for a link a package copies.
+	SAME = {"Component Make": ("make_name", "component_type"), "Component Technology": ("technology_name", "component_type"),
+		"Roof Type": ("roof_type",), "Billing Milestone Template": ("template_name",)}
+
+	def package(self, name):
+		"""The company's copy of a global package, as a Draft with no prices: its Items and BOMs
+		the company's copies, its makes, roof type and payment terms the company's own."""
+		source = frappe.get_doc("Solar Package", name)
+		if frappe.db.exists("Solar Package", {"company": self.company, "specification_code": source.specification_code}):
+			return 0
+		doc = frappe.copy_doc(source)
+		doc.update({"company": self.company, "status": "Draft", "is_active": 1, "item": None, "bom": None, GLOBAL: 0})
+		doc.set("pricing_options", [])
+		self._relink(doc)
+		for table in doc.meta.get_table_fields():
+			for row in doc.get(table.fieldname) or []:
+				self._relink(row)
+		doc.flags.ignore_permissions = True
+		doc.flags.ignore_pricing_options = True
+		doc.insert()
+		return 1
+
+	def _relink(self, row):
+		"""One record's links made the company's own, and its prices cleared."""
+		for f in row.meta.fields:
+			value = row.get(f.fieldname)
+			if f.fieldtype == "Currency":
+				row.set(f.fieldname, 0)
+			if not value or f.fieldtype != "Link" or f.fieldname == "company":
+				continue
+			if f.options == "Item":
+				self.item(value)
+				row.set(f.fieldname, self.code(value))
+			elif f.options == "BOM":
+				row.set(f.fieldname, self._bom_copy(value))
+			elif f.options in self.SAME:
+				row.set(f.fieldname, self._same(f.options, value))
+			elif f.options == "Inverter Model":
+				# A site-wide price-list model: its make and rate would come back on save. The row
+				# keeps its typed specification, make and size instead.
+				row.set(f.fieldname, None)
+			elif frappe.get_meta(f.options).has_field("company"):
+				row.set(f.fieldname, None)
+
+	def _bom_copy(self, bom):
+		self.bom(bom)
+		item = self.code(frappe.db.get_value("BOM", bom, "item"))
+		return frappe.db.get_value("BOM", {"item": item, "company": self.company, "docstatus": 1, "is_active": 1}, "name",
+			order_by="modified desc")
+
+	def _same(self, doctype, value):
+		key = (doctype, value)
+		if key not in self._makes:
+			fields = self.SAME[doctype]
+			values = frappe.db.get_value(doctype, value, list(fields), as_dict=True)
+			own = frappe.db.get_value(doctype, {**{f: values[f] for f in fields if values.get(f)},
+				"company": self.company}, "name") if values else None
+			self._makes[key] = own or (self._copy_master(doctype, value) if values else None)
+		return self._makes[key]
+
+	def _copy_master(self, doctype, value):
+		"""The company's own copy of a make, technology, roof type or payment terms it has none of."""
+		source = frappe.get_doc(doctype, value)
+		doc = frappe.copy_doc(source)
+		doc.company = self.company
+		doc.name = None
+		for table in doc.meta.get_table_fields():
+			for row in doc.get(table.fieldname) or []:
+				for f in row.meta.fields:
+					if f.fieldtype == "Link" and row.get(f.fieldname) and f.options in self.SAME:
+						row.set(f.fieldname, self._same(f.options, row.get(f.fieldname)))
+		for f in doc.meta.fields:
+			if f.fieldtype == "Link" and doc.get(f.fieldname) and f.options in self.SAME and f.options != doctype:
+				doc.set(f.fieldname, self._same(f.options, doc.get(f.fieldname)))
+		doc.flags.ignore_permissions = True
+		doc.insert()
+		return doc.name
+
 	def _make(self, make):
 		"""The company's Component Make of the same name and kind as another company's."""
 		if make not in self._makes:
@@ -456,7 +618,8 @@ class Copier:
 			filters = {"make_name": name, "company": self.company}
 			if kind:
 				filters["component_type"] = kind
-			self._makes[make] = frappe.db.get_value("Component Make", filters, "name") if name else None
+			self._makes[make] = (frappe.db.get_value("Component Make", filters, "name")
+				or self._copy_master("Component Make", make)) if name else None
 		return self._makes[make]
 
 	def _tax(self, template):
@@ -474,14 +637,6 @@ class Copier:
 			frappe.get_doc({"doctype": "File", "file_name": f.file_name, "file_url": f.file_url, "is_private": f.is_private,
 				"attached_to_doctype": "Item", "attached_to_name": code, "attached_to_field": f.attached_to_field,
 				"folder": f.folder}).insert(ignore_permissions=True)
-
-
-def _seed_packages(company):
-	from a3_sola.setup.install import seed_packages
-
-	before = frappe.db.count("Solar Package", {"company": company})
-	seed_packages(company)
-	return frappe.db.count("Solar Package", {"company": company}) - before
 
 
 def run_setup(company, user, answers):

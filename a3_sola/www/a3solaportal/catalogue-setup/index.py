@@ -32,8 +32,8 @@ def get_context(context):
 	offer = catalogue.offer()
 	context.questions = [
 		{"key": "items", "title": "Start with our ready-made items?",
-			"text": "{0} panels, inverters, meters, cables and other parts, with their datasheets, so you don't "
-				"have to type them in. You put in your own prices.".format(offer["items"]),
+			"text": "{0} panels, inverters, meters and other parts, with their datasheets, so you don't have to "
+				"type them in. You put in your own prices.".format(offer["items"]),
 			"count": offer["items"]},
 		{"key": "bundles", "title": "Add the ready-made bundles?",
 			"text": "{0} sets of items sold together as one, such as an inverter with its accessories. "
@@ -44,8 +44,9 @@ def get_context(context):
 				"quantities. Their items are copied too.".format(offer["boms"]),
 			"count": offer["boms"]},
 		{"key": "packages", "title": "Add the ready-made solar packages?",
-			"text": "{0} on-grid packages from 3 kW to 10 kW, single and three phase. They arrive as drafts "
-				"with no prices: put in your prices, then make each one Active to quote it.".format(offer["packages"]),
+			"text": "{0} packages{1}. They arrive as drafts with no prices: put in your prices, then make each "
+				"one Active to quote it.".format(offer["packages"], " from {0:g} kW to {1:g} kW".format(*offer["kw"])
+				if len(offer["kw"]) == 2 and offer["kw"][0] != offer["kw"][1] else ""),
 			"count": offer["packages"]},
 	]
 	return context

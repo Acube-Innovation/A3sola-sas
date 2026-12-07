@@ -140,12 +140,22 @@ DOC_EVENTS = {
 	"Company": {"on_update": ["a3_sola.api.party_company.claim_letter_head"]},
 	# A company with its own catalogue (api/catalogue): what it makes is in it, and it sells
 	# from its own price list.
-	"Item": {"after_insert": ["a3_sola.api.catalogue.adopt_new_item"]},
+	"Item": {
+		"validate": ["a3_sola.api.catalogue.global_item"],
+		"after_insert": ["a3_sola.api.catalogue.adopt_new_item"],
+	},
+	# Ticked Global in the desk: offered to new clients, the Items it is made of with it.
+	"Product Bundle": {"validate": ["a3_sola.api.catalogue.global_bundle"]},
 	"BOM": {
+		"validate": ["a3_sola.api.catalogue.global_bom"],
+		"before_update_after_submit": ["a3_sola.api.catalogue.global_bom"],
 		"on_submit": ["a3_sola.api.catalogue.keep_default_bom"],
 		"on_update_after_submit": ["a3_sola.api.catalogue.keep_default_bom"],
 	},
-	"Solar Package": {"on_update": ["a3_sola.api.catalogue.adopt_package"]},
+	"Solar Package": {
+		"validate": ["a3_sola.api.catalogue.global_package"],
+		"on_update": ["a3_sola.api.catalogue.adopt_package"],
+	},
 	**{
 		doctype: {"before_insert": ["a3_sola.api.catalogue.set_transaction_price_list"]}
 		for doctype in ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note")

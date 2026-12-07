@@ -16,12 +16,15 @@ from a3_sola.setup.custom_fields_platform import PLATFORM_CUSTOM_FIELDS
 from a3_sola.setup.install import default_company
 
 FIELDS = (catalogue.OWN, catalogue.PRICE_LIST, catalogue.SETUP)
+GLOBAL_DOCTYPES = ("Item", "Product Bundle", "BOM", "Solar Package")
 
 
 def execute():
-	create_custom_fields({"Company": [f for f in PLATFORM_CUSTOM_FIELDS["Company"] if f["fieldname"] in FIELDS]},
-		ignore_validate=True)
-	frappe.clear_cache(doctype="Company")
+	create_custom_fields({"Company": [f for f in PLATFORM_CUSTOM_FIELDS["Company"] if f["fieldname"] in FIELDS],
+		# The Global tick: what new clients may copy, chosen by the platform team in the desk.
+		**{dt: PLATFORM_CUSTOM_FIELDS[dt] for dt in GLOBAL_DOCTYPES}}, ignore_validate=True)
+	for doctype in ("Company",) + GLOBAL_DOCTYPES:
+		frappe.clear_cache(doctype=doctype)
 	first = default_company()
 	for company in frappe.get_all("Tenant", filters={"company": ["is", "set"]}, pluck="company"):
 		if company == first or not frappe.db.exists("Company", company):
