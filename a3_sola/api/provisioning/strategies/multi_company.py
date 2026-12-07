@@ -102,14 +102,27 @@ class MultiCompanyStrategy(TenancyStrategy):
 		if not name or not frappe.db.exists("Company", name):
 			return
 		_refuse_if_company_has_data(name)
+		# The tenant's own link to this company is the one dependant expected here, and
+		# Frappe's link check would refuse the delete because of it. Drop it first, and
+		# put it back if the company still refuses to go, so a failed rollback leaves the
+		# pair exactly as it found them.
+		tenant = frappe.db.get_value("Company", name, "a3_sola_tenant") or (
+			context.tenant.name if context.tenant else None
+		)
+		if tenant:
+			frappe.db.set_value("Tenant", tenant, "company", None, update_modified=False)
 		# `force=False`, deliberately. Frappe's own link checks stay switched on, so a
-		# company that has picked up any dependant at all refuses to go rather than being
+		# company that has picked up any other dependant refuses to go rather than being
 		# torn out from under it. The only company this ever removes is one created
 		# seconds earlier that nothing has touched.
-		frappe.delete_doc("Company", name, force=False, ignore_permissions=True)
+		try:
+			frappe.delete_doc("Company", name, force=False, ignore_permissions=True)
+		except Exception:
+			if tenant:
+				frappe.db.set_value("Tenant", tenant, "company", name, update_modified=False)
+			raise
 		if context.tenant:
-			frappe.db.set_value("Tenant", context.tenant.name, "company", None,
-			                    update_modified=False)
+			context.tenant.company = None
 			context.reload_tenant()
 		context.company = None
 

@@ -274,10 +274,11 @@ def _exists(doctype, filters):
 	return frappe.db.exists(doctype, filters)
 
 
-def _insert(doc):
+def _insert(doc, **flags):
 	document = frappe.get_doc(doc)
 	document.flags.ignore_permissions = True
 	document.flags.ignore_mandatory = True
+	document.flags.update(flags)
 	document.insert(ignore_permissions=True)
 	return document
 
@@ -675,7 +676,11 @@ def seed_packages(company):
 				"is_active": 1,
 				"status": "Active",  # a new tenant's starter packages are ready to quote
 				"company": company,
-			}
+			},
+			# Setting up a package is exempt from the Pricing Options rule. `in_install`
+			# covers the first company; provisioning a tenant runs outside install, so the
+			# exemption has to be stated here or every new tenant fails at seeding.
+			ignore_pricing_options=True,
 		)
 
 
