@@ -324,6 +324,29 @@ def ready_made_packages():
 		pluck="name", order_by="capacity_kw asc, name asc")
 
 
+def preview():
+	"""What each question would bring, for the setup page: counts, what kind of items, a few
+	bundle and BOM names, and the package sizes."""
+	from a3_sola.api.portal_catalog import _kind
+
+	out = offer()
+	items = ready_made_items()
+	kinds = {}
+	for group in frappe.get_all("Item", filters={"name": ["in", list(items) or [""]]}, pluck="item_group"):
+		kind = _kind(group) or "other"
+		kinds[kind] = kinds.get(kind, 0) + 1
+	out["item_kinds"] = [{"label": label, "count": kinds[key]} for key, label in
+		(("panel", _("Panels")), ("inverter", _("Inverters")), ("meter", _("Meters")), ("other", _("Other parts")))
+		if kinds.get(key)]
+	bundles = ready_made_bundles()
+	out["bundle_names"] = [frappe.db.get_value("Item", parts[0], "item_name") or parts[0] for parts in list(bundles.values())[:3]]
+	out["bom_names"] = [frappe.db.get_value("Item", frappe.db.get_value("BOM", b, "item"), "item_name") for b in ready_made_boms()[:3]]
+	packages = ready_made_packages()
+	out["package_sizes"] = sorted({frappe.utils.flt(k) for k in frappe.get_all("Solar Package",
+		filters={"name": ["in", packages or [""]]}, pluck="capacity_kw") if k})
+	return out
+
+
 def offer():
 	"""What is on offer, for the setup questions: how many of each, and the packages' sizes."""
 	packages = ready_made_packages()
@@ -394,28 +417,22 @@ def global_package(doc, method=None):
 
 # ------------------------------------------------------------------ the answers
 def apply_setup(company, items=False, bundles=False, boms=False, packages=False, progress=None):
-	"""Copy what the company asked for into its catalogue. Only ever adds; safe to run again."""
-	progress = progress or (lambda text: None)
+	"""Copy what the company asked for into its catalogue. Only ever adds; safe to run again.
+	`progress(step, done, total)` hears how far it has got: step is items, bundles, boms or packages."""
+	progress = progress or (lambda step, n, total: None)
 	copier = Copier(company)
 	done = {"items": 0, "bundles": 0, "boms": 0, "packages": 0}
-	if items:
-		ready = sorted(ready_made_items())
-		for n, code in enumerate(ready, 1):
-			done["items"] += copier.item(code)
-			if n % 20 == 0:
-				progress(_("Copying items: {0} of {1}").format(n, len(ready)))
-	if bundles:
-		progress(_("Copying bundles"))
-		for name in ready_made_bundles():
-			done["bundles"] += copier.bundle(name)
-	if boms:
-		progress(_("Copying BOMs"))
-		for name in ready_made_boms():
-			done["boms"] += copier.bom(name)
-	if packages:
-		progress(_("Copying packages"))
-		for name in ready_made_packages():
-			done["packages"] += copier.package(name)
+	work = [("items", sorted(ready_made_items()) if items else [], copier.item),
+		("bundles", list(ready_made_bundles()) if bundles else [], copier.bundle),
+		("boms", ready_made_boms() if boms else [], copier.bom),
+		("packages", ready_made_packages() if packages else [], copier.package)]
+	total, n = sum(len(names) for _step, names, _copy in work), 0
+	for step, names, copy in work:
+		for name in names:
+			done[step] += copy(name)
+			n += 1
+			if n % 5 == 0 or n == total:
+				progress(step, n, total)
 	done["copied_items"] = copier.copied
 	done["have"] = {"items": frappe.db.count("Company Item", {"company": company}),
 		"packages": frappe.db.count("Solar Package", {"company": company})}
@@ -643,8 +660,8 @@ def run_setup(company, user, answers):
 	"""The background job: copy the answers in, saying how far it has got."""
 	key = PROGRESS_KEY.format(company)
 
-	def progress(text):
-		frappe.cache.set_value(key, {"state": "running", "text": text}, expires_in_sec=3600)
+	def progress(step, n, total):
+		frappe.cache.set_value(key, {"state": "running", "step": step, "done": n, "total": total}, expires_in_sec=3600)
 
 	frappe.set_user(user)
 	try:
@@ -690,7 +707,7 @@ def apply(items=0, bundles=0, boms=0, packages=0):
 	key = PROGRESS_KEY.format(company)
 	if (frappe.cache.get_value(key) or {}).get("state") == "running":
 		return {"state": "running"}
-	frappe.cache.set_value(key, {"state": "running", "text": _("Starting…")}, expires_in_sec=3600)
+	frappe.cache.set_value(key, {"state": "running", "step": "items", "done": 0, "total": 0}, expires_in_sec=3600)
 	answers = {"items": cint(items), "bundles": cint(bundles), "boms": cint(boms), "packages": cint(packages)}
 	frappe.enqueue("a3_sola.api.catalogue.run_setup", queue="long", timeout=1800, company=company,
 		user=frappe.session.user, answers=answers, job_id=key, deduplicate=True, enqueue_after_commit=True)

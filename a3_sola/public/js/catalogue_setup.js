@@ -1,4 +1,5 @@
-/* Set up your product catalogue (www/a3solaportal/catalogue-setup, api/catalogue). */
+/* Set up your product catalogue (www/a3solaportal/catalogue-setup, api/catalogue):
+   choose what to start with, watch it being copied, then see what to do next. */
 (function () {
 	"use strict";
 
@@ -27,6 +28,7 @@
 	}
 
 	function setStatus(el, text, tone) {
+		if (!el) return;
 		el.textContent = text || "";
 		el.dataset.tone = tone || "";
 		el.hidden = !text;
@@ -34,57 +36,135 @@
 
 	function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
-	var form = document.querySelector("[data-cs-form]");
-	if (!form) return;
-	var btn = form.querySelector("[data-cs-submit]");
-	var status = form.querySelector("[data-cs-status]");
-	var done = document.querySelector("[data-cs-done]");
+	var root = document.querySelector("[data-onb]");
+	if (!root) return;
+	var choose = root.querySelector("[data-onb-choose]");
+	var form = root.querySelector("[data-onb-form]");
+	var status = root.querySelector("[data-onb-status]");
+	var progressPanel = root.querySelector("[data-onb-progress]");
+	var donePanel = root.querySelector("[data-onb-done]");
+	var KINDS = ["items", "bundles", "boms", "packages"];
+	var LABELS = { items: "Items", bundles: "Bundles", boms: "BOMs", packages: "Packages" };
+	var NAMES = { items: ["item", "items"], bundles: ["bundle", "bundles"], boms: ["BOM", "BOMs"], packages: ["draft package", "draft packages"] };
 
-	function answer(name) {
-		var picked = form.querySelector('input[name="' + name + '"]:checked');
-		return picked && picked.value === "1" ? 1 : 0;
+	function answers() {
+		var out = {};
+		KINDS.forEach(function (k) {
+			var input = form && form.querySelector('input[name="' + k + '"]');
+			out[k] = input && input.checked && !input.disabled ? 1 : 0;
+		});
+		return out;
+	}
+
+	/* The summary beside the choices, kept in step with them. */
+	function summarise() {
+		if (!form) return;
+		var list = form.querySelector("[data-onb-summary]");
+		var picked = 0;
+		list.innerHTML = "";
+		KINDS.forEach(function (k) {
+			var input = form.querySelector('input[name="' + k + '"]');
+			if (!input || input.disabled) return;
+			input.closest(".a3s-onb__choice").classList.toggle("is-picked", input.checked);
+			var li = document.createElement("li");
+			li.className = input.checked ? "is-on" : "is-off";
+			var n = parseInt(input.dataset.count, 10) || 0;
+			li.innerHTML = '<span class="a3s-onb__mark" aria-hidden="true"></span>';
+			var text = document.createElement("span");
+			text.textContent = input.checked ? plural(n, NAMES[k][0], NAMES[k][1]) : "No " + NAMES[k][1];
+			li.appendChild(text);
+			list.appendChild(li);
+			if (input.checked) picked++;
+		});
+		var submit = form.querySelector("[data-onb-submit] span");
+		submit.textContent = picked ? submit.dataset.label || submit.textContent : "Start with an empty catalogue";
+	}
+
+	function step(n) {
+		root.querySelectorAll("[data-onb-step]").forEach(function (li) {
+			var at = parseInt(li.dataset.onbStep, 10);
+			li.classList.toggle("is-current", at === n);
+			li.classList.toggle("is-done", at < n);
+		});
+	}
+
+	function showProgress(args) {
+		step(2);
+		if (choose) choose.hidden = true;
+		progressPanel.hidden = false;
+		var tasks = progressPanel.querySelector("[data-onb-tasks]");
+		tasks.innerHTML = "";
+		KINDS.forEach(function (k) {
+			if (!args[k]) return;
+			var li = document.createElement("li");
+			li.dataset.kind = k;
+			li.innerHTML = '<span class="a3s-onb__mark" aria-hidden="true"></span><span></span>';
+			li.lastChild.textContent = LABELS[k];
+			tasks.appendChild(li);
+		});
+		progressPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+	}
+
+	function updateProgress(p) {
+		var total = p.total || 0, n = p.done || 0;
+		var pct = total ? Math.max(3, Math.round(n * 100 / total)) : 3;
+		progressPanel.querySelector("[data-onb-fill]").style.width = pct + "%";
+		progressPanel.querySelector(".a3s-progress").setAttribute("aria-valuenow", pct);
+		progressPanel.querySelector("[data-onb-count]").textContent = total ? n + " of " + total + " copied" : "Getting ready…";
+		var reached = false;
+		var rows = progressPanel.querySelectorAll("[data-kind]");
+		for (var i = rows.length - 1; i >= 0; i--) {
+			var row = rows[i];
+			var current = row.dataset.kind === p.step;
+			row.classList.toggle("is-current", current && !reached);
+			row.classList.toggle("is-done", reached);
+			if (current) reached = true;
+		}
 	}
 
 	function showDone(args, res) {
 		res = res || {};
 		var have = res.have || {};
-		var lines = [];
-		if (args.items) {
-			lines.push(res.items ? plural(res.items, "item copied into your catalogue", "items copied into your catalogue")
-				: "The ready-made items are already in your catalogue");
-		}
-		if (args.bundles) {
-			lines.push(res.bundles ? plural(res.bundles, "bundle copied", "bundles copied")
-				: "The ready-made bundles are already in your catalogue");
-		}
-		if (args.boms) {
-			lines.push(res.boms ? plural(res.boms, "BOM copied", "BOMs copied")
-				: "The ready-made BOMs are already in your catalogue");
-		}
-		if (args.packages) {
-			lines.push(res.packages ? plural(res.packages, "package added as a draft", "packages added as drafts")
-				: "Your " + plural(have.packages || 0, "package is", "packages are") + " already here");
-		}
-		if (!lines.length) lines.push("Nothing added. Your catalogue starts empty: add your own items from Items.");
-		var list = done.querySelector("[data-cs-list]");
-		list.innerHTML = "";
-		lines.forEach(function (text) {
-			var li = document.createElement("li");
-			li.textContent = text;
-			list.appendChild(li);
+		step(3);
+		if (choose) choose.hidden = true;
+		progressPanel.hidden = true;
+		var results = donePanel.querySelector("[data-onb-results]");
+		results.innerHTML = "";
+		var shown = 0;
+		KINDS.forEach(function (k) {
+			if (!args[k]) return;
+			var tile = document.createElement("div");
+			tile.className = "a3s-onb__result";
+			var value = document.createElement("strong");
+			value.textContent = res[k] ? res[k] : "✓";
+			var label = document.createElement("span");
+			label.textContent = res[k] ? (res[k] === 1 ? NAMES[k][0] : NAMES[k][1]) + " added"
+				: LABELS[k] + " already in your catalogue";
+			tile.appendChild(value);
+			tile.appendChild(label);
+			results.appendChild(tile);
+			shown++;
 		});
-		done.querySelector("[data-cs-next]").textContent =
-			"Everything is yours to change, and nothing has a price yet. Put in your selling price on each item, and on each package before you make it Active.";
-		done.querySelector("[data-cs-packages]").hidden = !args.packages;
-		form.hidden = true;
-		done.hidden = false;
-		done.scrollIntoView({ behavior: "smooth", block: "start" });
+		if (!shown) {
+			var p = document.createElement("p");
+			p.className = "a3s-onb__panel-text";
+			p.textContent = "Your catalogue starts empty. Add your own items, bundles and packages whenever you're ready.";
+			results.appendChild(p);
+		}
+		donePanel.querySelector("[data-onb-next-packages]").hidden = !(args.packages || have.packages);
+		donePanel.hidden = false;
+		donePanel.scrollIntoView({ behavior: "smooth", block: "start" });
 	}
 
-	function fail(message) {
+	function fail(message, args) {
+		step(1);
+		progressPanel.hidden = true;
+		if (choose) choose.hidden = false;
 		setStatus(status, message, "error");
-		btn.disabled = false;
-		btn.classList.remove("is-busy");
+		root.querySelectorAll("[data-onb-submit], [data-onb-skip]").forEach(function (b) {
+			b.disabled = false;
+			b.classList.remove("is-busy");
+		});
 	}
 
 	/* The copying runs in the background: ask how it is going every two seconds. */
@@ -92,28 +172,44 @@
 		call("a3_sola.api.catalogue.progress").then(function (p) {
 			p = p || {};
 			if (p.state === "done") return showDone(args, p.result);
-			if (p.state === "failed") return fail(p.text || "That did not go through. Try again.");
-			if (p.text) setStatus(status, /…$/.test(p.text) ? p.text : p.text + "…", "");
+			if (p.state === "failed") return fail(p.text || "That did not go through. Try again.", args);
+			if (p.state === "running") updateProgress(p);
 			setTimeout(function () { watch(args); }, 2000);
 		}).catch(function () { setTimeout(function () { watch(args); }, 4000); });
 	}
 
-	function busy() {
-		btn.disabled = true;
-		btn.classList.add("is-busy");
-		setStatus(status, "Setting up your catalogue… this can take a few minutes.", "");
+	function start(args, button) {
+		setStatus(status, "", "");
+		if (button) { button.disabled = true; button.classList.add("is-busy"); }
+		var nothing = !KINDS.some(function (k) { return args[k]; });
+		call("a3_sola.api.catalogue.apply", args).then(function () {
+			if (nothing) return watch(args);
+			showProgress(args);
+			updateProgress({});
+			watch(args);
+		}).catch(function (err) { fail(err.message, args); });
 	}
 
-	form.addEventListener("submit", function (e) {
-		e.preventDefault();
-		var args = { items: answer("items"), bundles: answer("bundles"), boms: answer("boms"), packages: answer("packages") };
-		busy();
-		call("a3_sola.api.catalogue.apply", args).then(function () { watch(args); }).catch(function (err) { fail(err.message); });
+	if (form) {
+		var label = form.querySelector("[data-onb-submit] span");
+		label.dataset.label = label.textContent;
+		form.addEventListener("change", summarise);
+		form.addEventListener("submit", function (e) {
+			e.preventDefault();
+			start(answers(), form.querySelector("[data-onb-submit]"));
+		});
+		summarise();
+	}
+	root.querySelectorAll("[data-onb-skip]").forEach(function (b) {
+		b.addEventListener("click", function () {
+			start({ items: 0, bundles: 0, boms: 0, packages: 0 }, b);
+		});
 	});
 
 	/* Came back while it was still copying: pick it up again. */
-	if (form.dataset.running === "1") {
-		busy();
-		watch({ items: answer("items"), bundles: answer("bundles"), boms: answer("boms"), packages: answer("packages") });
+	if (root.dataset.running === "1") {
+		var args = form ? answers() : { items: 0, bundles: 0, boms: 0, packages: 0 };
+		showProgress(args);
+		watch(args);
 	}
 })();
