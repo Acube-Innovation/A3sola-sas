@@ -167,6 +167,9 @@ class TestDuplicateAndNeutrality(SignupTestCase):
 		second = self._submit()
 		self.assertEqual(first["message"], second["message"])
 		self.assertEqual(first["ok"], second["ok"])
+		# And both say where to go next: a resend without it sent the form to a 404.
+		self.assertEqual(set(first), set(second))
+		self.assertEqual(first["next"], second["next"])
 
 	def test_a_resend_on_an_unknown_reference_looks_the_same_as_a_known_one(self):
 		self._submit()

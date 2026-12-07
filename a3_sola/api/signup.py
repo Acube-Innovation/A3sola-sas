@@ -191,7 +191,8 @@ def submit_signup(payload):
 		_check_honeypot(data)
 	except HoneypotTripped:
 		# Looks exactly like success. Nothing is created.
-		return {"ok": True, "message": _(NEUTRAL_SIGNUP_MESSAGE), "reference": None}
+		return {"ok": True, "message": _(NEUTRAL_SIGNUP_MESSAGE), "reference": None,
+			"next": platform.route("get-started/check-email")}
 
 	verify_captcha(data.get("captcha_token"))
 
@@ -211,7 +212,10 @@ def submit_signup(payload):
 	)
 	if existing:
 		_issue_verification(frappe.get_doc("Subscription Signup", existing), resend=True)
-		return {"ok": True, "message": _(NEUTRAL_SIGNUP_MESSAGE), "reference": existing}
+		# Same shape as a new signup, "next" included: without it the form fell back to a
+		# URL outside the site base and showed a 404.
+		return {"ok": True, "message": _(NEUTRAL_SIGNUP_MESSAGE), "reference": existing,
+			"next": platform.route("get-started/check-email") + "?ref=" + existing}
 
 	plan_code = _clean(data.get("plan_code"), 60).lower()
 	plan_name = frappe.db.get_value(
