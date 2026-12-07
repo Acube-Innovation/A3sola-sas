@@ -104,6 +104,7 @@
 		var biz = option("business") || QUESTIONS[0].options[0];
 		return {
 			scale: scale,
+			big: volume === "50-200" || volume === "Over 200",
 			plan: plan,
 			planCode: plan.toLowerCase(),
 			biz: biz,
@@ -180,6 +181,46 @@
 
 	function rec(name, id) { return '<strong>' + esc(name) + '</strong><span class="a3s-aid-m__meta">' + esc(id) + "</span>"; }
 
+	/* The narration, in sentence groups. A screen's caption is its groups joined; with sound on,
+	 * the browser's own voice reads them one sentence at a time.
+	 * NARRATION:start */
+	var NARRATION = {
+		"intro_home": "Right, a residential rooftop installer. Here is A3 Sola, set up the way you would run it.",
+		"intro_ci": "Right, a commercial and industrial EPC. Here is A3 Sola, set up the way you would run it.",
+		"intro_dealer": "Right, a solar dealer. Here is A3 Sola, set up the way you would run it.",
+		"intro_both": "Right, an installer doing homes and businesses. Here is A3 Sola, set up the way you would run it.",
+		"dash": "This is where every member of your team starts the day: what is overdue, what is due today and what is coming this week.",
+		"dash_whatsapp": "No more scrolling back through the WhatsApp group to find who promised what.",
+		"dash_paper": "No more diaries and phone calls to find out what is pending.",
+		"dash_software": "Unlike a separate tool, every task here is tied to the customer and the money.",
+		"dash_mix": "No more piecing it together from spreadsheets, WhatsApp and memory.",
+		"leads": "Every enquiry lands here, whether it came from the website, a WhatsApp message, a walk-in or a QR code at an event.",
+		"leads_small": "Each one has an owner and a next follow-up date, so even with a small team, nothing waits on someone remembering.",
+		"leads_big": "Each one has an owner and a next follow-up date, so at your volume, nothing waits on someone remembering.",
+		"leads_pain": "You said enquiries slip through. This is the screen that stops it.",
+		"proposal": "A proposal is built from the customer's bill and roof in a few minutes: system size, generation, cost, payback and the bill of materials, priced from your own catalogue. It goes to the customer as a PDF, or straight to WhatsApp.",
+		"proposal_pain": "You said proposals take too long. This is where the hours come back.",
+		"subsidy_most": "Since most of your work is PM Surya Ghar, this is the screen your team will live in.",
+		"subsidy_half": "With half your work on PM Surya Ghar, this keeps every claim moving.",
+		"subsidy_little": "Even for the few PM Surya Ghar jobs you do, nothing is left to memory.",
+		"subsidy_none": "You are not on PM Surya Ghar today, but when a customer asks, the checks are already here.",
+		"subsidy": "The scheme's slabs are applied for you, every check is recorded, and the subsidy is tracked until it reaches the customer's bank account.",
+		"projects_whatsapp": "No more WhatsApp thread for every site.",
+		"projects_paper": "No more file folder for every site.",
+		"projects": "Every project has one board, from survey to commissioning. Each step has an owner and a due date, and the next step unlocks when the one before is done, so a site never stalls unnoticed.",
+		"documents": "Every KSEB and bank document is generated from the one project record, with the right names, numbers and capacities filled in.",
+		"documents_pain": "You said the paperwork hurts most. This is where it stops being typed out by hand.",
+		"documents_else": "No retyping, and no mismatched consumer numbers.",
+		"service": "After commissioning, the five-year service promise is tracked as a list of real visits, not a promise in a drawer. Complaints, AMC visits and warranty claims all stay on the customer's record.",
+		"invoices": "This is the ERPNext engine underneath. Invoices carry the right GST split for solar goods and services, and every payment is matched to the project's payment schedule, so you always know who still owes you.",
+		"stock": "Panels and inverters are tracked by serial number, from the supplier's bill to the customer's roof, so a warranty claim takes a minute, not a day. Stock reserved for a project cannot be sold twice.",
+		"purchases": "Upload a supplier's bill, and the lines are read for you and checked against the purchase order, before anything reaches the books.",
+		"profit": "Because sales, stock, purchases and payroll share one set of books, you can see the real margin on every project, not a guess at the end of the year.",
+		"profit_pain": "You said stock, billing and accounts hurt most. This is the half that fixes it.",
+		"accounts": "Your accountant works from the same data: GST returns, ledgers, profit and loss, and payroll, with no export to another package at the end of the month."
+	};
+	/* NARRATION:end */
+
 	var PEOPLE = ["Anil Menon", "Priya Varghese", "Joseph Antony", "Sneha Rajan", "Mathew Paul", "Fathima Beevi"];
 	var PLACES = ["Ernakulam", "Thrissur", "Aluva", "Kottayam", "Chalakudy", "Kochi"];
 
@@ -197,15 +238,7 @@
 							c[2].map(function (t) { return '<div class="a3s-aid-m__task">' + esc(t) + "</div>"; }).join("") + "</div>";
 					}).join("") + "</div>";
 			},
-			say: function (p) {
-				var today = {
-					whatsapp: "No more scrolling back through the WhatsApp group to find who promised what.",
-					paper: "No more diaries and phone calls to find out what is pending.",
-					software: "Unlike a separate tool, every task here is tied to the customer and the money.",
-					mix: "No more piecing it together from spreadsheets, WhatsApp and memory.",
-				}[p.today];
-				return "This is where every member of your team starts the day: what is overdue, what is due today and what is coming this week. " + today;
-			},
+			say: function (p) { return ["dash", "dash_" + p.today]; },
 		},
 		{
 			id: "leads", icon: "lead", title: "Leads", url: "a3solaportal/leads",
@@ -217,11 +250,7 @@
 							badge(stagesList[i][0], stagesList[i][1]), i < 2 ? '<span class="a3s-aid-m__late">Today</span>' : "In " + (i + 1) + " days"];
 					}));
 			},
-			say: function (p) {
-				return "Every enquiry lands here, whether it came from the website, a WhatsApp message, a walk-in or a QR code at an event. " +
-					"Each one has an owner and a next follow-up date, so at " + p.volumeLabel + " installations a month nothing waits on someone remembering." +
-					(p.pain === "leads" ? " You said enquiries slip through: this is the screen that stops it." : "");
-			},
+			say: function (p) { return ["leads", p.big ? "leads_big" : "leads_small"].concat(p.pain === "leads" ? ["leads_pain"] : []); },
 		},
 		{
 			id: "proposal", icon: "pen", title: "Solar Design Proposal", url: "a3solaportal/solar-design-proposal",
@@ -241,11 +270,7 @@
 						["ACDB / DCDB, earthing, cables", "Standard kit", "1"],
 					]);
 			},
-			say: function (p) {
-				return "A proposal is built from the customer's bill and roof in a few minutes: system size, generation, cost, payback and the bill of materials, priced from your own catalogue. " +
-					"It goes to the customer as a PDF or straight to WhatsApp." +
-					(p.pain === "proposals" ? " You said proposals take too long: this is where the hours come back." : "");
-			},
+			say: function (p) { return ["proposal"].concat(p.pain === "proposals" ? ["proposal_pain"] : []); },
 		},
 		{
 			id: "subsidy", icon: "check", title: "Subsidy Eligibility", url: "a3solaportal/subsidy-eligibility-check",
@@ -262,15 +287,7 @@
 						["Subsidy credited", badge("Waiting", "amber")],
 					]);
 			},
-			say: function (p) {
-				var lead = {
-					most: "Since most of your work is PM Surya Ghar, this is the screen your team will live in.",
-					half: "With half your work on PM Surya Ghar, this keeps every claim moving.",
-					little: "Even for the few PM Surya Ghar jobs you do, nothing is left to memory.",
-					none: "You are not on PM Surya Ghar today, but when a customer asks, the checks are already here.",
-				}[p.subsidy];
-				return lead + " The scheme's slabs are applied for you, every check is recorded, and the subsidy is tracked until it reaches the customer's bank account.";
-			},
+			say: function (p) { return ["subsidy_" + p.subsidy, "subsidy"]; },
 		},
 		{
 			id: "projects", icon: "board", title: "Projects", url: "a3solaportal/projects",
@@ -290,10 +307,7 @@
 						["After commissioning · 10%", rupees(61200), badge("Not due", "neutral")],
 					]);
 			},
-			say: function (p) {
-				var today = p.today === "whatsapp" ? "Instead of a WhatsApp thread per site, " : p.today === "paper" ? "Instead of a file folder per site, " : "";
-				return today + "every project has one board, from survey to commissioning. Each step has an owner and a due date, and the next step unlocks when the one before is done, so a site never stalls unnoticed.";
-			},
+			say: function (p) { return (p.today === "whatsapp" || p.today === "paper" ? ["projects_" + p.today] : []).concat(["projects"]); },
 		},
 		{
 			id: "documents", icon: "doc", title: "Documents", url: "a3solaportal/projects/documents",
@@ -307,10 +321,7 @@
 						["Loan quotation", "Bank", badge("Generated", "green")],
 					]);
 			},
-			say: function (p) {
-				return "Every KSEB and bank document is generated from the one project record, with the right names, numbers and capacities filled in." +
-					(p.pain === "paperwork" ? " You said the paperwork hurts most: this is where it stops being typed out by hand." : " No retyping, and no mismatched consumer numbers.");
-			},
+			say: function (p) { return ["documents", p.pain === "paperwork" ? "documents_pain" : "documents_else"]; },
 		},
 		{
 			id: "service", icon: "wrench", title: "Service & AMC", url: "a3solaportal/service",
@@ -323,9 +334,7 @@
 						[rec("Melking Antony", "5 kW · installed 2026"), "First check", "20 Dec", badge("Pending", "amber")],
 					]);
 			},
-			say: function () {
-				return "After commissioning, the five-year service promise is tracked as a list of real visits, not a promise in a drawer. Complaints, AMC visits and warranty claims all stay on the customer's record.";
-			},
+			say: function () { return ["service"]; },
 		},
 	];
 
@@ -341,9 +350,7 @@
 						[rec("SINV-2026-00315", "AMC"), "A V Johnson", rupees(4720), badge("Paid", "green")],
 					]);
 			},
-			say: function () {
-				return "This is the ERPNext engine underneath. Invoices carry the right GST split for solar goods and services, and every payment is matched to the project's payment schedule, so you always know who still owes you.";
-			},
+			say: function () { return ["invoices"]; },
 		},
 		{
 			id: "stock", icon: "box", title: "Stock & serials", url: "a3solaportal/stock",
@@ -356,9 +363,7 @@
 						["DC cable 4 sq mm (m)", n(900 * p.scale), n(300 * p.scale), badge("Low", "amber")],
 					]);
 			},
-			say: function () {
-				return "Panels and inverters are tracked by serial number from the supplier's bill to the customer's roof, so a warranty claim takes a minute, not a day. Stock reserved for a project cannot be sold twice.";
-			},
+			say: function () { return ["stock"]; },
 		},
 		{
 			id: "purchases", icon: "truck", title: "Purchases", url: "a3solaportal/purchase-invoice",
@@ -370,9 +375,7 @@
 						[rec("PINV-2026-00209", "No order"), "Local hardware", rupees(18240), badge("Check", "amber")],
 					]);
 			},
-			say: function () {
-				return "Upload a supplier's bill and the lines are read for you and checked against the purchase order, before anything reaches the books.";
-			},
+			say: function () { return ["purchases"]; },
 		},
 		{
 			id: "profit", icon: "gauge", title: "Project profit", url: "a3solaportal/reports/project-profit",
@@ -387,10 +390,7 @@
 						return '<span style="height:' + h + '%" title="Week ' + (i + 1) + '"></span>';
 					}).join("") + "</div></div>";
 			},
-			say: function (p) {
-				return "Because sales, stock, purchases and payroll share one set of books, you can see the real margin on every project, not a guess at the end of the year." +
-					(p.pain === "books" ? " You said stock, billing and accounts hurt most: this is the half that fixes it." : "");
-			},
+			say: function (p) { return ["profit"].concat(p.pain === "books" ? ["profit_pain"] : []); },
 		},
 		{
 			id: "accounts", icon: "ledger", title: "Accounts", url: "a3solaportal/accounts",
@@ -403,9 +403,7 @@
 						["Payroll", "November 2026", badge("Paid", "green")],
 					]);
 			},
-			say: function () {
-				return "Your accountant works from the same data: GST returns, ledgers, profit and loss and payroll, with no export to another package at the end of the month.";
-			},
+			say: function () { return ["accounts"]; },
 		},
 	];
 
@@ -603,8 +601,8 @@
 				return '<button type="button" class="' + (i < tour.i ? "is-done" : i === tour.i ? "is-on" : "") + '" data-goto="' + i + '" aria-label="' + esc(x.title) + '"><span></span></button>';
 			}).join("") + "</div>" +
 			'<span class="a3s-aid__count">' + (tour.i + 1) + "/" + tour.list.length + "</span>" +
-			('speechSynthesis' in window ? '<button type="button" class="a3s-aid__btn a3s-aid__btn--accent a3s-aid__sound" data-sound aria-pressed="' + tour.sound + '">' +
-				(tour.sound ? "🔊 Sound on" : "🔈 Sound off") + "</button>" : "") +
+			'<button type="button" class="a3s-aid__btn a3s-aid__btn--accent a3s-aid__sound" data-sound aria-pressed="' + tour.sound + '">' +
+				(tour.sound ? "🔊 Sound on" : "🔈 Sound off") + "</button>" +
 			"</div>" +
 			'<p class="a3s-aid__caption">' + esc(captionFor(s, p)) + "</p>" +
 			(tour.i === tour.list.length - 1 ? endCard(p) : "") +
@@ -613,12 +611,15 @@
 		if (tour.playing) schedule(s, p);
 	}
 
+	/* The clips for a screen: the opening line on the first screen of the app, then the screen's own. */
+	function clipsFor(s, p) {
+		var keys = s.say(p);
+		if (tour.half === "app" && tour.i === 0) keys = ["intro_" + (answers.business || "home")].concat(keys);
+		return keys;
+	}
+
 	function captionFor(s, p) {
-		var text = s.say(p);
-		if (tour.half === "app" && tour.i === 0) {
-			text = "Right, " + p.biz.say + ". Here is " + product + " set up the way you would run it. " + text;
-		}
-		return text;
+		return clipsFor(s, p).map(function (k) { return NARRATION[k].replace(/A3 Sola/g, product); }).join(" ");
 	}
 
 	function endCard(p) {
@@ -630,40 +631,85 @@
 			'<a class="a3s-aid__start a3s-aid__start--sm" href="' + esc(talk.getAttribute("href")) + '" data-talk-link>Talk to us</a></div></div>';
 	}
 
+	/* Spoken narration, in the browser's own voice (Web Speech API). It is read one sentence
+	 * at a time: Chrome drops long utterances, and a short one recovers if an end event is lost.
+	 * A device with no voice installed gets a note and the walkthrough plays silently. */
+	var synth = window.speechSynthesis || null;
+	var run = 0; // bumped on every stop, so callbacks from an old run do nothing
+
+	function readingTime(text) { return Math.max(2500, text.split(" ").length * 330); }
+
+	function voices() { return synth ? synth.getVoices() : []; }
+
+	function voice() {
+		var list = voices().filter(function (v) { return /^en/i.test(v.lang); });
+		var pick = function (test) { return list.filter(test)[0]; };
+		return pick(function (v) { return /en-IN/i.test(v.lang); }) ||
+			pick(function (v) { return /google|natural|online/i.test(v.name) && /en-GB/i.test(v.lang); }) ||
+			pick(function (v) { return /google|natural|online/i.test(v.name); }) ||
+			pick(function (v) { return /en-GB/i.test(v.lang); }) ||
+			list[0] || null;
+	}
+
+	/* Voices load late in Chrome: wait up to 1.5 s for them before deciding there are none. */
+	function whenVoices(cb) {
+		if (!synth) { cb(false); return; }
+		if (voices().length) { cb(true); return; }
+		var waited = 0;
+		var t = setInterval(function () {
+			waited += 150;
+			if (voices().length || waited >= 1500) { clearInterval(t); cb(voices().length > 0); }
+		}, 150);
+	}
+
+	function sentences(text) {
+		return (text.match(/[^.!?:]+[.!?:]+(\s|$)|[^.!?:]+$/g) || [text]).map(function (x) { return x.trim(); }).filter(Boolean);
+	}
+
 	function schedule(s, p) {
 		clearTimeout(tour.timer);
+		var mine = run;
 		var text = captionFor(s, p);
-		var next = function () {
-			if (!tour.playing) return;
+		var advance = function () {
+			if (mine !== run || !tour.playing) return;
 			if (tour.i < tour.list.length - 1) { tour.i += 1; renderTour(); }
 			else { tour.playing = false; renderTour(); }
 		};
-		if (tour.sound && window.speechSynthesis) {
-			speak(text, next);
-		} else {
-			tour.timer = setTimeout(next, Math.max(6000, text.split(" ").length * 330));
+		var v = tour.sound && voice();
+		if (!v) {
+			tour.timer = setTimeout(advance, Math.max(6000, readingTime(text)));
+			return;
 		}
-	}
-
-	function voice() {
-		var voices = window.speechSynthesis.getVoices();
-		return voices.filter(function (v) { return /en-IN/i.test(v.lang); })[0] ||
-			voices.filter(function (v) { return /^en/i.test(v.lang); })[0] || null;
-	}
-
-	function speak(text, done) {
-		var u = new SpeechSynthesisUtterance(text);
-		var v = voice();
-		if (v) u.voice = v;
-		u.rate = 1.02;
-		u.onend = function () { tour.timer = setTimeout(done, 600); };
-		window.speechSynthesis.cancel();
-		window.speechSynthesis.speak(u);
+		var parts = sentences(text);
+		var k = 0;
+		// Chrome can swallow a speak() that follows cancel() at once, so start a moment later.
+		tour.timer = setTimeout(function nextPart() {
+			if (mine !== run) return;
+			if (k >= parts.length) { tour.timer = setTimeout(advance, 700); return; }
+			var part = parts[k++];
+			var u = new SpeechSynthesisUtterance(part);
+			u.voice = v;
+			u.lang = v.lang;
+			u.rate = 1;
+			var done = false;
+			var finish = function () {
+				if (done || mine !== run) return;
+				done = true;
+				clearTimeout(guard);
+				tour.timer = setTimeout(nextPart, 150);
+			};
+			// If the end event never comes, carry on after the time the sentence should take.
+			var guard = setTimeout(finish, readingTime(part) + 4000);
+			u.onend = finish;
+			u.onerror = finish;
+			synth.speak(u);
+		}, 150);
 	}
 
 	function stopSpeech() {
+		run += 1;
 		clearTimeout(tour.timer);
-		if (window.speechSynthesis) window.speechSynthesis.cancel();
+		if (synth) synth.cancel();
 	}
 
 	/* -------------------------------------------------------------- "Talk to us" */
@@ -739,9 +785,20 @@
 		if (t.matches("[data-toggle]")) { tour.started = true; tour.playing = !tour.playing; renderTour(); return; }
 		if (t.matches("[data-goto]")) { tour.i = Number(t.dataset.goto); tour.started = true; renderTour(); return; }
 		if (t.matches("[data-sound]")) {
-			tour.sound = !tour.sound;
-			if (tour.sound) { tour.playing = true; tour.started = true; }
-			renderTour();
+			if (tour.sound) { tour.sound = false; renderTour(); return; }
+			t.disabled = true;
+			whenVoices(function (ok) {
+				if (!ok) {
+					t.disabled = false;
+					tour.sound = false;
+					note("This browser has no voice installed, so the walkthrough plays without sound. Chrome, Edge or Safari on Windows, Mac, Android or iPhone will read it aloud.");
+					return;
+				}
+				tour.sound = true;
+				tour.playing = true;
+				tour.started = true;
+				renderTour();
+			});
 		}
 	});
 
@@ -754,7 +811,7 @@
 		else if (e.key === "ArrowLeft") back();
 	});
 
-	if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = function () { /* voices load late in Chrome */ };
+	if (synth) voices(); // ask early, so the list is ready by the time Sound on is pressed
 	window.addEventListener("pagehide", stopSpeech);
 
 	document.documentElement.classList.add("a3s-aid-open");
