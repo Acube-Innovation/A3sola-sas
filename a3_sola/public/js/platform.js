@@ -202,10 +202,13 @@
 					? el.dataset.implAnnual
 					: el.dataset.implMonthly;
 			});
-			// Every CTA carries the selected cycle through to the signup form.
+			// Every CTA carries the selected cycle through to the signup form. Only the query
+			// changes: the path stays as the server wrote it, under the site's base (/a3sola).
 			document.querySelectorAll("a[data-cta-plan]").forEach(function (link) {
-				link.href = "/get-started?package=" + encodeURIComponent(link.dataset.ctaPlan) +
-					"&cycle=" + cycle;
+				var url = new URL(link.getAttribute("href"), window.location.href);
+				url.searchParams.set("package", link.dataset.ctaPlan);
+				url.searchParams.set("cycle", cycle);
+				link.href = url.pathname + url.search;
 			});
 			document.documentElement.setAttribute("data-billing-cycle", cycle);
 			track("pricing_toggle", { cycle: cycle });
