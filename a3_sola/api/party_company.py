@@ -18,8 +18,20 @@ PARTY_DOCTYPES = ("Customer", "Supplier", "Contact", "Address")
 
 
 def stamp(doc, method=None):
-	"""before_insert / before_validate: fill the company if it is empty. Never overwrite."""
+	"""before_insert / before_validate: fill the company if it is empty. Never overwrite a
+	saved record's company.
+
+	A new record is the exception. Frappe pre-fills a new record's Company link with the
+	creating user's default company, so a contact or address made by Acube's admin for a
+	tenant - the contact Frappe makes for a new tenant admin, an address keyed in through
+	the API - arrives stamped with Acube's own company. Where the record itself says whose
+	it is (what it links to, the user it is for), that wins over the pre-filled default.
+	"""
 	if doc.get("company"):
+		if doc.is_new():
+			company = _own_company(doc)
+			if company and company != doc.company:
+				doc.company = company
 		return
 	company = company_for(doc)
 	if company:
@@ -27,6 +39,12 @@ def stamp(doc, method=None):
 
 
 def company_for(doc):
+	return _own_company(doc) or _user_company(frappe.session.user) or _default_company()
+
+
+def _own_company(doc):
+	"""The company the record itself names: its links, its user, its lead. None when it
+	names none, and the creator's company is all there is to go on."""
 	if doc.doctype in ("Contact", "Address"):
 		for link in doc.get("links") or []:
 			company = _company_of(link.link_doctype, link.link_name)
@@ -40,7 +58,7 @@ def company_for(doc):
 		company = _company_of("Lead", doc.lead_name)
 		if company:
 			return company
-	return _user_company(frappe.session.user) or _default_company()
+	return None
 
 
 def _company_of(doctype, name):
