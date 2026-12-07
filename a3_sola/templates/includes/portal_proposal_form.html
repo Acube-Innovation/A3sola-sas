@@ -49,7 +49,7 @@
 	<a class="a3s-btn a3s-btn--ghost" href="{{ cancel_route }}">&larr; Back</a>
 </div>
 
-<form class="a3s-edit a3s-edit--single a3s-lf a3s-pp" id="a3s-pp-form" data-name="{{ record_name | e }}"{% if issued %} data-issued="1"{% endif %} novalidate>
+<form class="a3s-edit a3s-edit--single{% if not record_name %} a3s-edit--full{% endif %} a3s-lf a3s-pp" id="a3s-pp-form" data-name="{{ record_name | e }}"{% if issued %} data-issued="1"{% endif %} novalidate>
 	<div class="a3s-edit__main">
 		<p class="a3s-pp__existing" id="a3s-pp-existing" role="status" hidden></p>
 		{%- if issued %}

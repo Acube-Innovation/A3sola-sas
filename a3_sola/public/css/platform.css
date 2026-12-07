@@ -2394,6 +2394,8 @@ img.a3s-avatar--sm { width: 1.75rem; height: 1.75rem; }
 
 /* The edit form has no side column: one column, capped so fields stay a comfortable width. */
 .a3s-edit--single { grid-template-columns: minmax(0, 1fr); max-width: 64rem; }
+/* A create page is the full width of the page, as every create form is (portal_form_body). */
+.a3s-edit--full { max-width: none; }
 @media (min-width: 1200px) { .a3s-edit--single { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- breadcrumb row above the page title; sign out as the one primary action up top ---- */
