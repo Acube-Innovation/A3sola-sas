@@ -4395,6 +4395,9 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 .a3s-formattach { max-width: 44rem; margin-bottom: 1.5rem; }
 .a3s-formattach--wide { max-width: 64rem; }
 .a3s-formattach--full { max-width: none; }
+/* A full-width form without sections: as many columns as fit, never narrower than a field. */
+.a3s-form__grid--auto { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); align-items: start; }
+@media (max-width: 40rem) { .a3s-form__grid--auto { grid-template-columns: 1fr; } }
 .a3s-lead-cols {
 	display: grid;
 	gap: 1.25rem 1.5rem;
