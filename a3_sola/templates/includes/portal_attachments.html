@@ -40,7 +40,7 @@
 	</div>
 	{%- else %}
 	<div class="a3s-attach__head">
-		<h3 class="a3s-edit__card-title">Attachments</h3>
+		<h3 class="a3s-edit__card-title">Add documents to fill automatically</h3>
 		<span class="a3s-attach__count" data-attach-count hidden></span>
 	</div>
 	{%- endif %}
@@ -66,7 +66,7 @@
 	<div class="a3s-attach__drop" data-attach-new hidden>
 		<span class="a3s-attach__drop-icon" aria-hidden="true"><svg class="a3s-ic"><use href="#ic-upload"></use></svg></span>
 		<span class="a3s-attach__drop-text">
-			<strong>{% if att_autofill %}Other documents{% else %}Add documents{% endif %}</strong>
+			<strong>{% if att_autofill %}Other documents{% else %}Attachments{% endif %}</strong>
 			<span data-attach-hint>Pick a document type, then choose or drop files.</span>
 		</span>
 		<span class="a3s-attach__drop-controls">
