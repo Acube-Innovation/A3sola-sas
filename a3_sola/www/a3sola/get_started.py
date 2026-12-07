@@ -8,7 +8,7 @@ somebody who clicked "Growth, annual" sees Growth and annual already chosen.
 
 import frappe
 
-from a3_sola.api import platform
+from a3_sola.api import platform, tax
 
 no_cache = 1
 
@@ -19,6 +19,7 @@ def get_context(context):
 	context.signup_enabled = bool(settings.enable_public_signup)
 	context.plans = platform.get_published_plans()
 	context.installation_volumes = platform.INSTALLATION_VOLUMES
+	context.indian_states = [name for name, _code in tax.INDIAN_STATES]
 	context.organisation_types = (
 		"Solar EPC", "Dealer or Distributor", "O&M Service Provider",
 		"Multi-Branch Group", "Other",

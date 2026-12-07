@@ -22,14 +22,20 @@ class TestPlanPricing(FrappeTestCase):
 		# Implementation is charged on monthly - that is the whole point of the annual offer.
 		self.assertEqual(flt(result["implementation_fee"], 2), 10000.00)
 		self.assertFalse(result["implementation_fee_waived"])
-		self.assertEqual(flt(result["total_amount"], 2), 13000.00)
+		self.assertEqual(flt(result["subtotal"], 2), 13000.00)
+		# Plan prices are before GST; the quote adds it so the total is what checkout charges.
+		self.assertEqual(flt(result["tax_amount"], 2), 2340.00)
+		self.assertEqual(flt(result["total_amount"], 2), 15340.00)
+		# Later months: the plan alone, with its GST.
+		self.assertEqual(flt(result["recurring_total"], 2), 3540.00)
 
 	def test_annual_waives_the_implementation_fee(self):
 		result = platform.calculate_plan_total("starter", "annual")
 		self.assertEqual(flt(result["base_amount"], 2), 30000.00)
 		self.assertEqual(flt(result["implementation_fee"], 2), 0.00)
 		self.assertTrue(result["implementation_fee_waived"])
-		self.assertEqual(flt(result["total_amount"], 2), 30000.00)
+		self.assertEqual(flt(result["subtotal"], 2), 30000.00)
+		self.assertEqual(flt(result["total_amount"], 2), 35400.00)
 
 	def test_the_waived_fee_is_still_shown_struck_through(self):
 		"""A discount nobody sees is not a discount."""
@@ -42,7 +48,8 @@ class TestPlanPricing(FrappeTestCase):
 		result = platform.calculate_plan_total("starter", "monthly", additional_users=3)
 		self.assertEqual(flt(result["additional_user_rate"], 2), 300.00)
 		self.assertEqual(flt(result["additional_user_amount"], 2), 900.00)
-		self.assertEqual(flt(result["total_amount"], 2), 13900.00)
+		self.assertEqual(flt(result["subtotal"], 2), 13900.00)
+		self.assertEqual(flt(result["total_amount"], 2), 16402.00)
 		self.assertEqual(result["total_users"], 8)
 
 	def test_annual_uses_the_annual_per_user_rate(self):
@@ -50,7 +57,8 @@ class TestPlanPricing(FrappeTestCase):
 		result = platform.calculate_plan_total("starter", "annual", additional_users=3)
 		self.assertEqual(flt(result["additional_user_rate"], 2), 3000.00)
 		self.assertEqual(flt(result["additional_user_amount"], 2), 9000.00)
-		self.assertEqual(flt(result["total_amount"], 2), 39000.00)
+		self.assertEqual(flt(result["subtotal"], 2), 39000.00)
+		self.assertEqual(flt(result["total_amount"], 2), 46020.00)
 
 	def test_growth_charges_less_per_additional_user_than_starter(self):
 		starter = platform.calculate_plan_total("starter", "monthly", additional_users=1)

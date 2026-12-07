@@ -79,7 +79,10 @@ class TestSignupCreation(SignupTestCase):
 		doc = self._record()
 		self.assertEqual(flt(doc.base_amount, 2), 3000.00)
 		self.assertEqual(flt(doc.implementation_fee, 2), 10000.00)
-		self.assertEqual(flt(doc.total_amount, 2), 13000.00)
+		self.assertEqual(flt(doc.subtotal, 2), 13000.00)
+		# GST is part of the snapshot, so checkout charges exactly what the summary showed.
+		self.assertEqual(flt(doc.tax_amount, 2), 2340.00)
+		self.assertEqual(flt(doc.total_amount, 2), 15340.00)
 		self.assertTrue(frappe.parse_json(doc.price_breakdown))
 
 	def test_the_snapshot_does_not_move_when_the_plan_price_changes(self):
@@ -104,7 +107,8 @@ class TestSignupCreation(SignupTestCase):
 		self._submit(billing_cycle="Annual")
 		doc = self._record()
 		self.assertEqual(flt(doc.implementation_fee, 2), 0.00)
-		self.assertEqual(flt(doc.total_amount, 2), 30000.00)
+		self.assertEqual(flt(doc.subtotal, 2), 30000.00)
+		self.assertEqual(flt(doc.total_amount, 2), 35400.00)
 
 	def test_additional_users_are_priced_and_counted(self):
 		self._submit(additional_users=3)
@@ -112,6 +116,21 @@ class TestSignupCreation(SignupTestCase):
 		self.assertEqual(doc.additional_users, 3)
 		self.assertEqual(doc.total_users, 8)
 		self.assertEqual(flt(doc.additional_user_amount, 2), 900.00)
+
+	def test_the_state_must_be_one_from_the_list(self):
+		"""Free text fell back to the supplier's state and put CGST+SGST on an IGST sale."""
+		with self.assertRaises(frappe.ValidationError):
+			self._submit(state="Keralam")
+		self.assertIsNone(self._record())
+
+	def test_the_state_is_stored_as_listed(self):
+		self._submit(state="  tamil nadu ")
+		self.assertEqual(self._record().state, "Tamil Nadu")
+
+	def test_a_gstin_from_another_state_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			self._submit(state="Karnataka", gstin="32AAACA1234A1Z5")
+		self.assertIsNone(self._record())
 
 	def test_attribution_is_captured(self):
 		self._submit()

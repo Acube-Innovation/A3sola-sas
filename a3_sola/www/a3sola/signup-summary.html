@@ -38,6 +38,12 @@
 						</span>
 					</div>
 					{%- endfor %}
+					{%- if summary.tax_amount %}
+					<div class="a3s-line">
+						<span><strong>GST ({{ "%g" | format(summary.tax_rate) }}%)</strong></span>
+						<span>{{ frappe.utils.fmt_money(summary.tax_amount, currency=summary.currency) }}</span>
+					</div>
+					{%- endif %}
 					<div class="a3s-line a3s-line--total">
 						<span><strong>Total</strong></span>
 						<span>{{ frappe.utils.fmt_money(summary.total_amount, currency=summary.currency) }}</span>
