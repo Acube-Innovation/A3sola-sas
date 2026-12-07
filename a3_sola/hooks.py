@@ -63,6 +63,9 @@ permission_query_conditions = registry.permission_query_conditions()
 has_permission = registry.has_permission_map()
 standard_portal_menu_items = registry.merged_portal_menu_items()
 update_website_context = registry.merged_website_context()
+# A refused portal page is drawn in the portal, never as Frappe's "Not Permitted" page that
+# leads to the ERPNext login and desk (api/desk_access).
+page_renderer = ["a3_sola.api.desk_access.PortalPage"]
 website_route_rules = registry.merged_website_route_rules()
 
 # Connections panels for the ERPNext doctypes the solar chain passes through.
