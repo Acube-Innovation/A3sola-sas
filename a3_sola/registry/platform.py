@@ -362,8 +362,12 @@ WEBSITE_ROUTE_RULES = [
 ]
 
 #: Attached to every website request so a page added later cannot skip the chrome - or,
-#: more importantly, skip the maintenance-mode check.
-WEBSITE_CONTEXT = ["a3_sola.api.platform.update_website_context"]
+#: more importantly, skip the maintenance-mode check. Starter and Growth tenants are sent
+#: from the desk to the portal, (api/desk_access).
+WEBSITE_CONTEXT = [
+	"a3_sola.api.desk_access.redirect_from_desk",
+	"a3_sola.api.platform.update_website_context",
+]
 
 #: The subscribed customer's own billing page.
 PORTAL_MENU_ITEMS = [

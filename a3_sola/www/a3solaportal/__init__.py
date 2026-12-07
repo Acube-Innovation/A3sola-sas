@@ -185,7 +185,10 @@ def nav_groups(user=None):
 		off = set(off) | PLATFORM_NAV
 	if not is_partner(user):
 		admin = is_user_admin(user)
-		shown = lambda i: i["route"] not in off and (admin or i["route"] not in ADMIN_NAV)  # noqa: E731
+		# Staff see the pages their roles read: a page they cannot read is not offered, so
+		# the menu never leads to a refusal.
+		shown = lambda i: i["route"] not in off and (admin or i["route"] not in ADMIN_NAV) and (  # noqa: E731
+			not route_doctype(i["route"]) or frappe.has_permission(route_doctype(i["route"]), "read", user=user))
 	elif partner_scope.has_jobs(user):
 		# A partner with staff jobs: every page his roles read - his own records on each.
 		shown = lambda i: i["route"] not in off and i["route"] not in ADMIN_NAV and bool(  # noqa: E731

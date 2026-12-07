@@ -1,0 +1,13 @@
+{% extends "templates/portal_shell.html" %}
+{#- In place of a portal page the signed-in user may not open (api/desk_access.PortalPage). -#}
+{% block portal_content %}
+<div class="a3s-card a3s-empty">
+	<span class="a3s-empty__icon" aria-hidden="true"><svg class="a3s-ic a3s-ic--lg"><use href="#ic-shield"></use></svg></span>
+	<h3 class="a3s-empty__title">You don't have access to this page</h3>
+	<p class="a3s-empty__text">Your account can't open this page. If you need it, ask your company's admin to give you access.</p>
+	{%- if denied_reason %}
+	<p class="a3s-empty__text a3s-muted">{{ denied_reason | e }}</p>
+	{%- endif %}
+	<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/dashboard" style="margin-top:1rem">Back to dashboard</a>
+</div>
+{% endblock %}
