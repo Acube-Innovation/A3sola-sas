@@ -108,7 +108,13 @@ DOCTYPES = (
 #
 #: The two exceptions are a person's place in a company and a "Log in as" session: both are
 #: about one company, and an admin of one company must never read another's.
-PERMISSION_DOCTYPES = ["Company Membership", "Impersonation Session"]
+#: So are the ERPNext parties a tenant does business with (api/party_company): ERPNext
+#: shares them across companies, and they are filtered strictly - one with no company is
+#: shown to no tenant.
+PERMISSION_DOCTYPES = [
+	"Company Membership", "Impersonation Session",
+	"Customer", "Supplier", "Contact", "Address",
+]
 
 #: Seat enforcement lives on the User document itself, because that is the only place
 #: where "one more user" is an event rather than a report. See api/entitlements.py.
@@ -121,6 +127,14 @@ DOC_EVENTS = {
 		"on_submit": ["a3_sola.api.lifecycle.gate.block_writes"],
 		"on_cancel": ["a3_sola.api.lifecycle.gate.block_writes"],
 		"on_update_after_submit": ["a3_sola.api.lifecycle.gate.block_writes"],
+	},
+	**{
+		doctype: {
+			# Stamped as it is created, and on the next save of one from before the stamp.
+			"before_insert": ["a3_sola.api.party_company.stamp"],
+			"before_validate": ["a3_sola.api.party_company.stamp"],
+		}
+		for doctype in ("Customer", "Supplier", "Contact", "Address")
 	},
 	"User": {
 		"validate": [

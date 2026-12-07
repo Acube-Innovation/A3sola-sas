@@ -89,12 +89,16 @@ HAS_PERMISSION_METHOD = "a3_sola.api.permissions.has_company_permission"
 PARTNER_ONLY_DOCTYPES = ("Lead", "Customer", "Quotation")
 PARTNER_QUERY_METHOD = "a3_sola.api.partner_scope.query_conditions"
 PARTNER_PERMISSION_METHOD = "a3_sola.api.partner_scope.has_permission"
+#: A tenant's user sees their own tenant's users only (api/party_company).
+USER_QUERY_METHOD = "a3_sola.api.party_company.user_query_conditions"
+USER_PERMISSION_METHOD = "a3_sola.api.party_company.user_has_permission"
 
 
 def permission_query_conditions():
 	"""Bind the shared query-condition implementation to every registered doctype."""
 	out = {dt: PARTNER_QUERY_METHOD for dt in PARTNER_ONLY_DOCTYPES}
 	out.update({dt: QUERY_CONDITIONS_METHOD for dt in all_permission_doctypes()})
+	out["User"] = USER_QUERY_METHOD
 	return out
 
 
@@ -102,4 +106,5 @@ def has_permission_map():
 	"""Bind the shared row-level check to every registered doctype."""
 	out = {dt: PARTNER_PERMISSION_METHOD for dt in PARTNER_ONLY_DOCTYPES}
 	out.update({dt: HAS_PERMISSION_METHOD for dt in all_permission_doctypes()})
+	out["User"] = USER_PERMISSION_METHOD
 	return out

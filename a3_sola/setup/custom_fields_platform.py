@@ -52,4 +52,54 @@ PLATFORM_CUSTOM_FIELDS = {
 			),
 		},
 	],
+	# Who each customer, supplier, contact and address belongs to (api/party_company): ERPNext
+	# shares them across companies, which let one tenant read another's clients.
+	"Customer": [
+		{
+			"fieldname": "company",
+			"label": "Company",
+			"fieldtype": "Link",
+			"options": "Company",
+			"insert_after": "customer_group",
+			"in_standard_filter": 1,
+			"no_copy": 1,
+			"description": "The company this record belongs to. Filled in when it is created.",
+		}
+	],
+	"Supplier": [
+		{
+			"fieldname": "company",
+			"label": "Company",
+			"fieldtype": "Link",
+			"options": "Company",
+			"insert_after": "supplier_group",
+			"in_standard_filter": 1,
+			"no_copy": 1,
+			"description": "The company this record belongs to. Filled in when it is created.",
+		}
+	],
+	"Contact": [
+		{
+			"fieldname": "company",
+			"label": "Company",
+			"fieldtype": "Link",
+			"options": "Company",
+			"insert_after": "company_name",
+			"in_standard_filter": 1,
+			"no_copy": 1,
+			"description": "The company this record belongs to. Filled in when it is created.",
+		}
+	],
+	"Address": [
+		{
+			"fieldname": "company",
+			"label": "Company",
+			"fieldtype": "Link",
+			"options": "Company",
+			"insert_after": "address_title",
+			"in_standard_filter": 1,
+			"no_copy": 1,
+			"description": "The company this record belongs to. Filled in when it is created.",
+		}
+	],
 }

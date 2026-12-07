@@ -197,6 +197,10 @@ def _execute(job, subscription, triggered_by):
 				"created_doctype": (result or {}).get("created_doctype"),
 				"created_name": (result or {}).get("created_name"),
 				"remarks": (result or {}).get("remarks"),
+				# A step that failed on an earlier attempt and now succeeds must not go on
+				# showing the old error next to "Completed".
+				"error_message": None,
+				"error_traceback": None,
 			},
 		)
 		# Committed after every step, so a crash leaves an accurate picture of where it

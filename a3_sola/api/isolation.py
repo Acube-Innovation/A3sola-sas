@@ -80,6 +80,7 @@ def run_for_tenant(tenant, blocking=True):
 	try:
 		frappe.set_user(admin)
 		results += _check_registered_doctypes(tenant, other_company)
+		results += _check_users(tenant)
 		results += _check_reports(tenant, other_company)
 		results += _check_platform_private()
 		results += _check_settings_and_credentials()
@@ -161,15 +162,43 @@ def _list_leak_check(doctype, tenant, other_company):
 	except Exception as exception:
 		return _result(code, description, status="Error", target=doctype,
 		               actual=type(exception).__name__, details=str(exception)[:200])
-	foreign = [r for r in rows if r.get("company") and r["company"] != tenant.company]
+	from a3_sola.api.party_company import PARTY_DOCTYPES
+
+	# A party ERPNext shares across companies with no company on it is not the tenant's
+	# either: those are exactly the rows that leaked before they were stamped.
+	strict = doctype in PARTY_DOCTYPES
+	foreign = [
+		r for r in rows
+		if (r.get("company") or (strict and "(none)")) and r.get("company") != tenant.company
+	]
 	return _result(
 		code, description,
 		status="Passed" if not foreign else "Failed",
 		target=doctype,
 		expected="0 foreign rows",
 		actual=f"{len(foreign)} foreign rows",
-		details="" if not foreign else f"e.g. {foreign[0]['name']} in {foreign[0]['company']}",
+		details="" if not foreign else f"e.g. {foreign[0]['name']} in {foreign[0].get('company') or 'no company'}",
 	)
+
+
+def _check_users(tenant):
+	"""The tenant's admin lists their own tenant's users, and none of yours or anyone else's."""
+	code = "LIST::User"
+	description = _("A list query on User returns only this tenant's users")
+	try:
+		rows = frappe.get_list("User", fields=["name", "a3_sola_tenant"], limit_page_length=500)
+	except frappe.PermissionError:
+		return [_result(code, description, target="User", expected="0 foreign users",
+		                actual="no read access at all")]
+	foreign = [r for r in rows if r.name != tenant.admin_user and r.a3_sola_tenant != tenant.name]
+	return [_result(
+		code, description,
+		status="Passed" if not foreign else "Failed",
+		target="User",
+		expected="0 foreign users",
+		actual=f"{len(foreign)} foreign users",
+		details="" if not foreign else f"e.g. {foreign[0].name}",
+	)]
 
 
 def _direct_read_check(doctype, tenant, other_company):
