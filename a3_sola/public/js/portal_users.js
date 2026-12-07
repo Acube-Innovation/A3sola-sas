@@ -280,6 +280,7 @@
 			'<input id="u-pw" type="password" autocomplete="new-password" minlength="8"><p class="a3s-field__hint">At least 8 characters. They are signed out of every device.</p></div>' +
 			'<div class="a3s-form__actions"><button type="submit" class="a3s-btn a3s-btn--primary"><span>Set password</span></button></div></form>' +
 			'<div data-welcome></div>';
+		if (window.a3sPasswordToggle) window.a3sPasswordToggle(m.body);
 		m.body.querySelector("[data-link]").addEventListener("click", function () {
 			m.body.querySelector(".a3s-users__choice").hidden = true;
 			m.body.querySelector("[data-welcome]").innerHTML = '<div class="a3s-users__welcome" data-welcome><p class="a3s-field__hint">Making the link…</p></div>';

@@ -844,6 +844,20 @@
 /* `display: grid` on the class beats the `hidden` attribute, so a conditional field
    needs this or it stays on screen while the DOM says it is hidden. */
 .a3s-field[hidden] { display: none; }
+/* Show / hide toggle on a password field (js/password_toggle.js). */
+.a3s-pw { position: relative; display: block; }
+.a3s-pw input { padding-right: 2.9rem; }
+.a3s-pw__toggle {
+	position: absolute; top: 50%; right: 0.4rem; transform: translateY(-50%);
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 2.2rem; height: 2.2rem; padding: 0; border: 0; border-radius: 0.6rem;
+	background: transparent; color: var(--color-text-muted); cursor: pointer;
+	transition: color var(--duration) var(--ease), background var(--duration) var(--ease);
+}
+.a3s-pw__toggle:hover { color: var(--color-text); background: var(--color-accent-soft); }
+.a3s-pw__slash { display: none; }
+.a3s-pw.is-shown .a3s-pw__slash { display: inline; }
+.a3s-pw.is-shown .a3s-pw__toggle { color: var(--color-accent); }
 .a3s-field { display: grid; gap: 0.35rem; }
 .a3s-field label { font-size: 0.8125rem; font-weight: 600; }
 .a3s-field input, .a3s-field select, .a3s-field textarea {
@@ -2380,6 +2394,8 @@ img.a3s-avatar--sm { width: 1.75rem; height: 1.75rem; }
 
 /* The edit form has no side column: one column, capped so fields stay a comfortable width. */
 .a3s-edit--single { grid-template-columns: minmax(0, 1fr); max-width: 64rem; }
+/* A create page is the full width of the page, as every create form is (portal_form_body). */
+.a3s-edit--full { max-width: none; }
 @media (min-width: 1200px) { .a3s-edit--single { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- breadcrumb row above the page title; sign out as the one primary action up top ---- */
@@ -4381,6 +4397,9 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 .a3s-formattach { max-width: 44rem; margin-bottom: 1.5rem; }
 .a3s-formattach--wide { max-width: 64rem; }
 .a3s-formattach--full { max-width: none; }
+/* A full-width form without sections: as many columns as fit, never narrower than a field. */
+.a3s-form__grid--auto { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); align-items: start; }
+@media (max-width: 40rem) { .a3s-form__grid--auto { grid-template-columns: 1fr; } }
 .a3s-lead-cols {
 	display: grid;
 	gap: 1.25rem 1.5rem;
