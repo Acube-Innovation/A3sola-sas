@@ -90,5 +90,5 @@ def _setup_first():
 	if not catalogue.setup_pending(catalogue.user_company()):
 		return
 	if is_user_admin(frappe.session.user):
-		frappe.local.flags.redirect_location = "/a3solaportal/catalogue-setup"
+		frappe.local.flags.redirect_location = "/a3solaportal/onboarding"
 		raise frappe.Redirect
