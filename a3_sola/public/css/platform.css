@@ -539,6 +539,9 @@
 	.a3s-hero { padding-top: 5rem; }
 	.a3s-hero__grid { grid-template-columns: 1.05fr 1fr; gap: 4rem; }
 }
+/* The landing page's headline at 70% of the display size (.a3s h1: clamp(2.5rem, 5vw, 4rem));
+   the other pages' titles keep it. Two classes deep to out-specify `.a3s h1`. */
+.a3s .a3s-hero__grid h1 { font-size: clamp(1.75rem, 3.5vw, 2.8rem); }
 
 .a3s-hero__checks { list-style: none; padding: 0; margin: 1.75rem 0 0; }
 .a3s-hero__checks li {
@@ -972,35 +975,71 @@
 .a3s-signup__head { text-align: center; margin-bottom: 2.5rem; }
 .a3s-signup__head .a3s-lead { margin-inline: auto; }
 
-.a3s-steps {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.5rem 1.5rem;
-	list-style: none;
-	padding: 0;
-	margin: 2rem 0 0;
-	font-size: 0.8125rem;
-	font-weight: 600;
-	color: var(--color-text-muted);
-}
-.a3s-steps li { display: inline-flex; align-items: center; gap: 0.5rem; }
-.a3s-steps span {
-	width: 1.6rem; height: 1.6rem;
-	border-radius: 50%;
+/* The signup's four steps, as tabs over the form (get-started.html, signup.js). */
+.a3s-tabs {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.25rem;
+	padding: 0.3rem;
+	margin: 0 0 1.75rem;
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
+	border-radius: 999px;
+	box-shadow: 0 6px 18px -12px rgba(15, 23, 42, 0.25);
+}
+.a3s-tabs__tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.55rem;
+	min-width: 0;
+	padding: 0.6rem 0.75rem;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--color-text-muted);
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.a3s-tabs__tab:hover { color: var(--color-text); background: var(--color-bg); }
+.a3s-tabs__tab:focus-visible { outline: 3px solid var(--color-accent-soft); outline-offset: 1px; }
+.a3s-tabs__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a3s-tabs__num {
+	flex: none;
+	width: 1.5rem; height: 1.5rem;
+	border-radius: 50%;
 	display: grid;
 	place-items: center;
 	font-size: 0.75rem;
+	background: var(--color-bg);
+	border: 1px solid var(--color-border);
 }
-.a3s-steps li.is-current { color: var(--color-text); }
-.a3s-steps li.is-current span {
+.a3s-tabs__tab.is-done { color: var(--color-text); }
+.a3s-tabs__tab.is-done .a3s-tabs__num {
+	background: var(--color-accent-soft);
+	border-color: transparent;
+	color: var(--color-accent-hover);
+	font-size: 0;
+}
+.a3s-tabs__tab.is-done .a3s-tabs__num::before { content: "\2713"; font-size: 0.75rem; }
+.a3s-tabs__tab.is-current,
+.a3s-tabs__tab.is-current:hover {
 	background-image: var(--color-accent-gradient);
+	color: #fff;
+	box-shadow: 0 6px 14px -8px var(--color-accent);
+}
+.a3s-tabs__tab.is-current .a3s-tabs__num {
+	background: rgba(255, 255, 255, 0.25);
 	border-color: transparent;
 	color: #fff;
 }
-.a3s-steps li.is-done span { background: var(--color-accent-soft); color: var(--color-accent-hover); }
+@media (max-width: 560px) {
+	.a3s-tabs { border-radius: var(--radius-tile); }
+	.a3s-tabs__tab { flex-direction: column; gap: 0.3rem; padding: 0.55rem 0.25rem; border-radius: calc(var(--radius-tile) - 0.25rem); font-size: 0.75rem; }
+}
 
 .a3s-signup__grid { display: grid; gap: 2rem; grid-template-columns: 1fr; align-items: start; }
 @media (min-width: 900px) {
@@ -1009,6 +1048,8 @@
 }
 .a3s-signup__main { min-width: 0; }
 .a3s-step { border: 0; padding: 0; margin: 0; display: grid; gap: 1rem; }
+/* Its `display: grid` would show every step at once: only the current tab's step shows. */
+.a3s-step[hidden] { display: none; }
 .a3s-step__actions { display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap; }
 .a3s-field-row { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
 
@@ -1085,6 +1126,7 @@
 .a3s-line { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
 .a3s-line small { color: var(--color-text-muted); font-size: 0.8125rem; }
 .a3s-line s { color: var(--color-text-muted); }
+.a3s-line--total small { font-weight: 500; }
 .a3s-line--total {
 	border-top: 1px solid var(--color-border);
 	padding-top: 0.75rem;
