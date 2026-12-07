@@ -117,11 +117,14 @@ def _insert_admin(tenant, email, first_name, last_name, with_mobile):
 
 def password_reset_link(email):
 	"""A single-use link with the configured expiry. Delivered only to the verified address."""
+	from a3_sola.api.portal_users import _set_password_link
+
 	hours = get_int("password_link_expiry_hours", 72) or 72
 	user = frappe.get_doc("User", email)
-	# Frappe's own: it stores the key hashed, as /update-password looks it up. A key stored
-	# as it is sent is never found, and every link would fail as "used or invalid".
-	return {"url": user._reset_password(send_email=False), "expires_in_hours": hours}
+	# Frappe's own key, stored hashed as it expects, but sent to the portal's set-password
+	# page: Frappe's /update-password signs a System User into the desk, and a new
+	# customer's first screen has to be their portal.
+	return {"url": _set_password_link(user), "expires_in_hours": hours}
 
 
 # ------------------------------------------------------------------- step 10

@@ -108,7 +108,7 @@ class TestAdminUser(UserProvisioningTestCase):
 	def test_a_reset_link_is_issued_and_expires(self):
 		_job, tenant = self.provision()
 		link = tenant_users.password_reset_link(tenant.admin_user)
-		self.assertIn("/update-password?key=", link["url"])
+		self.assertIn("/a3solaportal/set-password?key=", link["url"])
 		self.assertGreater(link["expires_in_hours"], 0)
 		self.assertTrue(frappe.db.get_value("User", tenant.admin_user, "reset_password_key"))
 
