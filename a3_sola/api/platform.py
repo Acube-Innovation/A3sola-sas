@@ -336,7 +336,7 @@ def calculate_plan_total(plan_code, cycle="monthly", additional_users=0):
 	if fee:
 		line_items.append(
 			{
-				"label": _("Assisted implementation"),
+				"label": _("User setup and onboarding"),
 				"detail": _("Waived on annual billing") if waived else _("One-time"),
 				"amount": implementation,
 				"waived": waived,

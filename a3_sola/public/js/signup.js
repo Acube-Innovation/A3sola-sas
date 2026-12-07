@@ -257,7 +257,7 @@
 				money(data.additional_user_amount, c));
 		}
 		if (data.implementation_fee_list) {
-			html += line("Implementation",
+			html += line("User setup and onboarding",
 				data.implementation_fee_waived ? "One-time &middot; waived on annual billing" : "One-time",
 				data.implementation_fee_waived
 					? "<s>" + money(data.implementation_fee_list, c) + "</s> " + money(0, c)
@@ -283,7 +283,7 @@
 			var monthlyYear = quote.total_amount + quote.recurring_total * 11;
 			var saving = monthlyYear - other.total_amount;
 			return "Annual: " + money(other.total_amount, c) + " now, then " + money(recurring, c) + " a year" +
-				(other.implementation_fee_waived ? ", implementation waived" : "") +
+				(other.implementation_fee_waived ? ", setup and onboarding waived" : "") +
 				(saving > 0 ? ". Saves " + money(saving, c) + " over the first year." : ".");
 		}
 		return "Monthly: " + money(other.total_amount, c) + " now, then " + money(recurring, c) + " a month.";
