@@ -1,0 +1,56 @@
+{% extends "templates/portal_shell.html" %}
+{#- Set up your product catalogue (api/catalogue): four questions, then what was added. -#}
+{% block portal_content %}
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Set up your product catalogue</h2>
+		<p class="a3s-main__sub">{% if pending %}A few questions before you start. Choose what to begin with: you can add your own items, bundles and packages at any time.{% else %}Add more of the ready-made items, bundles, BOMs and packages. Nothing you already have is changed.{% endif %}</p>
+	</div>
+</div>
+
+<form class="a3s-cs" data-cs-form novalidate>
+	{%- for q in questions %}
+	<section class="a3s-card a3s-edit__card a3s-cs__q{% if not q.count %} is-off{% endif %}" role="group" aria-labelledby="cs-q-{{ q.key }}">
+		<div class="a3s-cs__text">
+			<span class="a3s-cs__n" aria-hidden="true">{{ loop.index }}</span>
+			<div>
+				<h3 class="a3s-cs__title" id="cs-q-{{ q.key }}">{{ q.title }}</h3>
+				<p class="a3s-cs__hint">{{ q.text if q.count else "None on offer just now." }}</p>
+			</div>
+		</div>
+		<div class="a3s-yesno" role="radiogroup" aria-labelledby="cs-q-{{ q.key }}">
+			<label><input type="radio" name="{{ q.key }}" value="1"{% if q.count %} checked{% else %} disabled{% endif %}><span>Yes</span></label>
+			<label><input type="radio" name="{{ q.key }}" value="0"{% if not q.count %} checked disabled{% endif %}><span>No</span></label>
+		</div>
+	</section>
+	{%- endfor %}
+
+	<div class="a3s-form__actions a3s-cs__actions">
+		<button type="submit" class="a3s-btn a3s-btn--primary" data-cs-submit>
+			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-box"></use></svg>
+			<span>{{ "Set up my catalogue" if pending else "Add to my catalogue" }}</span>
+		</button>
+		{%- if not pending %}
+		<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/items">Cancel</a>
+		{%- endif %}
+		<p class="a3s-attach__status" data-cs-status role="status" aria-live="polite" hidden></p>
+	</div>
+</form>
+
+<section class="a3s-card a3s-edit__card a3s-cs__done" data-cs-done hidden>
+	<h3 class="a3s-edit__card-title">Your catalogue is ready</h3>
+	<ul class="a3s-cs__list" data-cs-list></ul>
+	<p class="a3s-cs__hint" data-cs-next></p>
+	<div class="a3s-form__actions">
+		<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/packages" data-cs-packages hidden>
+			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-box"></use></svg><span>Price your packages</span>
+		</a>
+		<a class="a3s-btn a3s-btn--secondary" href="/a3solaportal/items"><span>Go to items</span></a>
+		<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/dashboard"><span>Go to dashboard</span></a>
+	</div>
+</section>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/catalogue_setup.js?v={{ a3s_asset_version('js/catalogue_setup.js') }}"></script>
+{% endblock %}

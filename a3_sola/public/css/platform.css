@@ -5585,3 +5585,40 @@ html:fullscreen .a3s-aid__tour { max-width: 84rem; }
 
 /* The entry point beside "Book a demo" */
 .a3s-btn--aid::before { content: "✦"; color: var(--color-accent); }
+
+/* Set up your product catalogue (www/a3solaportal/catalogue-setup) */
+.a3s-cs { display: grid; gap: 1rem; max-width: 52rem; }
+.a3s-card.a3s-cs__q { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 1.5rem; margin: 0; }
+.a3s-cs__q.is-off { opacity: 0.6; }
+.a3s-cs__text { display: flex; gap: 1rem; align-items: flex-start; }
+.a3s-cs__n {
+	flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+	border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent-hover); font-weight: 800; font-size: 0.875rem;
+}
+.a3s-cs .a3s-cs__title { padding: 0; margin: 0.2rem 0 0.35rem; font-size: 1.0625rem; line-height: 1.35; font-weight: 700; color: var(--color-text); }
+.a3s-cs__hint { margin: 0; font-size: 0.875rem; color: var(--color-text-muted); line-height: 1.5; }
+.a3s-cs__actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.a3s-cs__actions .a3s-attach__status { margin: 0; }
+.a3s-cs__done { max-width: 52rem; }
+.a3s-cs[hidden], .a3s-cs__done[hidden] { display: none; }
+.a3s-cs__list { margin: 0 0 1rem; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-weight: 600; }
+.a3s-cs__done .a3s-form__actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+/* Yes / No as a pair of pills */
+.a3s-yesno {
+	flex: none; display: inline-flex; gap: 0.25rem; padding: 0.3rem;
+	background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+}
+.a3s-yesno label { position: relative; cursor: pointer; }
+.a3s-yesno input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.a3s-yesno span {
+	display: inline-block; padding: 0.5rem 1.2rem; border-radius: var(--radius-pill); font-weight: 600; font-size: 0.9rem;
+	color: var(--color-text-muted); transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.a3s-yesno label:hover span { color: var(--color-text); background: var(--color-accent-soft); }
+.a3s-yesno input:checked + span { background-image: var(--color-accent-gradient); color: #fff; }
+.a3s-yesno input:focus-visible + span { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.a3s-cs__q.is-off .a3s-yesno label { cursor: not-allowed; }
+@media (max-width: 640px) {
+	.a3s-card.a3s-cs__q { flex-direction: column; align-items: stretch; }
+	.a3s-yesno { align-self: flex-start; margin-left: 3rem; }
+}

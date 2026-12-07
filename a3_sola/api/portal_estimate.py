@@ -656,7 +656,9 @@ def _choices(doc):
 
 	meta = frappe.get_meta("Design Estimate BOS Item")
 	bos_items = [o for o in (meta.get_field("item").options or "").split("\n") if o]
-	bom_items = frappe.get_all("Item", filters={"disabled": 0, "item_group": ["!=", "Solar Packages"]},
+	from a3_sola.api.catalogue import scope
+
+	bom_items = frappe.get_all("Item", filters=scope({"disabled": 0, "item_group": ["!=", "Solar Packages"]}),
 		fields=["name", "item_name", "item_group", "description"], order_by="item_name")
 	bom_groups = sorted({r.item_group for r in bom_items if r.item_group})
 	add_on_groups = _add_on_groups()
@@ -705,7 +707,7 @@ def _choices(doc):
 		"add_on_group": [{"value": g, "label": g} for g in add_on_groups],
 		"add_on_item": [{"value": r.name, "label": r.item_name if r.item_name == r.name else "{0} ({1})".format(r.item_name, r.name),
 			"filter": r.item_group or "", "text": _plain(r.description) or r.item_name}
-			for r in frappe.get_all("Item", filters={"disabled": 0, "item_group": ["in", add_on_groups or [""]]},
+			for r in frappe.get_all("Item", filters=scope({"disabled": 0, "item_group": ["in", add_on_groups or [""]]}),
 				fields=["name", "item_name", "item_group", "description"], order_by="item_name")],
 		"bos_make": bos_make,
 		"mounting_make": makes("Mounting Structure"),
@@ -724,6 +726,12 @@ def _choices(doc):
 				fields=["name", "item_name"], order_by="item_name")
 		]
 	return out
+
+
+def _scope(filters):
+	from a3_sola.api.catalogue import scope
+
+	return scope(filters)
 
 
 def _plain(html):
@@ -745,7 +753,7 @@ def group_item_choices(group):
 		"{0} ({1})".format(item.item_name, item.name),
 		"text": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", item.description or "")).strip() or item.item_name,
 		"make": item.get("make") or "", "make_tech": make_tech.get(item.get("make")) or ""}
-		for item in frappe.get_all("Item", filters={"item_group": ["in", groups], "disabled": 0},
+		for item in frappe.get_all("Item", filters=_scope({"item_group": ["in", groups], "disabled": 0}),
 			fields=["name", "item_name", "description"] + (["make"] if has_make else []), order_by="item_name")]
 
 

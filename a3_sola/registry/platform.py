@@ -138,6 +138,20 @@ DOC_EVENTS = {
 	},
 	# The letter head a company prints on is that company's (api/party_company).
 	"Company": {"on_update": ["a3_sola.api.party_company.claim_letter_head"]},
+	# A company with its own catalogue (api/catalogue): what it makes is in it, and it sells
+	# from its own price list.
+	"Item": {"after_insert": ["a3_sola.api.catalogue.adopt_new_item"]},
+	"Product Bundle": {"after_insert": ["a3_sola.api.catalogue.adopt_bundle"]},
+	"BOM": {
+		"after_insert": ["a3_sola.api.catalogue.adopt_bom"],
+		"on_submit": ["a3_sola.api.catalogue.keep_default_bom"],
+		"on_update_after_submit": ["a3_sola.api.catalogue.keep_default_bom"],
+	},
+	"Solar Package": {"on_update": ["a3_sola.api.catalogue.adopt_package"]},
+	**{
+		doctype: {"before_insert": ["a3_sola.api.catalogue.set_transaction_price_list"]}
+		for doctype in ("Quotation", "Sales Order", "Sales Invoice", "Delivery Note")
+	},
 	"User": {
 		"validate": [
 			"a3_sola.api.entitlements.before_user_save",

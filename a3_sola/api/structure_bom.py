@@ -122,11 +122,13 @@ def technology_word(technology):
 	return "topcon" if "topcon" in name else ("perc" if "perc" in name else "")
 
 
-def panel_rate(make, wp, dcr=True, technology=None):
-	"""The selling price of one panel of a make and Wp: its module Item's Standard Selling price
-	(the panel list's Wp x rate per watt), else 0."""
+def panel_rate(make, wp, dcr=True, technology=None, company=None):
+	"""The selling price of one panel of a make and Wp: its module Item's price in the company's
+	selling price list (the panel list's Wp x rate per watt), else 0."""
+	from a3_sola.api.catalogue import selling_price_list
+
 	item = panel_item(make, wp, dcr, technology)
-	return flt(frappe.db.get_value("Item Price", {"item_code": item, "price_list": "Standard Selling"},
+	return flt(frappe.db.get_value("Item Price", {"item_code": item, "price_list": selling_price_list(company)},
 		"price_list_rate")) if item else 0.0
 
 

@@ -380,3 +380,5 @@ a3_sola.patches.v1_3.completed_task_documents
 a3_sola.patches.v1_3.party_company
 # Campaigns and letter heads belong to a company, so one tenant cannot list another's.
 a3_sola.patches.v1_3.campaign_letter_head_company
+# A tenant company has its own product catalogue and selling price list, and is asked its catalogue setup questions.
+a3_sola.patches.v1_3.company_catalogue

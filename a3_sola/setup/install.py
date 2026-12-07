@@ -674,7 +674,8 @@ def seed_packages(company):
 				],
 				"warranty_years": 5,
 				"is_active": 1,
-				"status": "Active",  # a new tenant's starter packages are ready to quote
+				# A draft until the company puts in its own prices and makes it Active.
+				"status": "Draft",
 				"company": company,
 			},
 			# Setting up a package is exempt from the Pricing Options rule. `in_install`

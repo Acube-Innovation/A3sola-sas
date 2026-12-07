@@ -9,8 +9,8 @@ On the Solar Panel and Inverter tabs a kit is still one option: its first row ca
 option - its specification, make, default tick and the rest - and its other rows are its parts
 (bundle_part), counted in the option's amount and never options themselves.
 
-Each item is priced at its selling price: its Item Price in the Selling Settings' price list
-(Standard Selling), 0 where it has none. Its quantity is its quantity in the bundle or BOM
+Each item is priced at its selling price: its Item Price in the company's selling price list
+(api/catalogue - Standard Selling for the first company), 0 where it has none. Its quantity is its quantity in the bundle or BOM
 times how many of the bundle the row was for.
 """
 
@@ -56,9 +56,22 @@ def assembly(item):
 	bundle = frappe.db.get_value("Product Bundle", filters, "name")
 	if bundle:
 		return "Bundle", bundle
+	from a3_sola.api.catalogue import scoped_company
+
+	own = scoped_company()
+	if own:
+		# A company with its own catalogue uses its own BOM, the newest active one; the Item's
+		# default BOM is the first company's.
+		bom = frappe.db.get_value("BOM", {"item": item, "company": own, "is_active": 1, "docstatus": 1}, "name",
+			order_by="modified desc")
+		return ("BOM", bom) if bom else None
+	# Never another company's own BOM (api/catalogue).
+	others = frappe.get_all("Company", filters={"a3s_own_catalogue": 1}, pluck="name") \
+		if frappe.db.has_column("Company", "a3s_own_catalogue") else []
 	bom = frappe.db.get_value("Item", item, "default_bom")
-	if not (bom and frappe.db.get_value("BOM", bom, "docstatus") == 1):
-		bom = frappe.db.get_value("BOM", {"item": item, "is_active": 1, "docstatus": 1}, "name", order_by="is_default desc, creation desc")
+	if not (bom and frappe.db.get_value("BOM", bom, "docstatus") == 1 and frappe.db.get_value("BOM", bom, "company") not in others):
+		bom = frappe.db.get_value("BOM", {"item": item, "is_active": 1, "docstatus": 1, "company": ["not in", others or [""]]},
+			"name", order_by="is_default desc, creation desc")
 	return ("BOM", bom) if bom else None
 
 
@@ -74,9 +87,12 @@ def parts(kind, ref):
 		if r.item_code]
 
 
-def selling_rate(item, uom=None):
-	"""The Item's price in the Selling Settings' price list, in this UOM where it has one; else 0."""
-	price_list = frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+def selling_rate(item, uom=None, company=None):
+	"""The Item's price in the company's selling price list (api/catalogue), in this UOM where it
+	has one; else 0."""
+	from a3_sola.api.catalogue import selling_price_list
+
+	price_list = selling_price_list(company)
 	prices = frappe.get_all("Item Price", filters={"item_code": item, "price_list": price_list},
 		fields=["price_list_rate", "uom"], order_by="valid_from desc, modified desc")
 	hit = next((p for p in prices if uom and p.uom == uom), None) or (prices[0] if prices else None)
@@ -141,7 +157,15 @@ def expand(table, row):
 def open_up(doc, tables=None):
 	"""Every bundle or BOM row of the package's tabs (or of the `tables` given, an estimate's)
 	replaced by its items, in its place; then on the panel and inverter tabs, each kit led by an
-	option row and its parts never the default."""
+	option row and its parts never the default. Priced and looked up for the document's company,
+	whoever saves it (api/catalogue)."""
+	from a3_sola.api.catalogue import pricing
+
+	with pricing(doc.get("company")):
+		_open_up(doc, tables)
+
+
+def _open_up(doc, tables=None):
 	for table in tables or TABLES:
 		rows = doc.get(table) or []
 		if any(opens(table, r) for r in rows):

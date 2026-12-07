@@ -22,7 +22,38 @@ PLATFORM_CUSTOM_FIELDS = {
 			"insert_after": "company_name",
 			"no_copy": 1,
 			"description": "The provisioned tenant this company belongs to. Set by provisioning.",
-		}
+		},
+		{
+			"fieldname": "a3s_own_catalogue",
+			"label": "Own Product Catalogue",
+			"fieldtype": "Check",
+			"insert_after": "a3_sola_tenant",
+			"no_copy": 1,
+			"description": (
+				"The company sees only the Items in its own catalogue (Company Item) and sells from "
+				"its own price list. Set for every tenant by provisioning."
+			),
+		},
+		{
+			"fieldname": "a3s_selling_price_list",
+			"label": "Selling Price List",
+			"fieldtype": "Link",
+			"options": "Price List",
+			"insert_after": "a3s_own_catalogue",
+			"no_copy": 1,
+			"depends_on": "a3s_own_catalogue",
+			"description": "The company's own selling prices. Empty means the Selling Settings' list.",
+		},
+		{
+			"fieldname": "a3s_catalogue_setup",
+			"label": "Catalogue Setup",
+			"fieldtype": "Select",
+			"options": "\nPending\nDone",
+			"insert_after": "a3s_selling_price_list",
+			"no_copy": 1,
+			"depends_on": "a3s_own_catalogue",
+			"description": "Pending: the company's admin is asked the catalogue setup questions on sign-in.",
+		},
 	],
 	"User": [
 		{

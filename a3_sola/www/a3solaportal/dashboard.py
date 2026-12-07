@@ -19,6 +19,7 @@ no_cache = 1
 
 def get_context(context):
 	require_login("/a3solaportal/dashboard")
+	_setup_first()
 	fill_shell(
 		context,
 		active_route="/a3solaportal/dashboard",
@@ -79,3 +80,15 @@ ACTION_CARDS = [
 		"route": "/a3solaportal/subsidy-claims",
 	},
 ]
+
+
+def _setup_first():
+	"""A new company's admin answers the catalogue setup questions before anything else."""
+	from a3_sola.api import catalogue
+	from a3_sola.api.portal_users import is_user_admin
+
+	if not catalogue.setup_pending(catalogue.user_company()):
+		return
+	if is_user_admin(frappe.session.user):
+		frappe.local.flags.redirect_location = "/a3solaportal/catalogue-setup"
+		raise frappe.Redirect
