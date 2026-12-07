@@ -183,7 +183,8 @@
 		if (button) { button.disabled = true; button.classList.add("is-busy"); }
 		var nothing = !KINDS.some(function (k) { return args[k]; });
 		call("a3_sola.api.catalogue.apply", args).then(function () {
-			if (nothing) return watch(args);
+			/* Skipped: nothing to copy or show, so on to the dashboard. */
+			if (nothing) { window.location.href = "/a3solaportal/dashboard"; return; }
 			showProgress(args);
 			updateProgress({});
 			watch(args);

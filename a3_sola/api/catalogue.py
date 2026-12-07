@@ -707,8 +707,13 @@ def apply(items=0, bundles=0, boms=0, packages=0):
 	key = PROGRESS_KEY.format(company)
 	if (frappe.cache.get_value(key) or {}).get("state") == "running":
 		return {"state": "running"}
-	frappe.cache.set_value(key, {"state": "running", "step": "items", "done": 0, "total": 0}, expires_in_sec=3600)
 	answers = {"items": cint(items), "bundles": cint(bundles), "boms": cint(boms), "packages": cint(packages)}
+	if not any(answers.values()):
+		# Skipped: nothing to copy, so setup is done now, and the dashboard opens straight away.
+		frappe.db.set_value("Company", company, SETUP, "Done", update_modified=False)
+		frappe.clear_document_cache("Company", company)
+		return {"state": "done"}
+	frappe.cache.set_value(key, {"state": "running", "step": "items", "done": 0, "total": 0}, expires_in_sec=3600)
 	frappe.enqueue("a3_sola.api.catalogue.run_setup", queue="long", timeout=1800, company=company,
 		user=frappe.session.user, answers=answers, job_id=key, deduplicate=True, enqueue_after_commit=True)
 	return {"state": "running"}
@@ -740,3 +745,30 @@ def check_bom(bom, user=None):
 	company = scoped_company(user)
 	if company and frappe.db.get_value("BOM", bom, "company") != company:
 		raise frappe.PermissionError(_("BOM {0} is not your company's.").format(bom))
+
+
+def page_context(context, company):
+	"""What the catalogue setup body (templates/includes/catalogue_setup_body.html) needs, on the
+	Onboarding page and on Items -> Add ready-made (www/a3solaportal/onboarding, catalogue-setup)."""
+	context.csrf_token = frappe.sessions.get_csrf_token()
+	context.pending = setup_pending(company)
+	context.running = (frappe.cache.get_value(PROGRESS_KEY.format(company)) or {}).get("state") == "running"
+	context.first_name = (frappe.db.get_value("User", frappe.session.user, "first_name") or "").strip()
+	context.company = company
+	offer = preview()
+	sizes = offer["package_sizes"]
+	context.choices = [
+		{"key": "items", "icon": "ic-box", "unit": "items", "title": "Ready-made items",
+			"text": "Panels, inverters, meters and other parts, with their datasheets, so you don't have to type them in.",
+			"count": offer["items"], "chips": ["{0} {1}".format(k["count"], k["label"]) for k in offer["item_kinds"]]},
+		{"key": "bundles", "icon": "ic-stack", "unit": "bundles", "title": "Bundles",
+			"text": "Sets of items sold together as one, such as an inverter with its accessories. Their items come with them.",
+			"count": offer["bundles"], "chips": offer["bundle_names"]},
+		{"key": "boms", "icon": "ic-clipboard", "unit": "BOMs", "title": "Bills of materials",
+			"text": "The parts that go into a structure or an assembly, with their quantities. Their items come with them.",
+			"count": offer["boms"], "chips": [n for n in offer["bom_names"] if n]},
+		{"key": "packages", "icon": "ic-package", "unit": "packages", "title": "Solar packages",
+			"text": "Complete systems ready to quote. They arrive as drafts: add your prices, then make each one Active.",
+			"count": offer["packages"], "chips": ["{0:g} kW".format(k) for k in sizes[:6]] + (["+{0} more".format(len(sizes) - 6)] if len(sizes) > 6 else [])},
+	]
+	context.nothing_on_offer = not any(c["count"] for c in context.choices)

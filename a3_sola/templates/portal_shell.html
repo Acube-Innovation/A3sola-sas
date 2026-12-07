@@ -25,7 +25,7 @@
 	{#- The page parts an admin has hidden (Administration > Page Layout, api/page_layout). -#}
 	{%- if a3s_hidden_css %}<style>{{ a3s_hidden_css }}</style>{% endif %}
 </head>
-<body class="a3s a3s-app{% if impersonation %} a3s-viewing-as{% endif %}">
+<body class="a3s a3s-app{% if impersonation %} a3s-viewing-as{% endif %}{% if focus_mode %} a3s-focus{% endif %}">
 
 {%- include "templates/includes/portal_icons.html" %}
 
@@ -45,11 +45,14 @@
 		{#- The brand column is exactly as wide as the menu below it, and carries the
 		    button that collapses the menu to icons. -#}
 		<div class="a3s-topbar__brand">
-			{#- Phones and tablets: the menu is a drawer, opened from here. -#}
+			{#- Phones and tablets: the menu is a drawer, opened from here. A focused page (`focus_mode`,
+			    such as Onboarding) has no menu: only the logo, the company and Sign out. -#}
+			{%- if not focus_mode %}
 			<button type="button" class="a3s-menu-btn" id="a3s-menu-btn" aria-controls="a3s-side" aria-expanded="false" aria-label="Open menu">
 				<svg class="a3s-ic a3s-menu-btn__open" aria-hidden="true"><use href="#ic-menu"></use></svg>
 				<svg class="a3s-ic a3s-menu-btn__close" aria-hidden="true"><use href="#ic-close"></use></svg>
 			</button>
+			{%- endif %}
 			<a class="a3s-logo" href="/a3solaportal/dashboard" aria-label="{{ s.product_name or 'A3 Sola' }} . AI home">
 				{%- if s.brand_logo %}
 				<img src="{{ s.brand_logo }}" alt="">
@@ -58,9 +61,11 @@
 				{%- endif %}
 				<span class="a3s-logo__text">{{ s.product_name or "A3 Sola" }} <span class="a3s-logo__ai">. AI</span></span>
 			</a>
+			{%- if not focus_mode %}
 			<button type="button" class="a3s-side-toggle" id="a3s-side-toggle" aria-label="Collapse menu" aria-expanded="true" title="Collapse menu">
 				<svg class="a3s-ic" aria-hidden="true"><use href="#ic-sidebar"></use></svg>
 			</button>
+			{%- endif %}
 		</div>
 		{%- if companies %}
 		{#- A login in several companies: the company is a menu, to switch between them. -#}
@@ -119,6 +124,7 @@
 <div class="a3s-shell">
 
 	{#- ---- left sidebar --------------------------------------------------- #}
+	{%- if not focus_mode %}
 	<aside class="a3s-side" id="a3s-side" aria-label="Primary">
 		<div class="a3s-side__scroll">
 			{%- for group in nav_groups %}
@@ -163,6 +169,7 @@
 
 	{#- Behind the open drawer on narrow screens: dims the page, and a tap on it closes the menu. -#}
 	<div class="a3s-side-backdrop" aria-hidden="true"></div>
+	{%- endif %}
 
 	{#- ---- main content, filled by each page ------------------------------ #}
 	<main class="a3s-main{% if main_wide %} a3s-main--wide{% endif %}" id="main">
@@ -172,6 +179,7 @@
 		<p class="a3s-notice a3s-notice--warn" role="status">You switched to <b>{{ company_changed | e }}</b> in another window, so this window now works in it too.
 			<a href="" data-reload>Reload</a> to see its menu and records.</p>
 		{%- endif %}
+		{%- if not focus_mode %}
 		<div class="a3s-main__topline">
 			<nav class="a3s-crumbs a3s-main__crumbs" aria-label="Breadcrumb">
 				<ol>
@@ -186,6 +194,7 @@
 			<a class="a3s-backlink" href="{{ back_link.href }}">&larr; {{ back_link.label | e }}</a>
 			{%- endif %}
 		</div>
+		{%- endif %}
 		{%- block portal_content %}{% endblock %}
 	</main>
 </div>

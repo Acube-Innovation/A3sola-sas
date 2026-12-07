@@ -1,0 +1,9 @@
+{% extends "templates/portal_shell.html" %}
+{#- Onboarding (first sign-in): set up the product catalogue, in a focused page with no menu. -#}
+{% block portal_content %}
+{% include "templates/includes/catalogue_setup_body.html" %}
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/catalogue_setup.js?v={{ a3s_asset_version('js/catalogue_setup.js') }}"></script>
+{% endblock %}

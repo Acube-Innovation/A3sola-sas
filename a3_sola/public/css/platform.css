@@ -5717,3 +5717,8 @@ html:fullscreen .a3s-aid__tour { max-width: 84rem; }
 	.a3s-onb__choice:hover { transform: none; }
 }
 
+
+/* A focused page (portal_shell `focus_mode`, such as Onboarding): no menu, the content centred. */
+.a3s-focus .a3s-main { margin-left: auto; margin-right: auto; max-width: 76rem; padding-top: 2.5rem; }
+@media (max-width: 1024px) { .a3s-focus .a3s-main { padding: 1.5rem 1.25rem; } }
+.a3s-onb__later { margin: 0; text-align: center; font-size: 0.75rem; line-height: 1.5; color: var(--color-text-muted); }
