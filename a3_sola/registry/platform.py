@@ -113,7 +113,7 @@ DOCTYPES = (
 #: shown to no tenant.
 PERMISSION_DOCTYPES = [
 	"Company Membership", "Impersonation Session",
-	"Customer", "Supplier", "Contact", "Address",
+	"Customer", "Supplier", "Contact", "Address", "Campaign", "Letter Head",
 ]
 
 #: Seat enforcement lives on the User document itself, because that is the only place
@@ -134,8 +134,10 @@ DOC_EVENTS = {
 			"before_insert": ["a3_sola.api.party_company.stamp"],
 			"before_validate": ["a3_sola.api.party_company.stamp"],
 		}
-		for doctype in ("Customer", "Supplier", "Contact", "Address")
+		for doctype in ("Customer", "Supplier", "Contact", "Address", "Campaign", "Letter Head")
 	},
+	# The letter head a company prints on is that company's (api/party_company).
+	"Company": {"on_update": ["a3_sola.api.party_company.claim_letter_head"]},
 	"User": {
 		"validate": [
 			"a3_sola.api.entitlements.before_user_save",

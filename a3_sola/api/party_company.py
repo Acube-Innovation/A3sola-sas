@@ -1,8 +1,8 @@
 # Copyright (c) 2026, Acube Innovations and contributors
 # For license information, please see license.txt
-"""Customers, suppliers, contacts and addresses belong to a company.
+"""Customers, suppliers, contacts, addresses, campaigns and letter heads belong to a company.
 
-ERPNext keeps these four shared by every company on the site. With one company per tenant
+ERPNext keeps these shared by every company on the site. With one company per tenant
 that let a new customer list every other customer's clients - names, phone numbers, home
 addresses. So a3 sola stamps each one with the company it belongs to, and the permission
 layer filters them like any other company-scoped record (registry/platform.py), strictly:
@@ -14,12 +14,24 @@ the record it links to, the user it belongs to, the user creating it, the site's
 
 import frappe
 
-PARTY_DOCTYPES = ("Customer", "Supplier", "Contact", "Address")
+PARTY_DOCTYPES = ("Customer", "Supplier", "Contact", "Address", "Campaign", "Letter Head")
 
 
 def stamp(doc, method=None):
-	"""before_insert / before_validate: fill the company if it is empty. Never overwrite."""
+	"""before_insert / before_validate: fill the company if it is empty. Never overwrite a
+	saved record's company.
+
+	A new record is the exception. Frappe pre-fills a new record's Company link with the
+	creating user's default company, so a contact or address made by Acube's admin for a
+	tenant - the contact Frappe makes for a new tenant admin, an address keyed in through
+	the API - arrives stamped with Acube's own company. Where the record itself says whose
+	it is (what it links to, the user it is for), that wins over the pre-filled default.
+	"""
 	if doc.get("company"):
+		if doc.is_new():
+			company = _own_company(doc)
+			if company and company != doc.company:
+				doc.company = company
 		return
 	company = company_for(doc)
 	if company:
@@ -27,6 +39,12 @@ def stamp(doc, method=None):
 
 
 def company_for(doc):
+	return _own_company(doc) or _user_company(frappe.session.user) or _default_company()
+
+
+def _own_company(doc):
+	"""The company the record itself names: its links, its user, its lead. None when it
+	names none, and the creator's company is all there is to go on."""
 	if doc.doctype in ("Contact", "Address"):
 		for link in doc.get("links") or []:
 			company = _company_of(link.link_doctype, link.link_name)
@@ -40,7 +58,20 @@ def company_for(doc):
 		company = _company_of("Lead", doc.lead_name)
 		if company:
 			return company
-	return _user_company(frappe.session.user) or _default_company()
+	elif doc.doctype == "Letter Head" and not doc.is_new():
+		return _letter_head_company("Letter Head", doc.name)
+	return None
+
+
+def claim_letter_head(doc, method=None):
+	"""Company on_update: the letter head a company prints on is that company's.
+
+	A letter head is often made before the company is pointed at it - by Acube's admin, for a
+	tenant - and so is stamped with whoever made it. Naming it the company's default settles it.
+	"""
+	head = doc.get("default_letter_head")
+	if head and frappe.db.exists("Letter Head", head) and frappe.db.get_value("Letter Head", head, "company") != doc.name:
+		frappe.db.set_value("Letter Head", head, "company", doc.name, update_modified=False)
 
 
 def _company_of(doctype, name):
@@ -94,6 +125,8 @@ def backfill():
 	counts["Supplier"] = _fill("Supplier", default, _supplier_company)
 	counts["Contact"] = _fill("Contact", default, _linked_company)
 	counts["Address"] = _fill("Address", default, _linked_company)
+	counts["Campaign"] = _fill("Campaign", default, _campaign_company)
+	counts["Letter Head"] = _fill("Letter Head", default, _letter_head_company)
 	return counts
 
 
@@ -125,6 +158,17 @@ def _customer_company(doctype, name):
 		if company:
 			return company
 	return None
+
+
+def _campaign_company(doctype, name):
+	"""The company whose leads came from it."""
+	return frappe.db.get_value("Lead", {"campaign_name": name, "company": ["is", "set"]}, "company",
+		order_by="creation desc")
+
+
+def _letter_head_company(doctype, name):
+	"""The company that prints on it by default."""
+	return frappe.db.get_value("Company", {"default_letter_head": name}, "name")
 
 
 def _supplier_company(doctype, name):

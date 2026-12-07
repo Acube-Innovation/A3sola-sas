@@ -52,7 +52,7 @@ PLATFORM_CUSTOM_FIELDS = {
 			),
 		},
 	],
-	# Who each customer, supplier, contact and address belongs to (api/party_company): ERPNext
+	# Who each customer, supplier, contact, address, campaign and letter head belongs to (api/party_company): ERPNext
 	# shares them across companies, which let one tenant read another's clients.
 	"Customer": [
 		{
@@ -100,6 +100,30 @@ PLATFORM_CUSTOM_FIELDS = {
 			"in_standard_filter": 1,
 			"no_copy": 1,
 			"description": "The company this record belongs to. Filled in when it is created.",
+		}
+	],
+	"Campaign": [
+		{
+			"fieldname": "company",
+			"label": "Company",
+			"fieldtype": "Link",
+			"options": "Company",
+			"insert_after": "campaign_name",
+			"in_standard_filter": 1,
+			"no_copy": 1,
+			"description": "The company this record belongs to. Filled in when it is created.",
+		}
+	],
+	"Letter Head": [
+		{
+			"fieldname": "company",
+			"label": "Company",
+			"fieldtype": "Link",
+			"options": "Company",
+			"insert_after": "letter_head_name",
+			"in_standard_filter": 1,
+			"no_copy": 1,
+			"description": "The company that prints on this letter head. Set when a company makes it its default.",
 		}
 	],
 }
