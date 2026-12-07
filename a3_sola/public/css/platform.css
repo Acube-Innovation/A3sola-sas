@@ -5399,6 +5399,11 @@ html.a3s-aid-open, html.a3s-aid-open body { overflow: hidden; }
 .a3s-aid__btn kbd { font: inherit; font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 0.3rem; background: rgba(255, 255, 255, 0.16); }
 .a3s-aid__btn--accent { border-color: var(--color-accent); background: rgba(247, 148, 30, 0.16); }
 .a3s-aid__btn[hidden] { display: none; }
+.a3s-aid__ic { width: 1.05rem; height: 1.05rem; flex: none; }
+.a3s-aid__ic [hidden] { display: none; }
+/* In full screen the mock-up takes the extra height. */
+html:fullscreen .a3s-aid-win__body { height: clamp(18rem, calc(100vh - 24rem), 48rem); }
+html:fullscreen .a3s-aid__tour { max-width: 84rem; }
 .a3s-aid__progress { display: flex; justify-content: center; gap: 0.4rem; padding: 0 1.5rem; }
 .a3s-aid__progress[hidden] { display: none; }
 .a3s-aid__progress span { width: min(6rem, 13vw); height: 0.3rem; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.14); transition: background var(--duration) var(--ease); }
@@ -5549,7 +5554,7 @@ html.a3s-aid-open, html.a3s-aid-open body { overflow: hidden; }
 @media (max-width: 640px) {
 	.a3s-aid__top { padding: 0.75rem 1rem; }
 	.a3s-aid__brand #a3s-aid-title { font-size: 0.9rem; }
-	.a3s-aid__brand-name, .a3s-aid__close-word, .a3s-aid__btn kbd { display: none; }
+	.a3s-aid__brand-name, .a3s-aid__close-word, .a3s-aid__fs-word, .a3s-aid__btn kbd { display: none; }
 	.a3s-aid__top-actions .a3s-aid__btn { padding: 0.45rem 0.8rem; }
 	.a3s-aid__options, .a3s-aid__halves { grid-template-columns: minmax(0, 1fr); }
 	.a3s-aid__stage { padding: 1rem 1rem 2.5rem; }

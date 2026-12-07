@@ -451,7 +451,7 @@
 			"<h1>See " + esc(product) + " built around your solar business</h1>" +
 			'<p class="a3s-aid__lead">Six quick questions, then a narrated walkthrough of the real system, set up the way you would run it.</p>' +
 			'<button type="button" class="a3s-aid__start" data-start>Start the demo <span aria-hidden="true">→</span></button>' +
-			'<p class="a3s-aid__hint">Use ← → keys to navigate · Esc to exit</p></div>');
+			'<p class="a3s-aid__hint">Use ← → keys to navigate · F for full screen · Esc to exit</p></div>');
 	}
 
 	function question(i) {
@@ -802,11 +802,49 @@
 		}
 	});
 
+	/* ------------------------------------------------------------ full screen */
+	var fsButton = root.querySelector("[data-fullscreen]");
+	var page = document.documentElement;
+	var fsLeftAt = 0; // when full screen last ended, so the Esc that ended it does not also close the demo
+
+	function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+
+	function toggleFullscreen() {
+		if (fsElement()) {
+			(document.exitFullscreen || document.webkitExitFullscreen).call(document);
+		} else {
+			var go = page.requestFullscreen || page.webkitRequestFullscreen;
+			var r = go && go.call(page);
+			if (r && r.catch) r.catch(function () { /* refused, e.g. inside a frame */ });
+		}
+	}
+
+	function syncFullscreen() {
+		var on = !!fsElement();
+		if (!on) fsLeftAt = Date.now();
+		fsButton.setAttribute("aria-pressed", String(on));
+		fsButton.title = on ? "Exit full screen (F)" : "Full screen (F)";
+		fsButton.querySelector(".a3s-aid__fs-word").textContent = on ? "Exit full screen" : "Full screen";
+		fsButton.querySelector("[data-enter]").toggleAttribute("hidden", on);
+		fsButton.querySelector("[data-exit]").toggleAttribute("hidden", !on);
+	}
+
+	if (fsButton && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+		fsButton.hidden = false;
+		fsButton.addEventListener("click", toggleFullscreen);
+		document.addEventListener("fullscreenchange", syncFullscreen);
+		document.addEventListener("webkitfullscreenchange", syncFullscreen);
+	}
+
 	document.addEventListener("keydown", function (e) {
 		if (e.target.closest && e.target.closest("input, textarea, select")) return;
 		var link = e.target.closest && e.target.closest("[data-to], [data-note]");
 		if (link && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); link.click(); return; }
-		if (e.key === "Escape") close();
+		if (e.key === "Escape") {
+			// Esc first leaves full screen; only an Esc after that closes the demo.
+			if (fsElement() || Date.now() - fsLeftAt < 400) return;
+			close();
+		} else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && fsButton && !fsButton.hidden) toggleFullscreen();
 		else if (e.key === "ArrowRight") next();
 		else if (e.key === "ArrowLeft") back();
 	});
