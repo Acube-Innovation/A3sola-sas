@@ -20,7 +20,9 @@
 	}
 
 	function goToStatus() {
-		window.location.href = "/payment-status?ref=" + encodeURIComponent(reference) +
+		// The status page sits under the site base (/a3sola/...), which the template knows.
+		var page = (document.getElementById("a3s-pay") || {}).dataset || {};
+		window.location.href = (page.statusUrl || "/a3sola/payment-status") + "?ref=" + encodeURIComponent(reference) +
 			"&t=" + encodeURIComponent(key);
 	}
 
@@ -33,13 +35,10 @@
 				pane.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
 				status.className = "a3s-form__status";
 				status.textContent = "Simulating…";
-				frappe.call({
-					method: "a3_sola.api.payments.complete_mock_payment",
-					args: {
-						signup_reference: reference,
-						token: key,
-						outcome: btn.dataset.outcome,
-					},
+				a3sCall("a3_sola.api.payments.complete_mock_payment", {
+					signup_reference: reference,
+					token: key,
+					outcome: btn.dataset.outcome,
 				}).then(goToStatus).catch(function (err) {
 					pane.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
 					status.className = "a3s-form__status is-error";
@@ -55,10 +54,8 @@
 		status.className = "a3s-form__status";
 		status.textContent = "Opening secure payment…";
 
-		frappe.call({
-			method: "a3_sola.api.payments.initiate_payment",
-			args: { signup_reference: reference, token: key },
-		}).then(function (response) {
+		a3sCall("a3_sola.api.payments.initiate_payment",
+			{ signup_reference: reference, token: key }).then(function (response) {
 			var order = response.message;
 			if (!order || !order.order_id) {
 				fail("We could not start that payment. Please try again.");
@@ -81,16 +78,13 @@
 				theme: { color: "#f7941e" },
 				handler: function (result) {
 					status.textContent = "Confirming your payment…";
-					frappe.call({
-						method: "a3_sola.api.payments.verify_checkout_payment",
-						args: {
-							payload: {
-								signup_reference: reference,
-								token: key,
-								razorpay_order_id: result.razorpay_order_id,
-								razorpay_payment_id: result.razorpay_payment_id,
-								razorpay_signature: result.razorpay_signature,
-							},
+					a3sCall("a3_sola.api.payments.verify_checkout_payment", {
+						payload: {
+							signup_reference: reference,
+							token: key,
+							razorpay_order_id: result.razorpay_order_id,
+							razorpay_payment_id: result.razorpay_payment_id,
+							razorpay_signature: result.razorpay_signature,
 						},
 					}).then(goToStatus).catch(function () {
 						// The callback is only a hint. If it fails to verify here the

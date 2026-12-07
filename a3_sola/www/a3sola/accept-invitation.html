@@ -29,20 +29,17 @@
 		var data = new FormData(form);
 		message.textContent = "One moment…";
 		message.style.color = "#6b7383";
-		frappe.call({
-			method: "a3_sola.api.invitations.accept_invitation",
-			args: { token: data.get("token"), full_name: data.get("full_name") },
-			callback: function (r) {
-				var url = (r.message || {}).set_password_url;
-				if (url) { window.location.href = url; return; }
-				message.textContent = "Your account is ready. Check your email to set a password.";
-				message.style.color = "#1a7f4b";
-			},
-			error: function (r) {
-				message.textContent = (r && r.message)
-					|| "That invitation link is not valid. It may have expired or been withdrawn.";
-				message.style.color = "#b3261e";
-			}
+		a3sCall("a3_sola.api.invitations.accept_invitation",
+			{ token: data.get("token"), full_name: data.get("full_name") }
+		).then(function (r) {
+			var url = (r.message || {}).set_password_url;
+			if (url) { window.location.href = url; return; }
+			message.textContent = "Your account is ready. Check your email to set a password.";
+			message.style.color = "#1a7f4b";
+		}).catch(function (err) {
+			message.textContent = (err && err.message)
+				|| "That invitation link is not valid. It may have expired or been withdrawn.";
+			message.style.color = "#b3261e";
 		});
 	});
 })();

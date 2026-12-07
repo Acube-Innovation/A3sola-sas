@@ -96,7 +96,7 @@
 				nothing is charged and no card is involved. Use the buttons below to see what
 				happens on success and on failure.
 			</div>
-			<div id="a3s-pay" data-mock="1" style="margin-top:1.5rem">
+			<div id="a3s-pay" data-mock="1" data-status-url="{{ platform_base }}/payment-status" style="margin-top:1.5rem">
 				<button class="a3s-btn a3s-btn--primary a3s-btn--block" type="button" id="a3s-pay-btn"
 					data-reference="{{ reference }}" data-key="{{ key }}" data-outcome="success"
 					data-analytics="payment_initiated">
@@ -112,7 +112,7 @@
 			</div>
 
 			{%- else %}
-			<div id="a3s-pay" style="margin-top:2rem">
+			<div id="a3s-pay" data-status-url="{{ platform_base }}/payment-status" style="margin-top:2rem">
 				<button class="a3s-btn a3s-btn--primary a3s-btn--block" type="button" id="a3s-pay-btn"
 					data-reference="{{ reference }}" data-key="{{ key }}"
 					data-analytics="payment_initiated">
@@ -136,5 +136,5 @@
 {%- if not mock_mode %}
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 {%- endif %}
-<script src="/assets/a3_sola/js/checkout.js"></script>
+<script src="/assets/a3_sola/js/checkout.js?v={{ a3s_asset_version('js/checkout.js') }}"></script>
 {% endblock %}

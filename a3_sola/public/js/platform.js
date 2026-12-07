@@ -16,6 +16,42 @@
 	}
 	window.a3sTrack = track;
 
+	/* ------------------------------------------------------------ server calls */
+	/* The public pages' frappe.call. Resolves with Frappe's response ({message: ...});
+	   rejects with an Error carrying the server's own message, as text. */
+	function serverMessage(data) {
+		try {
+			var messages = JSON.parse(data._server_messages || "[]").map(function (m) {
+				m = typeof m === "string" ? JSON.parse(m) : m;
+				return m.message || "";
+			});
+			var box = document.createElement("div");
+			box.innerHTML = messages.join(" ");
+			return box.textContent.trim();
+		} catch (e) {
+			return "";
+		}
+	}
+
+	window.a3sCall = function (method, args) {
+		var token = window.frappe && window.frappe.csrf_token;
+		return fetch("/api/method/" + method, {
+			method: "POST",
+			credentials: "same-origin",
+			headers: {
+				"Content-Type": "application/json",
+				"Accept": "application/json",
+				"X-Frappe-CSRF-Token": token && token !== "None" ? token : "",
+			},
+			body: JSON.stringify(args || {}),
+		}).then(function (response) {
+			return response.json().catch(function () { return {}; }).then(function (data) {
+				if (response.ok && !data.exc_type) return data;
+				throw new Error(serverMessage(data) || "Something went wrong. Please try again.");
+			});
+		});
+	};
+
 	/* --------------------------------------------------------- sticky header */
 	function stickyHeader() {
 		var header = document.getElementById("a3s-header");
