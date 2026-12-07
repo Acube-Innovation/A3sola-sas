@@ -844,6 +844,20 @@
 /* `display: grid` on the class beats the `hidden` attribute, so a conditional field
    needs this or it stays on screen while the DOM says it is hidden. */
 .a3s-field[hidden] { display: none; }
+/* Show / hide toggle on a password field (js/password_toggle.js). */
+.a3s-pw { position: relative; display: block; }
+.a3s-pw input { padding-right: 2.9rem; }
+.a3s-pw__toggle {
+	position: absolute; top: 50%; right: 0.4rem; transform: translateY(-50%);
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 2.2rem; height: 2.2rem; padding: 0; border: 0; border-radius: 0.6rem;
+	background: transparent; color: var(--color-text-muted); cursor: pointer;
+	transition: color var(--duration) var(--ease), background var(--duration) var(--ease);
+}
+.a3s-pw__toggle:hover { color: var(--color-text); background: var(--color-accent-soft); }
+.a3s-pw__slash { display: none; }
+.a3s-pw.is-shown .a3s-pw__slash { display: inline; }
+.a3s-pw.is-shown .a3s-pw__toggle { color: var(--color-accent); }
 .a3s-field { display: grid; gap: 0.35rem; }
 .a3s-field label { font-size: 0.8125rem; font-weight: 600; }
 .a3s-field input, .a3s-field select, .a3s-field textarea {
