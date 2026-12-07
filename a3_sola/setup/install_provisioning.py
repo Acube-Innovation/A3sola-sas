@@ -46,6 +46,11 @@ TENANT_ADMIN_ROLES = [
 	"Solar Project Manager",
 	"Accounts Manager",
 	"Customer",
+	# The portal's orders, purchases, deliveries and stock pages need ERPNext's own roles.
+	# The User level, not Manager: a Manager may also edit lookup lists every tenant shares.
+	"Sales User",
+	"Purchase User",
+	"Stock User",
 ]
 
 DEFAULT_BLUEPRINT = "Standard Solar EPC Workspace"

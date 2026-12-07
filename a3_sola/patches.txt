@@ -376,3 +376,5 @@ a3_sola.patches.v1_3.project_fields_from_earlier_records
 a3_sola.patches.v1_3.jan_samarth_id_from_letter
 # A completed task's own record says Completed, however the task was completed.
 a3_sola.patches.v1_3.completed_task_documents
+# Customers, suppliers, contacts and addresses belong to a company, so one tenant cannot read another's.
+a3_sola.patches.v1_3.party_company

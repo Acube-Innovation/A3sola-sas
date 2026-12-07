@@ -40,6 +40,11 @@ def build_query_conditions(user, doctype):
 		return "1=0"
 	table = f"`tab{doctype}`"
 	quoted = ", ".join(frappe.db.escape(c) for c in companies)
+	from a3_sola.api.party_company import PARTY_DOCTYPES
+
+	if doctype in PARTY_DOCTYPES:
+		# Strict: these are shared by ERPNext, so an unstamped one is somebody else's.
+		return f"{table}.`company` in ({quoted})"
 	return f"({table}.`company` in ({quoted}) or {table}.`company` is null)"
 
 
