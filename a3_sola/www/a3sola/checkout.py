@@ -17,7 +17,7 @@ no_cache = 1
 def get_context(context):
 	context.no_cache = 1
 	context.no_index = True
-	context.page_meta_title = "Checkout"
+	context.page_meta_title = "Confirm your subscription"
 
 	reference = (frappe.form_dict.get("ref") or "").strip()[:40]
 	key = (frappe.form_dict.get("t") or "").strip()[:64]

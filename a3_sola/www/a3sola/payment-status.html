@@ -14,15 +14,15 @@
 
 			<div data-state="pending">
 				<span class="a3s-card__icon" aria-hidden="true">⏳</span>
-				<h1 style="font-size:1.6rem">Confirming your payment</h1>
+				<h1 style="font-size:1.6rem">{{ "Confirming your order" if mock_mode else "Confirming your payment" }}</h1>
 				<p class="a3s-card__text">
-					This usually takes a few seconds. Please do not close this page or pay again.
+					This usually takes a few seconds. Please do not close this page{{ "." if mock_mode else " or pay again." }}
 				</p>
 			</div>
 
 			<div data-state="paid" hidden>
 				<span class="a3s-card__icon" aria-hidden="true">✅</span>
-				<h1 style="font-size:1.6rem">Payment received</h1>
+				<h1 style="font-size:1.6rem">{{ "Order confirmed" if mock_mode else "Payment received" }}</h1>
 				<p class="a3s-card__text">
 					Thank you. We are setting {{ summary.organisation_name }} up now and will
 					email you as soon as your account is ready.
@@ -34,9 +34,9 @@
 
 			<div data-state="failed" hidden>
 				<span class="a3s-card__icon" aria-hidden="true">⚠️</span>
-				<h1 style="font-size:1.6rem">That payment did not go through</h1>
+				<h1 style="font-size:1.6rem">{{ "That did not go through" if mock_mode else "That payment did not go through" }}</h1>
 				<p class="a3s-card__text" id="a3s-failure-reason">
-					Nothing has been charged. You can try again with the same or a different method.
+					{{ "Nothing has been charged. Please try again." if mock_mode else "Nothing has been charged. You can try again with the same or a different method." }}
 				</p>
 				<a class="a3s-btn a3s-btn--primary" href="{{ platform_base }}/checkout?ref={{ reference }}&amp;t={{ key }}"
 					style="margin-top:1.5rem">Try again</a>
@@ -46,7 +46,7 @@
 				<span class="a3s-card__icon" aria-hidden="true">📩</span>
 				<h1 style="font-size:1.6rem">Still confirming</h1>
 				<p class="a3s-card__text">
-					Your bank is taking longer than usual. You do not need to wait here &mdash;
+					{{ "This is taking longer than usual." if mock_mode else "Your bank is taking longer than usual." }} You do not need to wait here &mdash;
 					we will email you the moment it settles, and nothing will be charged twice.
 				</p>
 				{%- if platform_settings.sales_email %}

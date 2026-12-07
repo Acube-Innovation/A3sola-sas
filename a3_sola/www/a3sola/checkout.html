@@ -25,7 +25,7 @@
 
 		{%- else %}
 		<div class="a3s-narrow">
-			<h1 style="font-size:clamp(1.8rem,3vw,2.4rem)">Complete your subscription</h1>
+			<h1 style="font-size:clamp(1.8rem,3vw,2.4rem)">{{ "Confirm your subscription" if mock_mode else "Complete your subscription" }}</h1>
 			<p class="a3s-lead">
 				{{ summary.organisation_name }} &middot; {{ summary.plan_name }} &middot;
 				billed {{ summary.billing_cycle|lower }}
@@ -84,29 +84,20 @@
 				</div>
 			</div>
 
-			{%- if renewal_note %}
+			{#- With no live gateway (mock mode) there is no payment to explain: the customer
+			    confirms the order and is set up. The renewal note returns with the gateway. -#}
+			{%- if renewal_note and not mock_mode %}
 			<div class="a3s-draft" style="margin-top:1.5rem">
 				<strong>How renewals will work.</strong> {{ renewal_note }}
 			</div>
 			{%- endif %}
 
 			{%- if mock_mode %}
-			<div class="a3s-draft" style="margin-top:2rem">
-				<strong>Simulated payment.</strong> This site is running the mock gateway, so
-				nothing is charged and no card is involved. Use the buttons below to see what
-				happens on success and on failure.
-			</div>
-			<div id="a3s-pay" data-mock="1" data-status-url="{{ platform_base }}/payment-status" style="margin-top:1.5rem">
+			<div id="a3s-pay" data-mock="1" data-status-url="{{ platform_base }}/payment-status" style="margin-top:2rem">
 				<button class="a3s-btn a3s-btn--primary a3s-btn--block" type="button" id="a3s-pay-btn"
 					data-reference="{{ reference }}" data-key="{{ key }}" data-outcome="success"
 					data-analytics="payment_initiated">
-					Simulate a successful payment of
-					{{ frappe.utils.fmt_money(order.total_amount, currency=order.currency) if order else "" }}
-				</button>
-				<button class="a3s-btn a3s-btn--secondary a3s-btn--block" type="button"
-					id="a3s-fail-btn" data-reference="{{ reference }}" data-key="{{ key }}"
-					data-outcome="failure" style="margin-top:.75rem">
-					Simulate a declined payment
+					Confirm and set up my account
 				</button>
 				<p class="a3s-form__status" role="status" aria-live="polite"></p>
 			</div>
