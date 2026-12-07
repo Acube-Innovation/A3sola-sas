@@ -163,6 +163,11 @@
 </footer>
 {%- endif %}
 
+{#- These pages load no Frappe desk JS, so there is no frappe.call: a3sCall (platform.js)
+    posts with fetch. Frappe swaps the comment below for the session's CSRF token, which a
+    visitor also signed in to the desk must send. -#}
+<script>window.frappe = window.frappe || {};</script>
+<!-- csrf_token -->
 <script src="/assets/a3_sola/js/platform.js?v={{ a3s_asset_version('js/platform.js') }}"></script>
 {%- block extra_scripts %}{% endblock %}
 </body>

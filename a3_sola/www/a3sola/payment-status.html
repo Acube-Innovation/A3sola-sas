@@ -82,10 +82,8 @@
 	}
 
 	function poll() {
-		frappe.call({
-			method: "a3_sola.api.payments.get_payment_status",
-			args: { signup_reference: reference, token: key },
-		}).then(function (response) {
+		a3sCall("a3_sola.api.payments.get_payment_status",
+			{ signup_reference: reference, token: key }).then(function (response) {
 			var status = response.message || {};
 			if (status.is_paid) {
 				show("paid");

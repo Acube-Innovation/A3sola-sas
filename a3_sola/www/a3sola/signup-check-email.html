@@ -51,10 +51,8 @@
 		button.disabled = true;
 		status.className = "a3s-form__status";
 		status.textContent = "Sending…";
-		frappe.call({
-			method: "a3_sola.api.signup.resend_verification",
-			args: { signup_reference: button.dataset.reference },
-		}).then(function (response) {
+		a3sCall("a3_sola.api.signup.resend_verification",
+			{ signup_reference: button.dataset.reference }).then(function (response) {
 			status.className = "a3s-form__status is-success";
 			status.textContent = (response.message && response.message.message) || "Sent.";
 			// A countdown, so somebody does not sit clicking into a rate limit.

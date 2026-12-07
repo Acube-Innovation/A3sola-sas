@@ -85,10 +85,8 @@
 		button.disabled = true;
 		status.className = "a3s-form__status";
 		status.textContent = "One moment…";
-		frappe.call({
-			method: "a3_sola.api.signup.request_payment_contact",
-			args: { signup_reference: button.dataset.reference, token: button.dataset.key },
-		}).then(function (response) {
+		a3sCall("a3_sola.api.signup.request_payment_contact",
+			{ signup_reference: button.dataset.reference, token: button.dataset.key }).then(function (response) {
 			var result = response.message || {};
 			// Until Phase 5 lands this is the "we will call you" path, and the funnel is
 			// still usable end to end.
