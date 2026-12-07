@@ -495,6 +495,85 @@
 	/* ----------------------------------------------------------- walkthrough */
 	var tour = { half: "app", list: [], i: 0, playing: false, timer: null, sound: false, started: false };
 
+	/* What the main area of each screen does when clicked. A row or card opens the screen it
+	 * leads to (switching halves if it has to); a button shows what it does in the real app. */
+	var LINKS = {
+		dashboard: { go: [[".a3s-aid-m__task", ["leads", "projects", "projects", "proposal", "invoices", "projects", "documents", "service"]], [".a3s-aid-m__stat", ["leads", "projects", "projects"]]] },
+		leads: { go: [["tbody tr", "proposal"]], note: "Opens the new lead form: name, mobile, city and the monthly bill. A lead from the website or a WhatsApp message lands here without typing." },
+		proposal: { go: [["tbody tr", "stock"], [".a3s-aid-m__tile", "subsidy"]], note: "Sends the proposal PDF to the customer's WhatsApp in one tap, and records that it was sent." },
+		subsidy: { go: [["tbody tr", "documents"], [".a3s-aid-m__tile", "projects"]] },
+		projects: { go: [[".a3s-aid-m__card2", ["documents", "documents", "stock", "documents", "subsidy"]], ["tbody tr", "invoices"]] },
+		documents: { note: "Downloads every document for the project in one go, filled in from the project record.", rows: "Opens the PDF, generated from the project with the consumer number, capacity and names filled in." },
+		service: { rows: "Opens the visit: the checklist, photos from the site and the customer's signature.", go: [[".a3s-aid-m__sub", "projects"]] },
+		invoices: { go: [["tbody tr", "profit"]], note: "Opens a new invoice with the GST split for solar goods and services worked out for you." },
+		stock: { go: [["tbody tr", "purchases"]] },
+		purchases: { go: [["tbody tr", "stock"]], note: "Drop in the supplier's PDF: the lines are read for you and checked against the purchase order." },
+		profit: { go: [[".a3s-aid-m__tile", "accounts"], [".a3s-aid-m__bars span", "invoices"]] },
+		accounts: { go: [["tbody tr", "invoices"], [".a3s-aid-m__stat", "invoices"]] },
+	};
+
+	function titleOf(id) {
+		var all = APP.concat(ENGINE).filter(function (x) { return x.id === id; })[0];
+		return all ? all.title : "";
+	}
+
+	function wireLinks(s) {
+		var main = stage.querySelector(".a3s-aid-m");
+		if (!main) return;
+		var spec = LINKS[s.id] || {};
+		(spec.go || []).forEach(function (pair) {
+			main.querySelectorAll(pair[0]).forEach(function (el, i) {
+				var to = Array.isArray(pair[1]) ? pair[1][i] : pair[1];
+				if (!to || to === s.id) return;
+				el.dataset.to = to;
+				el.setAttribute("role", "button");
+				el.setAttribute("tabindex", "0");
+				el.setAttribute("title", "Open " + titleOf(to));
+			});
+		});
+		if (spec.rows) {
+			main.querySelectorAll("tbody tr").forEach(function (el) {
+				if (el.dataset.to) return;
+				el.dataset.note = spec.rows;
+				el.setAttribute("role", "button");
+				el.setAttribute("tabindex", "0");
+			});
+		}
+		var btn = main.querySelector(".a3s-aid-m__btn");
+		if (btn && spec.note) {
+			btn.dataset.note = spec.note;
+			btn.setAttribute("role", "button");
+			btn.setAttribute("tabindex", "0");
+		}
+	}
+
+	function note(text) {
+		var win = stage.querySelector(".a3s-aid-win__main");
+		if (!win) return;
+		var old = win.querySelector(".a3s-aid-win__note");
+		if (old) old.remove();
+		var el = document.createElement("div");
+		el.className = "a3s-aid-win__note";
+		el.setAttribute("role", "status");
+		el.textContent = text;
+		win.appendChild(el);
+		setTimeout(function () { el.remove(); }, 4500);
+	}
+
+	function goTo(id) {
+		tour.playing = false;
+		tour.started = true;
+		var at = tour.list.findIndex(function (x) { return x.id === id; });
+		if (at < 0) {
+			var half = tour.half === "app" ? "engine" : "app";
+			tour.half = half;
+			tour.list = ordered(HALVES[half], profile());
+			at = tour.list.findIndex(function (x) { return x.id === id; });
+		}
+		tour.i = Math.max(0, at);
+		renderTour();
+	}
+
 	function walkthrough(half) {
 		step = 7;
 		var p = profile();
@@ -513,7 +592,7 @@
 			'<div class="a3s-aid__tabs" role="tablist" aria-label="Halves of the system">' +
 			'<button type="button" role="tab" aria-selected="' + (tour.half === "app") + '" data-half="app">Sales and projects</button>' +
 			'<button type="button" role="tab" aria-selected="' + (tour.half === "engine") + '" data-half="engine">ERPNext engine</button></div>' +
-			'<div class="a3s-aid__screen-head"><h2>' + esc(s.title) + '</h2><span class="a3s-aid__tag">Product mock-up</span></div>' +
+			'<div class="a3s-aid__screen-head"><h2>' + esc(s.title) + '</h2><span class="a3s-aid__screen-hint">Click rows, cards and buttons to explore</span><span class="a3s-aid__tag">Product mock-up</span></div>' +
 			'<div class="a3s-aid__viewer">' + frame(window.location.host + "/" + s.url, tour.list, tour.i, '<div class="a3s-aid-m">' + s.draw(p) + "</div>") +
 			(tour.started ? "" : '<button type="button" class="a3s-aid__play-over" data-play><span class="a3s-aid__play-icon" aria-hidden="true">▶</span>' +
 				"<strong>Play the walkthrough</strong><span>" + tour.list.length + " screens in " + esc(label) + " · switch sections any time</span></button>") +
@@ -530,6 +609,7 @@
 			'<p class="a3s-aid__caption">' + esc(captionFor(s, p)) + "</p>" +
 			(tour.i === tour.list.length - 1 ? endCard(p) : "") +
 			"</div>", ".a3s-aid__screen-head h2");
+		wireLinks(s);
 		if (tour.playing) schedule(s, p);
 	}
 
@@ -626,6 +706,18 @@
 	}
 
 	root.addEventListener("click", function (e) {
+		var link = e.target.closest("[data-to], [data-note]");
+		if (link && root.contains(link)) {
+			if (link.dataset.to) goTo(link.dataset.to);
+			else {
+				tour.playing = false;
+				stopSpeech();
+				var toggle = root.querySelector("[data-toggle]");
+				if (toggle) { toggle.textContent = "▶"; toggle.setAttribute("aria-label", "Play"); }
+				note(link.dataset.note);
+			}
+			return;
+		}
 		var t = e.target.closest("button, a");
 		if (!t || !root.contains(t)) return;
 		if (t.matches("[data-close]")) { e.preventDefault(); close(); return; }
@@ -655,6 +747,8 @@
 
 	document.addEventListener("keydown", function (e) {
 		if (e.target.closest && e.target.closest("input, textarea, select")) return;
+		var link = e.target.closest && e.target.closest("[data-to], [data-note]");
+		if (link && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); link.click(); return; }
 		if (e.key === "Escape") close();
 		else if (e.key === "ArrowRight") next();
 		else if (e.key === "ArrowLeft") back();

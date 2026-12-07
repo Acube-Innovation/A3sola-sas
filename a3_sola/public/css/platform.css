@@ -5559,5 +5559,24 @@ html.a3s-aid-open, html.a3s-aid-open body { overflow: hidden; }
 	.a3s-aid__panel.is-entering { animation: none; }
 }
 
+/* Clickable parts of the mock-ups */
+.a3s-aid-m [data-to], .a3s-aid-m [data-note] { cursor: pointer; transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease), transform var(--duration) var(--ease); }
+.a3s-aid-m tr[data-to]:hover td, .a3s-aid-m tr[data-note]:hover td { background: var(--color-accent-soft); }
+.a3s-aid-m tr[data-to] td:first-child, .a3s-aid-m tr[data-note] td:first-child { position: relative; }
+.a3s-aid-m tr[data-to]:hover td:last-child::after { content: "→"; float: right; color: var(--color-accent-hover); font-weight: 700; }
+.a3s-aid-m .a3s-aid-m__task[data-to]:hover, .a3s-aid-m .a3s-aid-m__tile[data-to]:hover, .a3s-aid-m .a3s-aid-m__stat[data-to]:hover { background: var(--color-accent-soft); }
+.a3s-aid-m .a3s-aid-m__tile[data-to]:hover, .a3s-aid-m .a3s-aid-m__stat[data-to]:hover, .a3s-aid-m .a3s-aid-m__card2[data-to]:hover { border-color: var(--color-accent); }
+.a3s-aid-m .a3s-aid-m__card2[data-to]:hover { transform: translateY(-1px); }
+.a3s-aid-m .a3s-aid-m__bars span[data-to]:hover { opacity: 0.8; }
+.a3s-aid-m .a3s-aid-m__btn[data-note]:hover { box-shadow: var(--shadow-soft); }
+.a3s-aid-win__main { position: relative; }
+.a3s-aid-win__note {
+	position: sticky; bottom: 0; margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 0.85rem;
+	background: var(--color-text); color: #fff; font-size: 0.85rem; box-shadow: var(--shadow-raised);
+	border-left: 4px solid var(--color-accent); animation: a3s-aid-in 0.25s var(--ease);
+}
+.a3s-aid__screen-hint { margin-left: auto; font-size: 0.8rem; color: rgba(255, 255, 255, 0.6); }
+@media (max-width: 640px) { .a3s-aid__screen-hint { display: none; } }
+
 /* The entry point beside "Book a demo" */
 .a3s-btn--aid::before { content: "✦"; color: var(--color-accent); }
