@@ -495,6 +495,243 @@ def unproposed_estimates(limit=100):
 	return out
 
 
+def list_columns(records):
+	"""The Solar Design Proposal list's columns after the customer's name (collections.list_context):
+	the proposal over its date; the consumer - the site's location, its district in a pill and the
+	consumer number; and the quotation made from the proposal over its date. The mobile number
+	is the line under the name. The sequence is not shown: it is the proposal number's own last part.
+
+	Returns (headers, {proposal: {"sub", "cells"}}). The quotation is its current version's, as the
+	proposal's page shows it (version_quotations) - none while that version has none - read with the
+	person's own permissions: one they may not open is not named."""
+	from a3_sola.solar_crm.doctype.solar_proposal.solar_proposal import QUOTATION_FIELDS, version_quotations
+
+	names = [r.name for r in records] or [""]
+	proposals = frappe.get_all(DOCTYPE, filters={"name": ["in", names]},
+		fields=["name", "mobile_no", "proposal_date", "location", "district", "consumer_number"])
+	quotations = {}
+	if frappe.has_permission("Quotation", "read"):
+		found, versions = {}, {}
+		for q in frappe.get_list("Quotation", filters={"solar_proposal": ["in", names], "docstatus": ["<", 2]},
+				fields=list(QUOTATION_FIELDS), order_by="creation desc"):
+			found.setdefault(q.solar_proposal, []).append(q)
+		for v in frappe.get_all("Solar Proposal Version", filters={"parenttype": DOCTYPE, "parent": ["in", list(found) or [""]]},
+				fields=["parent", "version_no", "version_date", "solar_design_estimate", "outcome"], order_by="idx asc"):
+			versions.setdefault(v.parent, []).append(v)
+		for name, rows in found.items():
+			history = versions.get(name) or []
+			if not history:
+				quotations[name] = rows[0]
+				continue
+			by_version = version_quotations(frappe._dict(name=name, versions=history), rows)
+			if cint(history[-1].version_no) in by_version:
+				quotations[name] = by_version[cint(history[-1].version_no)]
+
+	def date(value):
+		return format_date(value, "medium") if value else ""
+
+	rows = {}
+	for p in proposals:
+		q = quotations.get(p.name) or frappe._dict()
+		rows[p.name] = {"sub": p.mobile_no or "", "cells": [
+			_lines({"text": p.name}, {"text": date(p.proposal_date)}),
+			_lines({"text": p.location}, {"text": p.district, "pill": True}, {"text": p.consumer_number}),
+			_lines({"text": q.name}, {"text": date(q.transaction_date)}),
+		]}
+	headers = [{"label": _(label), "num": False, "status": False} for label in ("Design Proposal", "Consumer", "Quotation")]
+	return headers, rows
+
+
+def _lines(*lines):
+	"""A list cell of lines stacked - {text, pill} - leaving out the empty ones; a dash with none."""
+	lines = [line for line in lines if line.get("text")]
+	return {"text": lines[0]["text"] if lines else "—", "lines": lines, "primary": False, "num": False,
+		"status": False, "badge": False, "route": None}
+
+
+# ------------------------------------------------------------------ Revise
+# The record page's Revise popup asks which design estimate the next version quotes - one of
+# the customer's, a radio each - and can add one there and then: a package, built with one
+# of its options, saved as an estimate (`add_option`), which the new version then quotes.
+
+def _revise_names(doc):
+	"""The design estimates Revise lists: the customer's, oldest first, and any the proposal
+	lists besides."""
+	from a3_sola.solar_crm.doctype.solar_proposal.solar_proposal import lead_estimates
+
+	return list(dict.fromkeys(lead_estimates(doc.lead, doc.solar_consumer)
+		+ [r.solar_design_estimate for r in doc.get("design_estimates") or [] if r.solar_design_estimate]))
+
+
+def _option_key(package, pricing_option, inverter_make):
+	"""What makes two options one: the package and its Pricing Options row - or, for a
+	package without them, its inverter."""
+	return (package, pricing_option) if pricing_option else (package, "", inverter_make or "")
+
+
+def existing_options(doc):
+	"""{option key: design estimate} for the estimates Revise lists, each by the option it is
+	built on (its recommended sizing row); the oldest where two are."""
+	names = _revise_names(doc)
+	order = {name: i for i, name in enumerate(names)}
+	rows = frappe.get_all("Design Estimate Sizing Option", filters={"parenttype": "Solar Design Estimate",
+		"parent": ["in", names or [""]], "is_recommended": 1},
+		fields=["parent", "solar_package", "pricing_option", "inverter_make"])
+	out = {}
+	for row in sorted(rows, key=lambda r: order.get(r.parent, 0)):
+		if row.solar_package:
+			out.setdefault(_option_key(row.solar_package, row.pricing_option, row.inverter_make), row.parent)
+	return out
+
+
+def revise_estimates(doc):
+	"""The design estimates the proposal's next version can quote, newest first: the
+	customer's, and any the proposal already lists; each says which versions quoted it."""
+	names = _revise_names(doc)
+	quoted = {}
+	for v in doc.get("versions") or []:
+		quoted.setdefault(v.solar_design_estimate, []).append(v.version_no)
+	return [dict(entry, versions=quoted.get(entry["value"], [])) for entry in estimate_entries(names)]
+
+
+def estimate_entries(names):
+	"""Design estimates as the popup lists them, newest first: the package, then the id, the
+	size, the inverter and panel its recommended option is built with, and its total - what a
+	quotation of it comes to, as the Design Comparison shows it (else that option's price)."""
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import combination
+
+	names = [n for n in names or [] if n] or [""]
+	rows = frappe.get_all("Solar Design Estimate", filters={"name": ["in", names], "docstatus": ["<", 2]},
+		fields=["name", "solar_package", "final_capacity_kw"], order_by="creation desc")
+	options = {o.parent: o for o in frappe.get_all("Design Estimate Sizing Option", filters={
+		"parenttype": "Solar Design Estimate", "parent": ["in", names], "is_recommended": 1},
+		fields=["parent", "solar_package", "pricing_option", "panel_make", "inverter_make", "package_cost"])}
+	makes = dict(frappe.get_all("Component Make", fields=["name", "make_name"], as_list=True))
+	packages = dict(frappe.get_all("Solar Package", fields=["name", "package_name"], as_list=True))
+	out = []
+	for row in rows:
+		option = options.get(row.name) or frappe._dict()
+		package = option.solar_package or row.solar_package
+		combo = combination(package, option.pricing_option) if package and option.pricing_option else None
+		inverter = makes.get(option.inverter_make) or option.inverter_make
+		panel = makes.get(option.panel_make) or option.panel_make
+		if combo and flt(combo.module.module_wattage):
+			panel = "{0} {1:g} Wp".format(panel or makes.get(combo.module.module_make) or "", flt(combo.module.module_wattage)).strip()
+		out.append({
+			"value": row.name,
+			"package": packages.get(package) or package or _("No package"),
+			"detail": " · ".join(p for p in (
+				row.name,
+				"{0:g} kW".format(flt(row.final_capacity_kw)) if flt(row.final_capacity_kw) else "",
+				_("{0} inverter").format(inverter) if inverter else "",
+				_("{0} panels").format(panel) if panel else "") if p),
+			"cost": flt(frappe.get_doc("Solar Design Estimate", row.name).commercials().get("total"))
+				or flt(option.package_cost),
+		})
+	return out
+
+
+def _design_of(doc):
+	"""The design estimate a new option is added to: the one the proposal's base was saved
+	from (its root), else the base itself; None when it has none."""
+	from a3_sola.api import portal_estimate
+
+	if not doc.solar_design_estimate or not frappe.db.exists("Solar Design Estimate", doc.solar_design_estimate):
+		return None
+	return portal_estimate.root_of(frappe.get_doc("Solar Design Estimate", doc.solar_design_estimate))
+
+
+def revise_packages(doc, design=None):
+	"""The packages a new option can be built on, each with its options: those that fit the
+	design - its connection, its system type, and a DCR package with subsidy, any other
+	without - as the design page lists them for it. An option is one of the package's Pricing
+	Options (its inverter with the panel it is priced on), else one of its inverters.
+
+	An option a design estimate is built on already - one Revise lists - says which
+	(`exists`): it is chosen there, not made again (add_option)."""
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import package_components, package_phases
+
+	design = design or _design_of(doc)
+	if not design:
+		return []
+	taken = existing_options(doc)
+	phase, system, subsidy = design.connection_type, design.system_type, design.subsidy_option
+	choices = link_choices("Solar Package")
+	info = {r.name: r for r in frappe.get_all("Solar Package", filters={"name": ["in", [c["value"] for c in choices] or [""]]},
+		fields=["name", "package_name", "system_type", "is_dcr_compliant", "capacity_kw"])}
+	out = []
+	for choice in choices:
+		pkg = info.get(choice["value"])
+		if not pkg:
+			continue
+		phases = package_phases(pkg.name)
+		if (phase and phases and phase not in phases) or (system and pkg.system_type and pkg.system_type != system) \
+				or (subsidy == "With Subsidy" and not pkg.is_dcr_compliant) \
+				or (subsidy == "Without Subsidy" and pkg.is_dcr_compliant):
+			continue
+		parts = package_components(pkg.name, phase)
+		options = [{"pricing_option": p["value"], "inverter_make": p["inverter"], "inverter": p["inverter_label"],
+			"panel": p["panel_label"], "cost": flt(p["cost"]), "default": bool(p["default"])}
+			for p in parts["pricing"] if not phase or p["phase"] in ("", phase)]
+		if not options:
+			options = [{"pricing_option": "", "inverter_make": i["value"], "inverter": i["label"],
+				"panel": i.get("panel_label") or "", "cost": flt(i["cost"]), "default": bool(i["default"])}
+				for i in parts["inverters"]]
+		for option in options:
+			option["exists"] = taken.get(_option_key(pkg.name, option["pricing_option"], option["inverter_make"])) or ""
+		if options:
+			out.append({"value": pkg.name, "label": pkg.package_name or pkg.name,
+				"capacity": "{0:g} kW".format(flt(pkg.capacity_kw)) if flt(pkg.capacity_kw) else "", "options": options})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def add_option(solar_proposal, solar_package, pricing_option=None, inverter_make=None):
+	"""Save a new design estimate for the proposal's next version, from the Revise popup:
+	`solar_package` built with one of its options (revise_packages) - a Pricing Options row,
+	else an inverter - for the same customer, connection and subsidy.
+
+	It is an option of the design the proposal quotes, added to it and saved from it as the
+	design page saves one - so it is a tab of its own there - unless that design is submitted:
+	then it is an estimate beside it. Returns it as the popup lists it (estimate_entries).
+	"""
+	from a3_sola.api import portal_estimate
+	from a3_sola.solar_crm.doctype.solar_design_estimate.solar_design_estimate import SIZING_FIELDS
+
+	doc = frappe.get_doc(DOCTYPE, solar_proposal)
+	doc.check_permission("write")
+	if cint(doc.docstatus) == 2:
+		frappe.throw(_("A cancelled proposal cannot be revised."))
+	frappe.has_permission("Solar Design Estimate", "create", throw=True)
+	design = _design_of(doc)
+	if not design:
+		frappe.throw(_("This proposal quotes no design estimate to add an option to."))
+	package = next((p for p in revise_packages(doc, design) if p["value"] == solar_package), None)
+	if not package:
+		frappe.throw(_("{0} is not offered for this design: its connection, system type or subsidy is another.").format(
+			link_title("Solar Package", solar_package) if solar_package else _("That package")))
+	option = next((o for o in package["options"] if (o["pricing_option"] == pricing_option if pricing_option
+		else not o["pricing_option"] and o["inverter_make"] == inverter_make)), None)
+	if not option:
+		frappe.throw(_("That option is no longer one of {0}'s. Reload the page and choose again.").format(package["label"]))
+	if option["exists"]:
+		# One design estimate for each of a package's pricing options.
+		frappe.throw(_("{0} with {1} already has design estimate {2}. Choose it in the list instead of making another.")
+			.format(package["label"], option["inverter"], option["exists"]), title=_("Already Made"))
+
+	values = {field: design.get(field) for field in SIZING_FIELDS}
+	# The package's own size: the capacity of the design's option was typed for its package.
+	values.update({"solar_package": package["value"], "override_capacity_kw": None, "is_recommended": 0,
+		"pricing_option": option["pricing_option"] or None, "inverter_make": option["inverter_make"]})
+	if cint(design.docstatus) == 0 and design.has_permission("write"):
+		row = design.append("sizing_options", values)
+		design.save()
+		estimate = portal_estimate.save_option(design, row.name)
+	else:
+		estimate = portal_estimate.save_new_estimate(design, values)
+	return dict(estimate_entries([estimate.name])[0], versions=[])
+
+
 def _revise(doc):
 	"""Save an issued proposal's changes as a revision of it.
 

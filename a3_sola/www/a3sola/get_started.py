@@ -34,6 +34,8 @@ def get_context(context):
 	context.selected_cycle = (
 		"annual" if (frappe.form_dict.get("cycle") or "").lower() == "annual" else "monthly"
 	)
+	# For the form's calls (signup.js): a visitor signed in to the desk posts with its session.
+	context.csrf_token = frappe.sessions.get_csrf_token()
 	context.page_meta_title = "Get started"
 	context.no_index = True
 	return context

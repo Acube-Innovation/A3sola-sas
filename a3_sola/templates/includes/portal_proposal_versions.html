@@ -1,4 +1,4 @@
-{#- The proposal's version history: what was quoted, how it went out, what came back. -#}
+{#- The proposal's version history: what each version quoted, what came back, and its quotation. -#}
 <section class="a3s-card a3s-edit__card" id="sec-versions">
 	<h3 class="a3s-edit__card-title">Version history</h3>
 
@@ -8,57 +8,23 @@
 		<li class="a3s-version{% if v.is_current %} is-current{% endif %}">
 			<span class="a3s-version__mark" aria-hidden="true">{{ v.version_no }}</span>
 			<div class="a3s-version__body">
+				{#- What the version quoted, and the quotation that booked it. -#}
 				<p class="a3s-version__head">
-					<span class="a3s-version__title">Version {{ v.version_no }}{% if v.is_current %} <span class="a3s-pill a3s-pill--amber">Current</span>{% endif %}</span>
+					<span class="a3s-version__title">Version {{ v.version_no }}
+						{%- if v.package %} <span class="a3s-version__package">{{ v.package | e }}</span>{% endif %}
+						{%- if v.is_current %} <span class="a3s-pill a3s-pill--amber">Current</span>{% endif %}</span>
+					{%- if v.quotation %}<strong class="a3s-version__quotation">{{ v.quotation.name | e }}</strong>{% endif %}
+				</p>
+				{#- What the client said to it, and where its quotation stands. -#}
+				<p class="a3s-version__head a3s-version__status">
 					<span class="a3s-pill a3s-pill--{{ v.tone }}">{{ v.outcome | e }}</span>
-				</p>
-				<p class="a3s-version__meta">
-					<span>Raised {{ v.raised }}</span>
-					{%- if v.capacity %}<span>{{ v.capacity | e }}</span>{% endif %}
-					{%- if v.cost %}<span>{{ v.cost | e }}</span>{% endif %}
-					{%- if v.estimate %}<span>{{ v.estimate | e }}</span>{% endif %}
-				</p>
-
-				<dl class="a3s-version__facts">
-					<div>
-						<dt>Dispatch</dt>
-						<dd>
-							{%- if v.sent_on %}
-							{{ v.sent_via | e }} &middot; {{ v.sent_on }}{% if v.sent_by %} &middot; {{ v.sent_by | e }}{% endif %}
-							{%- else %}<span class="is-empty">Not sent yet</span>{% endif %}
-						</dd>
-					</div>
-					<div>
-						<dt>Client response</dt>
-						<dd>
-							{%- if v.responded_on %}{{ v.responded_on }}{% else %}<span class="is-empty">&mdash;</span>{% endif %}
-						</dd>
-					</div>
-					{%- if v.client_comments %}
-					<div class="a3s-version__wide">
-						<dt>Comments from client</dt>
-						<dd class="a3s-dl__multiline">{{ v.client_comments | e }}</dd>
-					</div>
+					{%- if v.quotation %}
+					<span class="a3s-version__quoted">
+						{%- if v.quotation.date %}<span>Quoted on {{ v.quotation.date }}</span>{% endif %}
+						{%- if v.quotation.status %} <span class="a3s-pill a3s-pill--{{ v.quotation.tone }}">{{ v.quotation.status | e }}</span>{% endif -%}
+					</span>
 					{%- endif %}
-					{%- if v.lost_reason %}
-					<div class="a3s-version__wide">
-						<dt>Lost reason</dt>
-						<dd class="a3s-dl__multiline">{{ v.lost_reason | e }}</dd>
-					</div>
-					{%- endif %}
-					{%- if v.notes %}
-					<div class="a3s-version__wide">
-						<dt>Why this version</dt>
-						<dd class="a3s-dl__multiline">{{ v.notes | e }}</dd>
-					</div>
-					{%- endif %}
-				</dl>
-
-				{%- if v.pdf %}
-				<p class="a3s-version__file">
-					<a href="{{ v.pdf | e }}" target="_blank" rel="noopener">{{ v.file_name | e or "Open the PDF" }}</a>
 				</p>
-				{%- endif %}
 			</div>
 		</li>
 		{%- endfor %}

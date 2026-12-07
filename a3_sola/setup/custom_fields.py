@@ -280,7 +280,11 @@ CUSTOM_FIELDS = {
 		{"fieldname": "selected_option", "fieldtype": "Data", "label": "Selected Option", "insert_after": "solar_design_estimate", "description": "The Design Estimate Option the customer chose. Mandatory when the estimate quotes more than one."},
 		{"fieldname": "subsidy_eligibility_check", "fieldtype": "Link", "options": "Subsidy Eligibility Check", "label": "Eligibility Check", "insert_after": "selected_option"},
 		{"fieldname": "solar_proposal", "fieldtype": "Link", "options": "Solar Proposal", "label": "Solar Proposal", "insert_after": "subsidy_eligibility_check"},
-		{"fieldname": "a3s_solar_cb", "fieldtype": "Column Break", "insert_after": "solar_proposal"},
+		# The version of the proposal it was raised for: each version the client takes is
+		# quoted on its own (solar_proposal.create_quotation).
+		{"fieldname": "solar_proposal_version", "fieldtype": "Int", "label": "Proposal Version", "insert_after": "solar_proposal",
+		 "read_only": 1, "depends_on": "eval:doc.solar_proposal", "no_copy": 1},
+		{"fieldname": "a3s_solar_cb", "fieldtype": "Column Break", "insert_after": "solar_proposal_version"},
 		{"fieldname": "subsidy_scheme", "fieldtype": "Link", "options": "Subsidy Scheme", "label": "Subsidy Scheme", "insert_after": "a3s_solar_cb", "read_only": 1},
 		{"fieldname": "solar_package", "fieldtype": "Link", "options": "Solar Package", "label": "Solar Package", "insert_after": "subsidy_scheme"},
 		{"fieldname": "capacity_kw", "fieldtype": "Float", "label": "Capacity (kW)", "insert_after": "solar_package", "read_only": 1, "precision": "3"},

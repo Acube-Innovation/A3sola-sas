@@ -1,16 +1,23 @@
 {#- The pricing block, shared by the homepage and the standalone pricing page, so the two
     can never disagree about what anything costs. -#}
+{#- The months free on annual billing, for the line above the billing toggle. One line serves every
+    plan, so it reads the first plan in display order that gives any (Starter, PLT-PLAN-001):
+    its Annual Months Free. Zero hides the badge. -#}
+{%- set months_free_plan = (plans or []) | selectattr("months_free") | first %}
+{%- set months_free = months_free_plan.months_free if months_free_plan else 0 %}
+{%- set months_free_words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+	"ten", "eleven"][months_free - 1] if 0 < months_free < 12 else months_free %}
 <div class="a3s-head a3s-head--center a3s-reveal">
 	<span class="a3s-eyebrow">Pricing</span>
 	<h2 id="pricing-heading">Plans that grow with your order book</h2>
 	<p class="a3s-lead">
 		Every plan includes the ERPNext backbone, unlimited installations and free updates.
-		Pay annually and two months are on us, with the implementation fee waived.
+		Pay annually and {% if months_free %}{{ months_free_words }} month{{ "s" if months_free != 1 }} {{ "are" if months_free != 1 else "is" }} on us, with {% endif %}the implementation fee {{ "" if months_free else "is " }}waived.
 	</p>
 	<div class="a3s-cycle" data-cycle-toggle role="group" aria-label="Billing cycle">
 		<button type="button" data-cycle="monthly" class="is-active" aria-pressed="true">Monthly</button>
 		<button type="button" data-cycle="annual" aria-pressed="false">
-			Annual <span class="a3s-badge">2 months free</span>
+			Annual
 		</button>
 	</div>
 </div>

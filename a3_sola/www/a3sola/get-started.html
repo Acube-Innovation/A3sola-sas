@@ -20,18 +20,25 @@
 		<div class="a3s-signup__head">
 			<h1 style="font-size:clamp(1.9rem,3.5vw,2.6rem)">Start your subscription</h1>
 			<p class="a3s-lead">Four short steps. Nothing is charged until you confirm.</p>
-			<ol class="a3s-steps" id="a3s-steps" aria-label="Progress">
-				<li data-step="1" class="is-current"><span>1</span> Plan</li>
-				<li data-step="2"><span>2</span> About you</li>
-				<li data-step="3"><span>3</span> Your business</li>
-				<li data-step="4"><span>4</span> Review</li>
-			</ol>
 		</div>
 
 		<form class="a3s-signup__grid" id="a3s-signup-form" novalidate
-			data-selected-plan="{{ selected_plan }}" data-selected-cycle="{{ selected_cycle }}">
+			data-selected-plan="{{ selected_plan }}" data-selected-cycle="{{ selected_cycle }}"
+			data-csrf="{{ csrf_token }}">
 
 			<div class="a3s-signup__main">
+				{#- The four steps as tabs: any earlier one opens at once; a later one once the steps
+				    before it are complete (signup.js), else the first that is not, with its errors. -#}
+				<div class="a3s-tabs" id="a3s-steps" role="tablist" aria-label="Signup steps">
+					{%- for label in ("Plan", "About you", "Your business", "Review") %}
+					<button type="button" role="tab" class="a3s-tabs__tab{% if loop.first %} is-current{% endif %}"
+						id="a3s-tab-{{ loop.index }}" data-tab="{{ loop.index }}" aria-controls="a3s-step-{{ loop.index }}"
+						aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">
+						<span class="a3s-tabs__num" aria-hidden="true">{{ loop.index }}</span>
+						<span class="a3s-tabs__label">{{ label }}</span>
+					</button>
+					{%- endfor %}
+				</div>
 				{#- Honeypot -#}
 				<div class="a3s-hp" aria-hidden="true">
 					<label for="signup-website">Website</label>
@@ -39,12 +46,12 @@
 				</div>
 
 				{#- Step 1 -------------------------------------------------------- #}
-				<fieldset class="a3s-step is-current" data-step="1">
+				<fieldset class="a3s-step is-current" data-step="1" id="a3s-step-1" role="tabpanel" aria-labelledby="a3s-tab-1">
 					<legend class="a3s-sr">Choose your plan</legend>
 					<div class="a3s-cycle" data-cycle-toggle role="group" aria-label="Billing cycle">
 						<button type="button" data-cycle="monthly" aria-pressed="true">Monthly</button>
 						<button type="button" data-cycle="annual" aria-pressed="false">
-							Annual <span class="a3s-badge">2 months free</span>
+							Annual
 						</button>
 					</div>
 
@@ -55,7 +62,7 @@
 							data-custom="{{ 1 if plan.is_custom_pricing else 0 }}"
 							data-included-users="{{ plan.included_users }}"
 							data-max-users="{{ plan.max_users }}">
-							<input type="radio" name="plan_code" value="{{ plan.plan_code }}"
+							<input type="radio" name="plan_code" value="{{ plan.plan_code }}" required
 								{% if plan.plan_code == selected_plan %}checked{% endif %}
 								{% if plan.is_custom_pricing %}data-routes-to-demo="1"{% endif %}>
 							<span class="a3s-pick__body">
@@ -95,22 +102,13 @@
 						</div>
 					</div>
 
-					<div class="a3s-card a3s-custom-note" id="a3s-custom-note" hidden>
-						<h3 class="a3s-card__title">Enterprise is priced with you</h3>
-						<p class="a3s-card__text">
-							There is no online price for Enterprise because there is no standard
-							shape to it. Tell us what you need and we will price it properly.
-						</p>
-						<a class="a3s-btn a3s-btn--primary" href="/#contact" style="margin-top:1rem">Book a demo instead</a>
-					</div>
-
 					<div class="a3s-step__actions">
 						<button type="button" class="a3s-btn a3s-btn--primary" data-next="2">Continue</button>
 					</div>
 				</fieldset>
 
 				{#- Step 2 -------------------------------------------------------- #}
-				<fieldset class="a3s-step" data-step="2" hidden>
+				<fieldset class="a3s-step" data-step="2" id="a3s-step-2" role="tabpanel" aria-labelledby="a3s-tab-2" hidden>
 					<legend class="a3s-sr">About you</legend>
 					<div class="a3s-field">
 						<label for="full_name">Full name <span aria-hidden="true">*</span></label>
@@ -136,7 +134,7 @@
 				</fieldset>
 
 				{#- Step 3 -------------------------------------------------------- #}
-				<fieldset class="a3s-step" data-step="3" hidden>
+				<fieldset class="a3s-step" data-step="3" id="a3s-step-3" role="tabpanel" aria-labelledby="a3s-tab-3" hidden>
 					<legend class="a3s-sr">About your business</legend>
 					<div class="a3s-field">
 						<label for="organisation_name">Company name <span aria-hidden="true">*</span></label>
@@ -184,7 +182,7 @@
 				</fieldset>
 
 				{#- Step 4 -------------------------------------------------------- #}
-				<fieldset class="a3s-step" data-step="4" hidden>
+				<fieldset class="a3s-step" data-step="4" id="a3s-step-4" role="tabpanel" aria-labelledby="a3s-tab-4" hidden>
 					<legend class="a3s-sr">Review and confirm</legend>
 					<div class="a3s-card">
 						<h3 class="a3s-card__title">Your order</h3>
@@ -236,5 +234,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="/assets/a3_sola/js/signup.js"></script>
+{#- Versioned like platform.js, so a browser never keeps an older copy than the page. -#}
+<script src="/assets/a3_sola/js/signup.js?v={{ a3s_asset_version('js/signup.js') }}"></script>
 {% endblock %}

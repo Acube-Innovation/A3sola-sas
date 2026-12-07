@@ -52,6 +52,9 @@ COLLECTIONS = {
 	# builder (edit_route). The list adds the estimates not yet made into a proposal (proposals/index).
 	"proposals": {"doctype": "Solar Proposal", "title": "Solar Design Proposal", "singular": "design proposal", "subtitle": "Design and offer", "icon": "doc",
 	              "new_route": "/a3solaportal/design-estimates/new", "search_hint": "Search by customer name, proposal or lead ID",
+	              # Its columns are laid out by the proposal: the mobile under the name, then the
+	              # proposal, the consumer and the quotation made from it, a line or more each.
+	              "list_columns": "a3_sola.api.portal_proposal.list_columns",
 	              # A WhatsApp button on each row: the proposal page's own message and link to the
 	              # customer (api/portal_share); the value is the record's PDF route, behind the login.
 	              "list_whatsapp": "/api/method/a3_sola.api.portal_proposal.pdf?name="},
@@ -339,6 +342,10 @@ def list_context(context, slug):
 		order_by="modified desc", limit_start=(page - 1) * LIST_PAGE_SIZE, limit_page_length=LIST_PAGE_SIZE,
 	)
 	list_whatsapp = cfg.get("list_whatsapp")
+	# `list_columns`: a list that lays out its own columns - more than one line to a cell, or a
+	# record that only links to this one - names a function given the page's records. It returns
+	# the headers of its columns and, by record, the line under the name and the cells.
+	layout = frappe.get_attr(cfg["list_columns"])(records) if cfg.get("list_columns") else None
 
 	# Every linked record on the page, named: one query per linked doctype, not one per cell.
 	link_columns = [c for c in columns if c.fieldtype == "Link"] + ([person] if person else [])
@@ -368,9 +375,12 @@ def list_context(context, slug):
 			"image": ((rec.get(image_field) or "") if image_field else "")
 				or (images.get(rec.get(person.fieldname)) or "" if person else ""),
 			"initials": initials(primary_text),
-			"sub": ((rec.get(sub_field) or "") if sub_field else "") or (name if primary_text != name else ""),
+			"sub": layout[1][name]["sub"] if layout else
+				((rec.get(sub_field) or "") if sub_field else "") or (name if primary_text != name else ""),
 		})
-		for c in shown:
+		if layout:
+			cells.extend(layout[1][name]["cells"])
+		for c in ([] if layout else shown):
 			value = rec.get(c.fieldname)
 			if c.fieldtype == "Link" and value:
 				text = titles.get(c.options, {}).get(value) or value
@@ -395,12 +405,15 @@ def list_context(context, slug):
 
 	# headers, matching the cell order above (primary first, then the columns shown)
 	headers = [{"label": _("Name"), "num": False, "status": False}]
-	for c in shown:
+	if layout:
+		headers.extend(layout[0])
+	for c in ([] if layout else shown):
 		headers.append({"label": c.label, "num": c.fieldtype in NUMERIC, "status": _is_status(c)})
 	if list_edit:
 		headers.append({"label": _("Edit"), "num": False, "status": False})
+	# The button says what it is, so its heading is there for a screen reader only.
 	if list_whatsapp:
-		headers.append({"label": _("WhatsApp"), "num": False, "status": False})
+		headers.append({"label": _("WhatsApp"), "num": False, "status": False, "sr_only": True})
 
 	fill_shell(
 		context,

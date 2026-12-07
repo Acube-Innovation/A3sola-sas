@@ -14,9 +14,11 @@ def get_context(context):
 	context.software_schema = platform.software_schema(context.plans)
 	context.faq_schema = platform.faq_schema(platform.faqs())
 	context.page_meta_title = "Pricing - a3 sola"
-	context.page_meta_description = (
-		"Starter, Growth and Enterprise plans for solar EPCs. Two months free on annual "
-		"billing, with the implementation fee waived."
+	# The months free as the Annual toggle's badge has them: the first plan that gives any.
+	months_free = next((p.months_free for p in context.plans if p.months_free), 0)
+	context.page_meta_description = "Starter, Growth and Enterprise plans for solar EPCs. " + (
+		f"{months_free} month{'s' if months_free != 1 else ''} free on annual billing, with the implementation fee waived."
+		if months_free else "Implementation fee waived on annual billing."
 	)
 	return context
 
