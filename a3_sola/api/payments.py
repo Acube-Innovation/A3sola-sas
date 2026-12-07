@@ -790,5 +790,9 @@ def complete_mock_payment(signup_reference, token, outcome="success"):
 		return {"ok": True, "status": "failed", "mock": True}
 
 	payment_id = f"pay_mock_{frappe.generate_hash(length=10)}"
-	apply_successful_payment(order, payment_id, "Manual Fetch")
+	# Recorded as the gateway's webhook, because that is the step this simulates. A real
+	# payment is only built into a workspace once the webhook confirms it; Mock mode has
+	# no webhook, so anything weaker here would leave every mock payment stuck before
+	# provisioning and the second half of the funnel could never be walked.
+	apply_successful_payment(order, payment_id, "Webhook")
 	return {"ok": True, "status": "paid", "mock": True, "payment_id": payment_id}

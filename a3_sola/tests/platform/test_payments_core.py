@@ -666,6 +666,16 @@ class TestMockGatewayMode(PaymentTestCase):
 		doc.reload()
 		self.assertEqual(doc.status, "Paid")
 
+	def test_a_simulated_success_is_ready_for_provisioning(self):
+		"""Mock mode has no webhook; the simulated payment must stand in for it."""
+		doc, key = self._verified_signup(work_email="mockprov@epc.example")
+		payments.initiate_payment(doc.name, key)
+		payments.complete_mock_payment(doc.name, key, outcome="success")
+		order = frappe.get_doc(
+			"Payment Order", {"subscription_signup": doc.name, "status": "Paid"}
+		)
+		self.assertTrue(payments.order_is_provisionable(order))
+
 	def test_a_simulated_failure_records_a_failed_attempt(self):
 		doc, key = self._verified_signup(work_email="mockfail@epc.example")
 		payments.initiate_payment(doc.name, key)
