@@ -19,6 +19,7 @@ STATIC_ROUTES = (
 	("features", 0.9, "weekly"),
 	("solutions", 0.9, "weekly"),
 	("pricing", 0.9, "weekly"),
+	("ai-demo", 0.7, "monthly"),
 	("legal/privacy", 0.3, "yearly"),
 	("legal/terms", 0.3, "yearly"),
 	("legal/refund-policy", 0.3, "yearly"),

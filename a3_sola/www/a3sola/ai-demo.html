@@ -1,0 +1,26 @@
+{% extends "templates/platform_base.html" %}
+
+{% block content %}
+{#- A full-screen layer over the site. ai_demo.js draws every step into [data-stage]. -#}
+<div class="a3s-aid" id="a3s-aid" data-home="{{ home_prefix or '/' }}" data-contact="{{ home_prefix }}#contact"
+	data-product="{{ platform_settings.product_name or 'a3 sola' }}" role="dialog" aria-modal="true" aria-labelledby="a3s-aid-title">
+	<header class="a3s-aid__top">
+		<a class="a3s-aid__brand" href="{{ home_prefix or '/' }}">
+			<span class="a3s-aid__mark" aria-hidden="true">☼</span>
+			<span id="a3s-aid-title"><span class="a3s-aid__brand-name">{{ platform_settings.product_name or "a3 sola" }} <span class="a3s-aid__dot">·</span></span> AI-assisted demo</span>
+		</a>
+		<div class="a3s-aid__top-actions">
+			<a class="a3s-aid__btn a3s-aid__btn--accent" href="{{ home_prefix }}#contact" data-talk hidden>Talk to us</a>
+			<a class="a3s-aid__btn" href="{{ home_prefix or '/' }}" data-close aria-label="Close the demo"><span class="a3s-aid__close-word">Close</span> <kbd>Esc</kbd> <span aria-hidden="true">✕</span></a>
+		</div>
+	</header>
+	<div class="a3s-aid__progress" data-progress hidden></div>
+	<div class="a3s-aid__stage" data-stage aria-live="polite">
+		<noscript><p class="a3s-aid__lead">The demo needs JavaScript. <a href="{{ home_prefix }}#contact">Book a demo</a> instead and we will show you in person.</p></noscript>
+	</div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/assets/a3_sola/js/ai_demo.js?v={{ a3s_asset_version('js/ai_demo.js') }}"></script>
+{% endblock %}
