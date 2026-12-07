@@ -4,11 +4,11 @@
 <div class="a3s-page__head">
 	<div>
 		<h2 class="a3s-main__title">Set up your product catalogue</h2>
-		<p class="a3s-main__sub">{% if pending %}A few questions before you start. Choose what to begin with: you can add your own items, bundles and packages at any time.{% else %}Add more of the ready-made items, bundles, BOMs and packages. Nothing you already have is changed.{% endif %}</p>
+		<p class="a3s-main__sub">{% if pending %}A few questions before you start. Whatever you choose is copied into your own catalogue: change it, price it or remove it as you like, and add your own items at any time.{% else %}Copy more of the ready-made items, bundles, BOMs and packages into your catalogue. Nothing you already have is changed.{% endif %}</p>
 	</div>
 </div>
 
-<form class="a3s-cs" data-cs-form novalidate>
+<form class="a3s-cs" data-cs-form data-running="{{ 1 if running else 0 }}" novalidate>
 	{%- for q in questions %}
 	<section class="a3s-card a3s-edit__card a3s-cs__q{% if not q.count %} is-off{% endif %}" role="group" aria-labelledby="cs-q-{{ q.key }}">
 		<div class="a3s-cs__text">

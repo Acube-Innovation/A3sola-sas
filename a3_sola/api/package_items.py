@@ -141,8 +141,13 @@ def item_for(text, group, hsn, top, name=None):
 	if not text:
 		return None
 	name = re.sub(r"\s+", " ", name or text).strip()[:140].strip()
+	from a3_sola.api.catalogue import allowed_items
+
+	allowed = allowed_items()
 	for match in frappe.get_all("Item", filters={"item_name": name}, pluck="name") + (
 			[name] if frappe.db.exists("Item", name) else []):
+		if allowed is not None and match not in allowed:
+			continue  # another company's (api/catalogue)
 		if in_group(match, top):
 			return match
 	code, n = name, 1

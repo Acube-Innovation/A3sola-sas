@@ -700,12 +700,12 @@ def _choices(doc):
 		# A BOM row's category and Item: any Item but the packages themselves, under its group,
 		# with the description its choice fills in; and its unit.
 		"bom_category": [{"value": g, "label": g} for g in bom_groups],
-		"bom_item": [{"value": r.name, "label": r.item_name if r.item_name == r.name else "{0} ({1})".format(r.item_name, r.name),
+		"bom_item": [{"value": r.name, "label": _label(r.name, r.item_name),
 			"filter": r.item_group or "", "text": _plain(r.description) or r.item_name} for r in bom_items],
 		"uom": [{"value": u, "label": u} for u in frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name")],
 		# An add-on's group - Optional Add-ons, or any group of parts - and the Items of it.
 		"add_on_group": [{"value": g, "label": g} for g in add_on_groups],
-		"add_on_item": [{"value": r.name, "label": r.item_name if r.item_name == r.name else "{0} ({1})".format(r.item_name, r.name),
+		"add_on_item": [{"value": r.name, "label": _label(r.name, r.item_name),
 			"filter": r.item_group or "", "text": _plain(r.description) or r.item_name}
 			for r in frappe.get_all("Item", filters=scope({"disabled": 0, "item_group": ["in", add_on_groups or [""]]}),
 				fields=["name", "item_name", "item_group", "description"], order_by="item_name")],
@@ -749,8 +749,7 @@ def group_item_choices(group):
 	# The make each Item is mapped to in ERPNext (Item.make), and that make's technology.
 	has_make = frappe.db.has_column("Item", "make")
 	make_tech = dict(frappe.get_all("Component Make", fields=["name", "technology"], as_list=True)) if has_make else {}
-	return [{"value": item.name, "label": item.item_name if item.item_name == item.name else
-		"{0} ({1})".format(item.item_name, item.name),
+	return [{"value": item.name, "label": _label(item.name, item.item_name),
 		"text": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", item.description or "")).strip() or item.item_name,
 		"make": item.get("make") or "", "make_tech": make_tech.get(item.get("make")) or ""}
 		for item in frappe.get_all("Item", filters=_scope({"item_group": ["in", groups], "disabled": 0}),
@@ -1553,3 +1552,9 @@ def whatsapp_link(name):
 		portal_share.SIGNATURE.format(**dict(zip(("sender", "phone"), portal_share._sender()))),
 	]
 	return outreach.whatsapp_link(mobile, "\n".join(lines).strip())
+
+
+def _label(code, item_name):
+	from a3_sola.api.catalogue import item_label
+
+	return item_label(code, item_name)

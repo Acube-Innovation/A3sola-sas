@@ -231,8 +231,7 @@ def _item_choices(assemblies=None):
 	for item in items:
 		text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", item.description or ""))).strip() or item.item_name
 		kind = assemblies.get(item.name)
-		entry = {"value": item.name, "label": _tagged(item.item_name if item.item_name == item.name else
-			"{0} ({1})".format(item.item_name, item.name), kind), "text": text, "group": item.item_group, "kind": kind}
+		entry = {"value": item.name, "label": _tagged(_label(item.name, item.item_name), kind), "text": text, "group": item.item_group, "kind": kind}
 		if item.get("make"):
 			entry["make"] = item.make
 		if item.get("model"):
@@ -324,7 +323,7 @@ def _choices():
 		"UOM": [{"value": u, "label": u} for u in frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name")],
 		"Company": [{"value": c, "label": c} for c in companies],
 		# The BOM tab's tables take any Item; choosing one fills its Category and UOM.
-		"Item": sorted([{"value": i.name, "label": _tagged(i.item_name if i.item_name == i.name else "{0} ({1})".format(i.item_name, i.name),
+		"Item": sorted([{"value": i.name, "label": _tagged(_label(i.name, i.item_name),
 			assemblies.get(i.name)), "group": i.item_group, "uom": i.stock_uom, "kind": assemblies.get(i.name)} for i in frappe.get_all("Item", filters=_item_filters({"disabled": 0}),
 				fields=["name", "item_name", "item_group", "stock_uom"], order_by="item_name asc", limit_page_length=ITEM_LIMIT)],
 			# The bundles and BOMs first.
@@ -568,3 +567,9 @@ def item_rate(item, uom=None):
 	from a3_sola.api.package_kits import selling_rate
 
 	return selling_rate(item, uom) if item and frappe.db.exists("Item", item) else 0
+
+
+def _label(code, item_name):
+	from a3_sola.api.catalogue import item_label
+
+	return item_label(code, item_name)

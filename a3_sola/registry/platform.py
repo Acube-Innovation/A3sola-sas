@@ -141,9 +141,7 @@ DOC_EVENTS = {
 	# A company with its own catalogue (api/catalogue): what it makes is in it, and it sells
 	# from its own price list.
 	"Item": {"after_insert": ["a3_sola.api.catalogue.adopt_new_item"]},
-	"Product Bundle": {"after_insert": ["a3_sola.api.catalogue.adopt_bundle"]},
 	"BOM": {
-		"after_insert": ["a3_sola.api.catalogue.adopt_bom"],
 		"on_submit": ["a3_sola.api.catalogue.keep_default_bom"],
 		"on_update_after_submit": ["a3_sola.api.catalogue.keep_default_bom"],
 	},

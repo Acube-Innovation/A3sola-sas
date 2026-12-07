@@ -388,7 +388,9 @@ JOB_STRUCTURE_ITEM = "MNT-STRUCT-JOB"
 def item_options(txt=""):
 	"""Items a design BOM line can be: enabled, not a package, matching `txt` by code or name."""
 	txt = "%{0}%".format((txt or "").strip())
-	return frappe.get_list("Item", filters={"disabled": 0, "item_group": ["!=", "Solar Packages"]},
+	from a3_sola.api.catalogue import scope
+
+	return frappe.get_list("Item", filters=scope({"disabled": 0, "item_group": ["!=", "Solar Packages"]}),
 		or_filters={"item_code": ["like", txt], "item_name": ["like", txt]},
 		fields=["item_code", "item_name", "stock_uom"], order_by="item_name asc", limit_page_length=20)
 

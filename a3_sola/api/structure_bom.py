@@ -85,7 +85,7 @@ def panel_lines(inst):
 	return lines
 
 
-def panel_item(make, wp, dcr=True, technology=None):
+def panel_item(make, wp, dcr=True, technology=None, company=None):
 	"""The module Item of a make and Wp: brand the make (without "Non-DCR" or a technology word),
 	name carrying the Wp. Of several, the one whose DCR flag is the panel's, then whose name
 	carries its technology (TOPCon, PERC)."""
@@ -97,6 +97,11 @@ def panel_item(make, wp, dcr=True, technology=None):
 		lft, rgt = frappe.db.get_value("Item Group", "Modules", ["lft", "rgt"])
 		filters["item_group"] = ["in", frappe.get_all("Item Group", filters={"lft": [">=", lft], "rgt": ["<=", rgt]}, pluck="name")]
 	fields = ["name", "item_name"] + (["is_dcr"] if frappe.db.has_column("Item", "is_dcr") else [])
+	from a3_sola.api.catalogue import pricing, scope
+
+	# The company's own module Item (api/catalogue), not another company's copy.
+	with pricing(company):
+		filters = scope(filters)
 	found = frappe.get_all("Item", filters=filters, fields=fields, order_by="name asc")
 	word = technology_word(technology)
 	ranked = sorted(found, key=lambda f: (bool(f.get("is_dcr")) != dcr, not (word and word in (f.item_name or "").lower())))
@@ -127,7 +132,7 @@ def panel_rate(make, wp, dcr=True, technology=None, company=None):
 	selling price list (the panel list's Wp x rate per watt), else 0."""
 	from a3_sola.api.catalogue import selling_price_list
 
-	item = panel_item(make, wp, dcr, technology)
+	item = panel_item(make, wp, dcr, technology, company)
 	return flt(frappe.db.get_value("Item Price", {"item_code": item, "price_list": selling_price_list(company)},
 		"price_list_rate")) if item else 0.0
 
@@ -239,7 +244,9 @@ def match_items(rows):
 	wanted = {r.material for r in rows if r.material and not r.item_code}
 	if not wanted:
 		return
-	codes = dict(frappe.get_all("Item", filters={"item_name": ["in", list(wanted)], "disabled": 0},
+	from a3_sola.api.catalogue import scope
+
+	codes = dict(frappe.get_all("Item", filters=scope({"item_name": ["in", list(wanted)], "disabled": 0}),
 		fields=["item_name", "name"], as_list=True))
 	for r in rows:
 		if not r.item_code and r.material in codes:

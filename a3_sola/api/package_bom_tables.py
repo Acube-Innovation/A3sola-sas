@@ -254,9 +254,12 @@ def _read_row(values, keys, to_make):
 
 def _find_item(name, category):
 	"""The Item a sheet names: by its code, else by its name - the one in the row's Category first."""
-	if found := frappe.db.exists("Item", name):
+	from a3_sola.api.catalogue import allowed_items, scope
+
+	allowed = allowed_items()
+	if (found := frappe.db.exists("Item", name)) and (allowed is None or found in allowed):
 		return found
-	matches = frappe.get_all("Item", filters={"item_name": name}, fields=["name", "item_group", "disabled"],
+	matches = frappe.get_all("Item", filters=scope({"item_name": name}), fields=["name", "item_group", "disabled"],
 		order_by="disabled asc, creation asc")
 	in_category = [m for m in matches if category and m.item_group.lower() == category.lower()]
 	return (in_category or matches or [frappe._dict(name=None)])[0].name

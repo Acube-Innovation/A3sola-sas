@@ -141,7 +141,9 @@ def items():
 	"""Every Item but the packages' own (Packages manages those): its group, unit, make, papers,
 	bundle and BOM, for the list to filter in the browser."""
 	require_admin()
-	rows = frappe.get_all("Item", filters=catalogue.scope({"item_group": ["!=", PACKAGE_GROUP]}),
+	# A company with its own catalogue: its own Items, not the app's system Items.
+	rows = frappe.get_all("Item", filters=catalogue.scope({"item_group": ["!=", PACKAGE_GROUP],
+		**({"name": ["not in", list(catalogue.system_items()) or [""]]} if catalogue.scoped_company() else {})}),
 		fields=["name", "item_name", "item_group", "stock_uom", "disabled", "make", "model", "capacity", "default_bom"],
 		order_by="modified desc", limit_page_length=0)
 	makes = dict(frappe.get_all("Component Make", fields=["name", "make_name"], as_list=True))
@@ -205,8 +207,6 @@ def item(name=None, copy_of=None):
 		"is_bundle": bool(doc and frappe.db.exists("Product Bundle", doc.name)),
 		"default_bom": doc.get("default_bom") if doc else "",
 		"paper_types": list(PAPER_TYPES),
-		# A ready-made Item is every company's: this company changes only its price.
-		"shared": bool(doc and catalogue.shared(doc.name)),
 	}
 
 
@@ -219,10 +219,8 @@ def save_item(data):
 	meta = frappe.get_meta("Item")
 	if name:
 		catalogue.check_item(name)
+		catalogue.check_editable(name)
 		doc = frappe.get_doc("Item", name)
-		if catalogue.shared(name):
-			_save_shared_rate(doc, data)
-			return {"name": doc.name, "created": False}
 	else:
 		item_name = (data.get("item_name") or "").strip()
 		if not item_name:
@@ -255,39 +253,12 @@ def save_item(data):
 	return {"name": doc.name, "created": not name}
 
 
-def _save_shared_rate(doc, data):
-	"""A ready-made Item's details are every company's: only its price - this company's own -
-	is saved, and a change to anything else is refused rather than lost."""
-	meta = frappe.get_meta("Item")
-	for f in ITEM_FIELDS + ALL_SPEC:
-		if f not in data or not meta.has_field(f):
-			continue
-		value, have = data.get(f), doc.get(f)
-		df = meta.get_field(f)
-		if df.fieldtype == "Check":
-			changed = cint(value) != cint(have)
-		elif df.fieldtype in ("Float", "Currency", "Int", "Percent"):
-			changed = flt(value) != flt(have)
-		else:
-			changed = str(value or "").strip() != str(have or "").strip()
-		if changed:
-			frappe.throw(_("{0} is a ready-made item other companies use too, so only its price can be changed here. "
-				"Duplicate it to make your own version.").format(doc.item_name or doc.name), title=_("Ready-made Item"))
-	rate = data.get("selling_rate")
-	if rate not in (None, "") and flt(rate) >= 0 and flt(rate) != _selling_rate(doc.name, doc.stock_uom):
-		_set_selling_rate(doc.name, doc.stock_uom, flt(rate))
-
-
 @frappe.whitelist(methods=["POST"])
 def set_item_disabled(name, disabled):
-	"""Disable an Item - it is no longer offered - or enable it again. A ready-made Item is
-	taken out of this company's catalogue instead: other companies still use it."""
+	"""Disable an Item - it is no longer offered - or enable it again."""
 	require_admin()
 	catalogue.check_item(name)
-	if catalogue.shared(name):
-		if cint(disabled):
-			catalogue.drop(name)
-		return {"name": name, "disabled": cint(disabled), "removed": cint(disabled)}
+	catalogue.check_editable(name)
 	frappe.db.set_value("Item", name, "disabled", cint(disabled))
 	return {"name": name, "disabled": cint(disabled)}
 
@@ -333,7 +304,6 @@ def bundle(name=None, copy_of=None):
 		"rows": [{"item_code": r.item_code, "qty": flt(r.qty)} for r in (doc.items if doc else [])],
 		"parts": _part_choices(bundles=False),
 		"groups": _groups(),
-		"shared": bool(doc and catalogue.shared(doc.new_item_code)),
 	}
 
 
@@ -348,9 +318,6 @@ def save_bundle(data):
 		doc = frappe.get_doc("Product Bundle", name)
 		item = doc.new_item_code
 		catalogue.check_item(item)
-		if catalogue.shared(item):
-			frappe.throw(_("{0} is a ready-made bundle other companies use too, so it cannot be changed here. "
-				"Duplicate it to make your own version.").format(item), title=_("Ready-made Bundle"))
 		label = (data.get("item_name") or "").strip()
 		if label and label != frappe.db.get_value("Item", item, "item_name"):
 			frappe.db.set_value("Item", item, "item_name", label)
@@ -389,15 +356,9 @@ def save_bundle(data):
 
 @frappe.whitelist(methods=["POST"])
 def set_bundle_disabled(name, disabled):
-	"""Disable a bundle - no longer offered - or enable it again. A ready-made bundle is taken out
-	of this company's catalogue instead."""
+	"""Disable a bundle - no longer offered - or enable it again."""
 	require_admin()
-	item = frappe.db.get_value("Product Bundle", name, "new_item_code")
-	catalogue.check_item(item)
-	if catalogue.shared(item):
-		if cint(disabled):
-			catalogue.drop(item)
-		return {"name": name, "disabled": cint(disabled), "removed": cint(disabled)}
+	catalogue.check_item(frappe.db.get_value("Product Bundle", name, "new_item_code"))
 	frappe.db.set_value("Product Bundle", name, "disabled", cint(disabled))
 	return {"name": name, "disabled": cint(disabled)}
 

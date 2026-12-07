@@ -11,8 +11,13 @@ before.
 
 A new tenant starts with an empty catalogue and answers the catalogue setup questions
 (www/a3solaportal/catalogue-setup): ready-made items, bundles, BOMs and packages are added on
-request (`apply_setup`). Ready-made packages arrive as drafts and nothing arrives priced: the
-tenant puts in its own prices.
+request (`apply_setup`). Each is a copy the tenant owns - an Item "<code> - <company abbr>",
+its make and tax templates the tenant's own; a bundle or BOM of the copied Items - so nothing
+the tenant has is linked to another company's, and a change it makes stays its own.
+Ready-made packages arrive as drafts and nothing arrives priced: the tenant puts in its own.
+
+Shared by every company on purpose: the system Items the app's own logic names (the expense
+and commission Items, the job structure Item) - a tenant uses them but cannot change them.
 """
 
 from contextlib import contextmanager
@@ -25,6 +30,8 @@ PRICE_LIST = "a3s_selling_price_list"
 SETUP = "a3s_catalogue_setup"
 #: Where a company's catalogue row came from.
 SOURCES = ("Ready-made", "Own", "Package")
+#: The background job's progress, per company.
+PROGRESS_KEY = "a3s_catalogue_setup::{0}"
 
 
 # ------------------------------------------------------------------ which company
@@ -104,22 +111,25 @@ def items_of(company):
 
 
 def system_items():
+	"""The Items the app's own logic names, every company's: the expense and commission Items
+	(setup/install.seed_expense_items) and the job structure Item (api/design_freeze)."""
+	from a3_sola.api.design_freeze import JOB_STRUCTURE_ITEM
 	from a3_sola.api.expenses import EXPENSE_ITEM_GROUP
 
+	out = {JOB_STRUCTURE_ITEM} if frappe.db.exists("Item", JOB_STRUCTURE_ITEM) else set()
 	if not frappe.db.exists("Item Group", EXPENSE_ITEM_GROUP):
-		return set()
+		return out
 	lft, rgt = frappe.db.get_value("Item Group", EXPENSE_ITEM_GROUP, ["lft", "rgt"])
 	groups = frappe.get_all("Item Group", filters={"lft": [">=", lft], "rgt": ["<=", rgt]}, pluck="name")
-	return set(frappe.get_all("Item", filters={"item_group": ["in", groups]}, pluck="name"))
+	return out | set(frappe.get_all("Item", filters={"item_group": ["in", groups]}, pluck="name"))
 
 
 def others_own():
-	"""Items another company with its own catalogue made itself: not offered to the rest."""
+	"""Every Item in the catalogue of a company with its own: that company's alone."""
 	scoped = [c for c in frappe.get_all("Company", filters={OWN: 1}, pluck="name")] if _has(OWN) else []
 	if not scoped:
 		return set()
-	return set(frappe.get_all("Company Item", filters={"company": ["in", scoped], "source": ["in", ["Own", "Package"]]},
-		pluck="item"))
+	return set(frappe.get_all("Company Item", filters={"company": ["in", scoped]}, pluck="item")) - system_items()
 
 
 def item_filter(user=None):
@@ -145,9 +155,19 @@ def scope(filters, field="name", user=None):
 	have = filters.get(field)
 	if have is None:
 		filters[field] = cond
-	elif isinstance(have, (list, tuple)) and have[0] == "in":
-		allowed = allowed_items(user)
-		filters[field] = ["in", [n for n in have[1] if n in allowed] or [""]]
+		return filters
+	# Already filtered on the field: keep what both allow.
+	allowed = allowed_items(user)
+	if isinstance(have, (list, tuple)) and have and have[0] == "in":
+		kept = [n for n in have[1] if n in allowed]
+	elif isinstance(have, (list, tuple)) and have and have[0] == "not in":
+		kept = [n for n in allowed if n not in set(have[1])]
+	elif isinstance(have, str):
+		kept = [have] if have in allowed else []
+	else:
+		kept = sorted(allowed)
+		frappe.log_error("a3_sola: catalogue.scope cannot combine {0!r}".format(have))
+	filters[field] = ["in", kept or [""]]
 	return filters
 
 
@@ -194,20 +214,10 @@ def adopt(company, items, source="Own"):
 # ------------------------------------------------------------------ doc events
 def adopt_new_item(doc, method=None):
 	"""An Item made by someone of a company with its own catalogue is in that catalogue."""
-	company = scoped_company()
+	company = doc.flags.get("a3s_company") or scoped_company()
 	if company:
-		adopt(company, [doc.name], "Package" if doc.get("item_group") == _package_group() else "Own")
-
-
-def adopt_bundle(doc, method=None):
-	company = scoped_company()
-	if company:
-		adopt(company, [doc.new_item_code] + [r.item_code for r in doc.get("items") or []], "Own")
-
-
-def adopt_bom(doc, method=None):
-	if owns_catalogue(doc.get("company")):
-		adopt(doc.company, [doc.item] + [r.item_code for r in doc.get("items") or []], "Own")
+		adopt(company, [doc.name], doc.flags.get("a3s_source")
+			or ("Package" if doc.get("item_group") == _package_group() else "Own"))
 
 
 def keep_default_bom(doc, method=None):
@@ -225,15 +235,9 @@ def keep_default_bom(doc, method=None):
 
 
 def adopt_package(doc, method=None):
-	"""Every Item a package's rows name is in its company's catalogue."""
-	if not owns_catalogue(doc.get("company")):
-		return
-	from a3_sola.api.package_kits import TABLES
-
-	items = [doc.get("item")]
-	for table, spec in TABLES.items():
-		items += [row.get(spec["item"]) for row in doc.get(table) or []]
-	adopt(doc.company, items, "Own")
+	"""A package's own Item is in its company's catalogue."""
+	if owns_catalogue(doc.get("company")) and doc.get("item"):
+		adopt(doc.company, [doc.item], "Package")
 
 
 def _package_group():
@@ -308,20 +312,29 @@ def offer():
 
 
 # ------------------------------------------------------------------ the answers
-def apply_setup(company, items=False, bundles=False, boms=False, packages=False):
-	"""Add what the company asked for to its catalogue. Only ever adds; safe to run again."""
+def apply_setup(company, items=False, bundles=False, boms=False, packages=False, progress=None):
+	"""Copy what the company asked for into its catalogue. Only ever adds; safe to run again."""
+	progress = progress or (lambda text: None)
+	copier = Copier(company)
 	done = {"items": 0, "bundles": 0, "boms": 0, "packages": 0}
 	if items:
-		done["items"] = len(adopt(company, ready_made_items(), "Ready-made"))
+		ready = sorted(ready_made_items())
+		for n, code in enumerate(ready, 1):
+			done["items"] += copier.item(code)
+			if n % 20 == 0:
+				progress(_("Copying items: {0} of {1}").format(n, len(ready)))
 	if bundles:
-		have = items_of(company)
-		for parts in ready_made_bundles().values():
-			done["bundles"] += 1 if parts[0] not in have else 0
-			adopt(company, parts, "Ready-made")
+		progress(_("Copying bundles"))
+		for name in ready_made_bundles():
+			done["bundles"] += copier.bundle(name)
 	if boms:
-		done["boms"] = _copy_boms(company)
+		progress(_("Copying BOMs"))
+		for name in ready_made_boms():
+			done["boms"] += copier.bom(name)
 	if packages:
+		progress(_("Adding packages"))
 		done["packages"] = _seed_packages(company)
+	done["copied_items"] = copier.copied
 	done["have"] = {"items": frappe.db.count("Company Item", {"company": company}),
 		"packages": frappe.db.count("Solar Package", {"company": company})}
 	frappe.db.set_value("Company", company, SETUP, "Done", update_modified=False)
@@ -329,28 +342,138 @@ def apply_setup(company, items=False, bundles=False, boms=False, packages=False)
 	return done
 
 
-def _copy_boms(company):
-	"""A copy of each ready-made BOM for the company - not the Items' default BOM, which stays the
-	first company's - its Items in the company's catalogue."""
-	copied = 0
-	for name in ready_made_boms():
+class Copier:
+	"""Makes the company's own copies of ready-made Items, bundles and BOMs.
+
+	An Item's copy is "<code> - <company abbr>" with the same name, so the company and its
+	printed documents read the same; its make and tax templates are the company's own of the
+	same name, and its papers (datasheets, certificates) are attached to it afresh. Nothing on
+	it names the Item it came from, and no price comes with it.
+	"""
+
+	#: Item tables that name another company's records, or must be unique: left empty.
+	CLEARED = ("barcodes", "reorder_levels", "supplier_items", "customer_items", "item_defaults", "taxes")
+
+	def __init__(self, company):
+		self.company = company
+		self.abbr = frappe.db.get_value("Company", company, "abbr")
+		self.system = system_items()
+		self.copied = 0
+		self._makes = {}
+		self._taxes = {}
+		self.warehouse = frappe.db.get_value("Warehouse", {"company": company, "is_group": 0, "disabled": 0,
+			"warehouse_name": "Stores"}, "name") or frappe.db.get_value("Warehouse", {"company": company,
+			"is_group": 0, "disabled": 0}, "name", order_by="creation asc")
+
+	def code(self, original):
+		return original if original in self.system else "{0} - {1}".format(original, self.abbr)
+
+	def item(self, original):
+		"""The company's copy of an Item, made when missing. 1 when made now, else 0."""
+		code = self.code(original)
+		if code == original:
+			return 0
+		if frappe.db.exists("Item", code):
+			adopt(self.company, [code], "Ready-made")
+			return 0
+		source = frappe.get_doc("Item", original)
+		doc = frappe.copy_doc(source)
+		doc.item_code = code
+		doc.name = None
+		doc.item_name = source.item_name
+		doc.default_bom = None
+		# ERPNext prices a new Item's standard rate in the default price list: the company's
+		# prices are its own, put in by it.
+		doc.standard_rate = 0
+		doc.opening_stock = 0
+		for table in self.CLEARED:
+			doc.set(table, [])
+		# ERPNext fills a new Item's default warehouse from Stock Settings - the first company's.
+		doc.append("item_defaults", {"company": self.company, "default_warehouse": self.warehouse})
+		for row in source.get("taxes") or []:
+			template = self._tax(row.item_tax_template)
+			if template:
+				doc.append("taxes", {"item_tax_template": template, "tax_category": row.tax_category,
+					"valid_from": row.valid_from, "minimum_net_rate": row.minimum_net_rate,
+					"maximum_net_rate": row.maximum_net_rate})
+		if doc.meta.has_field("make") and source.get("make"):
+			doc.make = self._make(source.make)
+		doc.flags.ignore_permissions = True
+		doc.flags.a3s_company = self.company
+		doc.flags.a3s_source = "Ready-made"
+		doc.insert()
+		self._papers(original, code)
+		self.copied += 1
+		return 1
+
+	def bundle(self, name):
+		"""The company's copy of a Product Bundle, of its copies of the Items. 1 when made now."""
+		source = frappe.get_doc("Product Bundle", name)
+		for code in [source.new_item_code] + [r.item_code for r in source.items]:
+			self.item(code)
+		new_item = self.code(source.new_item_code)
+		if frappe.db.exists("Product Bundle", new_item):
+			return 0
+		doc = frappe.copy_doc(source)
+		doc.new_item_code = new_item
+		doc.name = None
+		for row in doc.items:
+			row.item_code = self.code(row.item_code)
+		doc.flags.ignore_permissions = True
+		doc.insert()
+		return 1
+
+	def bom(self, name):
+		"""The company's copy of a BOM, of its copies of the Items - never the Item's default."""
 		source = frappe.get_doc("BOM", name)
-		if frappe.db.exists("BOM", {"item": source.item, "company": company, "docstatus": ["<", 2]}):
-			continue
+		for code in [source.item] + [r.item_code for r in source.items]:
+			self.item(code)
+		item = self.code(source.item)
+		if frappe.db.exists("BOM", {"item": item, "company": self.company, "docstatus": ["<", 2]}):
+			return 0
 		bom = frappe.copy_doc(source)
-		bom.company = company
-		bom.is_default = 0
-		bom.is_active = 1
-		bom.flags.ignore_permissions = True
+		bom.update({"item": item, "company": self.company, "is_default": 0, "is_active": 1,
+			"rm_cost_as_per": "Valuation Rate", "buying_price_list": None})
 		for field in ("project", "routing"):
 			if bom.meta.has_field(field):
 				bom.set(field, None)
-		bom.rm_cost_as_per = "Valuation Rate"
-		bom.insert()
-		bom.submit()
-		adopt(company, [bom.item] + [r.item_code for r in bom.items], "Ready-made")
-		copied += 1
-	return copied
+		for row in bom.items:
+			row.item_code = self.code(row.item_code)
+			row.bom_no = None
+		bom.flags.ignore_permissions = True
+		muted, frappe.flags.mute_messages = frappe.flags.mute_messages, True
+		try:
+			bom.insert()
+			bom.submit()
+		finally:
+			frappe.flags.mute_messages = muted
+		return 1
+
+	def _make(self, make):
+		"""The company's Component Make of the same name and kind as another company's."""
+		if make not in self._makes:
+			name, kind = frappe.db.get_value("Component Make", make, ["make_name", "component_type"]) or (None, None)
+			filters = {"make_name": name, "company": self.company}
+			if kind:
+				filters["component_type"] = kind
+			self._makes[make] = frappe.db.get_value("Component Make", filters, "name") if name else None
+		return self._makes[make]
+
+	def _tax(self, template):
+		"""The company's Item Tax Template of the same title as another company's."""
+		if template not in self._taxes:
+			title = frappe.db.get_value("Item Tax Template", template, "title")
+			self._taxes[template] = frappe.db.get_value("Item Tax Template", {"title": title, "company": self.company,
+				"disabled": 0}, "name") if title else None
+		return self._taxes[template]
+
+	def _papers(self, original, code):
+		"""The Item's papers attached to the copy: a File of its own, of the same file."""
+		for f in frappe.get_all("File", filters={"attached_to_doctype": "Item", "attached_to_name": original, "is_folder": 0},
+				fields=["file_name", "file_url", "is_private", "attached_to_field", "folder"]):
+			frappe.get_doc({"doctype": "File", "file_name": f.file_name, "file_url": f.file_url, "is_private": f.is_private,
+				"attached_to_doctype": "Item", "attached_to_name": code, "attached_to_field": f.attached_to_field,
+				"folder": f.folder}).insert(ignore_permissions=True)
 
 
 def _seed_packages(company):
@@ -361,6 +484,25 @@ def _seed_packages(company):
 	return frappe.db.count("Solar Package", {"company": company}) - before
 
 
+def run_setup(company, user, answers):
+	"""The background job: copy the answers in, saying how far it has got."""
+	key = PROGRESS_KEY.format(company)
+
+	def progress(text):
+		frappe.cache.set_value(key, {"state": "running", "text": text}, expires_in_sec=3600)
+
+	frappe.set_user(user)
+	try:
+		done = apply_setup(company, progress=progress, **answers)
+		frappe.db.commit()
+		frappe.cache.set_value(key, {"state": "done", "result": done}, expires_in_sec=3600)
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(frappe.get_traceback(), "a3_sola: catalogue setup failed for {0}".format(company))
+		frappe.cache.set_value(key, {"state": "failed", "text": _("The catalogue could not be set up. Try again, "
+			"or ask us to help.")}, expires_in_sec=3600)
+
+
 # ------------------------------------------------------------------ the page's calls
 def _require_admin():
 	from a3_sola.api.portal_users import require_admin
@@ -368,26 +510,36 @@ def _require_admin():
 	require_admin()
 
 
-@frappe.whitelist()
-def status():
+def _company():
 	_require_admin()
 	company = user_company()
 	if not owns_catalogue(company):
 		frappe.throw(_("Your company uses the shared catalogue."))
-	return {"company": company, "pending": setup_pending(company), "offer": offer(),
-		"have": {"items": frappe.db.count("Company Item", {"company": company}),
-			"packages": frappe.db.count("Solar Package", {"company": company})}}
+	return company
+
+
+@frappe.whitelist()
+def progress():
+	"""How the setup job is going: running (with what it is doing), done (with what it added),
+	failed, or none."""
+	return frappe.cache.get_value(PROGRESS_KEY.format(_company())) or {"state": "none"}
 
 
 @frappe.whitelist(methods=["POST"])
 def apply(items=0, bundles=0, boms=0, packages=0):
-	_require_admin()
-	company = user_company()
-	if not owns_catalogue(company):
-		frappe.throw(_("Your company uses the shared catalogue."))
+	"""Start copying the answers in, in the background: hundreds of Items take longer than a page
+	may wait."""
 	from frappe.utils import cint
 
-	return apply_setup(company, cint(items), cint(bundles), cint(boms), cint(packages))
+	company = _company()
+	key = PROGRESS_KEY.format(company)
+	if (frappe.cache.get_value(key) or {}).get("state") == "running":
+		return {"state": "running"}
+	frappe.cache.set_value(key, {"state": "running", "text": _("Starting…")}, expires_in_sec=3600)
+	answers = {"items": cint(items), "bundles": cint(bundles), "boms": cint(boms), "packages": cint(packages)}
+	frappe.enqueue("a3_sola.api.catalogue.run_setup", queue="long", timeout=1800, company=company,
+		user=frappe.session.user, answers=answers, job_id=key, deduplicate=True, enqueue_after_commit=True)
+	return {"state": "running"}
 
 
 # ------------------------------------------------------------------ guards for the editors
@@ -398,18 +550,18 @@ def check_item(item, user=None):
 		raise frappe.PermissionError(_("Item {0} is not in your catalogue.").format(item))
 
 
-def shared(item, user=None):
-	"""Whether a company with its own catalogue took this Item ready-made: its details are every
-	company's, so it changes only its own price."""
-	company = scoped_company(user)
-	return bool(company and frappe.db.get_value("Company Item", {"company": company, "item": item}, "source") == "Ready-made")
+def check_editable(item, user=None):
+	"""Refuse a change to a system Item by a company with its own catalogue: every company uses it."""
+	if scoped_company(user) and item in system_items():
+		frappe.throw(_("{0} is used by the app itself, so it cannot be changed.").format(item), title=_("System Item"))
 
 
-def drop(item, user=None):
-	"""Take an Item out of this user's company's catalogue."""
-	company = scoped_company(user)
-	if company:
-		frappe.db.delete("Company Item", {"company": company, "item": item})
+def item_label(code, item_name):
+	"""How an Item is shown: its name, with its code where that says more than the copy suffix."""
+	name = item_name or code
+	if code == name or (code.startswith(name + " - ") and len(code) - len(name) <= 12):
+		return name
+	return "{0} ({1})".format(name, code)
 
 
 def check_bom(bom, user=None):

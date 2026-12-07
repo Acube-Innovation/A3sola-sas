@@ -542,10 +542,13 @@ def match_item(description):
 	"""The ERPNext Item a bill line is, where its name says so; else None."""
 	if not description:
 		return None
-	exact = frappe.db.get_value("Item", {"item_name": description, "disabled": 0}, "name")
+	from a3_sola.api.catalogue import scope
+
+	# The company's own Item (api/catalogue), not another company's of the same name.
+	exact = frappe.db.get_value("Item", scope({"item_name": description, "disabled": 0}), "name")
 	if exact:
 		return exact
-	return frappe.db.get_value("Item", {"item_code": description, "disabled": 0}, "name")
+	return frappe.db.get_value("Item", scope({"item_code": description, "disabled": 0}), "name")
 
 
 def _uom(unit):
