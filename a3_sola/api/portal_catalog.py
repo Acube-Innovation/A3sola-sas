@@ -25,6 +25,7 @@ from frappe import _
 from frappe.utils import cint, flt
 from frappe.utils.nestedset import get_ancestors_of
 
+from a3_sola.api import catalogue
 from a3_sola.api.portal_users import require_admin
 
 #: The item groups whose Items carry papers, and the kind each makes them.
@@ -84,7 +85,7 @@ def _part_choices(bundles=True):
 	bundle cannot hold another bundle, so `bundles=False` leaves them out."""
 	skip = set() if bundles else set(frappe.get_all("Product Bundle", pluck="name"))
 	return [{"value": i.name, "label": i.item_name or i.name, "uom": i.stock_uom, "group": i.item_group}
-		for i in frappe.get_all("Item", filters={"disabled": 0, "item_group": ["!=", PACKAGE_GROUP]},
+		for i in frappe.get_all("Item", filters=catalogue.scope({"disabled": 0, "item_group": ["!=", PACKAGE_GROUP]}),
 			fields=["name", "item_name", "stock_uom", "item_group"], order_by="item_name asc", limit_page_length=0)
 		if i.name not in skip]
 
@@ -108,7 +109,9 @@ def _rows(rows):
 
 
 def _selling_list():
-	return frappe.db.get_single_value("Selling Settings", "selling_price_list") or "Standard Selling"
+	from a3_sola.api.catalogue import selling_price_list
+
+	return selling_price_list()
 
 
 def _selling_rate(item, uom):
@@ -138,7 +141,9 @@ def items():
 	"""Every Item but the packages' own (Packages manages those): its group, unit, make, papers,
 	bundle and BOM, for the list to filter in the browser."""
 	require_admin()
-	rows = frappe.get_all("Item", filters={"item_group": ["!=", PACKAGE_GROUP]},
+	# A company with its own catalogue: its own Items, not the app's system Items.
+	rows = frappe.get_all("Item", filters=catalogue.scope({"item_group": ["!=", PACKAGE_GROUP],
+		**({"name": ["not in", list(catalogue.system_items()) or [""]]} if catalogue.scoped_company() else {})}),
 		fields=["name", "item_name", "item_group", "stock_uom", "disabled", "make", "model", "capacity", "default_bom"],
 		order_by="modified desc", limit_page_length=0)
 	makes = dict(frappe.get_all("Component Make", fields=["name", "make_name"], as_list=True))
@@ -168,6 +173,7 @@ def item(name=None, copy_of=None):
 		return data
 	if name and not frappe.db.exists("Item", name):
 		raise frappe.DoesNotExistError(_("Item {0} does not exist.").format(name))
+	catalogue.check_item(name)
 	doc = frappe.get_doc("Item", name) if name else None
 	meta = frappe.get_meta("Item")
 	values = {"item_code": doc.name if doc else "", **{f: (doc.get(f) if doc else None) for f in ITEM_FIELDS + ALL_SPEC if meta.has_field(f)}}
@@ -212,6 +218,8 @@ def save_item(data):
 	name = (data.get("name") or "").strip()
 	meta = frappe.get_meta("Item")
 	if name:
+		catalogue.check_item(name)
+		catalogue.check_editable(name)
 		doc = frappe.get_doc("Item", name)
 	else:
 		item_name = (data.get("item_name") or "").strip()
@@ -249,6 +257,8 @@ def save_item(data):
 def set_item_disabled(name, disabled):
 	"""Disable an Item - it is no longer offered - or enable it again."""
 	require_admin()
+	catalogue.check_item(name)
+	catalogue.check_editable(name)
 	frappe.db.set_value("Item", name, "disabled", cint(disabled))
 	return {"name": name, "disabled": cint(disabled)}
 
@@ -263,7 +273,10 @@ def bundles():
 	for p in frappe.get_all("Product Bundle Item", fields=["parent", "item_code", "qty"], order_by="idx asc", limit_page_length=0):
 		parts.setdefault(p.parent, []).append({"item": p.item_code, "label": names.get(p.item_code) or p.item_code, "qty": flt(p.qty)})
 	out = []
+	allowed = catalogue.allowed_items()
 	for b in frappe.get_all("Product Bundle", fields=["name", "new_item_code", "description", "disabled", "modified"], order_by="modified desc"):
+		if allowed is not None and b.new_item_code not in allowed:
+			continue
 		out.append({"name": b.name, "item": b.new_item_code, "label": names.get(b.new_item_code) or b.new_item_code,
 			"description": b.description or "", "disabled": cint(b.disabled), "parts": parts.get(b.name, [])})
 	return {"bundles": out}
@@ -280,6 +293,8 @@ def bundle(name=None, copy_of=None):
 		data.update({"name": "", "copy_of": copy_of})
 		return data
 	doc = frappe.get_doc("Product Bundle", name) if name else None
+	if doc:
+		catalogue.check_item(doc.new_item_code)
 	item_name = frappe.db.get_value("Item", doc.new_item_code, "item_name") if doc else ""
 	return {
 		"name": doc.name if doc else "",
@@ -302,6 +317,7 @@ def save_bundle(data):
 	if name:
 		doc = frappe.get_doc("Product Bundle", name)
 		item = doc.new_item_code
+		catalogue.check_item(item)
 		label = (data.get("item_name") or "").strip()
 		if label and label != frappe.db.get_value("Item", item, "item_name"):
 			frappe.db.set_value("Item", item, "item_name", label)
@@ -342,6 +358,7 @@ def save_bundle(data):
 def set_bundle_disabled(name, disabled):
 	"""Disable a bundle - no longer offered - or enable it again."""
 	require_admin()
+	catalogue.check_item(frappe.db.get_value("Product Bundle", name, "new_item_code"))
 	frappe.db.set_value("Product Bundle", name, "disabled", cint(disabled))
 	return {"name": name, "disabled": cint(disabled)}
 
@@ -373,7 +390,10 @@ def boms():
 		counts[r.parent] = counts.get(r.parent, 0) + 1
 	users = _bom_users()
 	out = []
-	for b in frappe.get_all("BOM", filters={"docstatus": ["<", 2]}, fields=["name", "item", "is_active", "is_default",
+	bom_filters = {"docstatus": ["<", 2]}
+	if catalogue.bom_filter():
+		bom_filters["company"] = catalogue.bom_filter()
+	for b in frappe.get_all("BOM", filters=bom_filters, fields=["name", "item", "is_active", "is_default",
 			"docstatus", "total_cost", "currency"], order_by="modified desc", limit_page_length=0):
 		out.append({**b, "label": names.get(b.item) or b.item, "lines": counts.get(b.name, 0), "used_by": users.get(b.name, [])})
 	return {"boms": out}
@@ -390,6 +410,8 @@ def bom(name=None, item=None, copy_of=None):
 		data["values"].update({"item": item or "", "is_active": 1, "is_default": 1, "docstatus": 0})
 		data.update({"name": "", "copy_of": copy_of, "used_by": []})
 		return data
+	if name:
+		catalogue.check_bom(name)
 	doc = frappe.get_doc("BOM", name) if name else None
 	return {
 		"name": doc.name if doc else "",
@@ -399,15 +421,18 @@ def bom(name=None, item=None, copy_of=None):
 		"rows": [{"item_code": r.item_code, "qty": flt(r.qty)} for r in (doc.items if doc else [])],
 		"used_by": _bom_users().get(doc.name, []) if doc else [],
 		"items": [{"value": i.name, "label": i.item_name or i.name} for i in frappe.get_all("Item",
-			filters={"disabled": 0}, fields=["name", "item_name"], order_by="item_name asc", limit_page_length=0)],
+			filters=catalogue.scope({"disabled": 0}), fields=["name", "item_name"], order_by="item_name asc", limit_page_length=0)],
 		"parts": _part_choices(),
 	}
 
 
 def _new_bom(item, quantity, rows, base=None):
 	"""A submitted BOM for `item` of `rows` - costed as `base` is - the Item's default."""
-	bom = frappe.get_doc({"doctype": "BOM", "item": item, "quantity": flt(quantity) or 1, "is_active": 1, "is_default": 1,
-		"with_operations": 0, "company": frappe.defaults.get_user_default("Company") or frappe.defaults.get_global_default("company"),
+	own = catalogue.scoped_company()
+	# A company with its own catalogue never makes the Item's default BOM: that is site-wide,
+	# and other companies use the Item. Its newest active BOM is its own (package_kits.assembly).
+	bom = frappe.get_doc({"doctype": "BOM", "item": item, "quantity": flt(quantity) or 1, "is_active": 1, "is_default": 0 if own else 1,
+		"with_operations": 0, "company": own or frappe.defaults.get_user_default("Company") or frappe.defaults.get_global_default("company"),
 		"items": [{"item_code": code, "qty": qty} for code, qty in rows.items()]})
 	if base:
 		bom.update({k: v for k, v in frappe.db.get_value("BOM", base, ["company", "rm_cost_as_per", "buying_price_list"],
@@ -452,6 +477,7 @@ def save_bom(data):
 			frappe.throw(_("A BOM cannot list the item it makes."), title=_("Invalid Item"))
 		bom = _new_bom(item, data.get("quantity"), rows)
 		return {"name": bom.name, "created": 1}
+	catalogue.check_bom(name)
 	current = frappe.get_doc("BOM", name)
 	if current.item in rows:
 		frappe.throw(_("A BOM cannot list the item it makes."), title=_("Invalid Item"))
@@ -476,11 +502,13 @@ def save_bom(data):
 def set_bom_state(name, action):
 	"""`default`: the Item's default BOM. `off`: switched off - not offered any more. `on`: on again."""
 	require_admin()
+	catalogue.check_bom(name)
 	doc = frappe.get_doc("BOM", name)
 	if doc.docstatus != 1:
 		frappe.throw(_("Only a submitted BOM can be changed this way."))
 	if action == "default":
-		doc.is_active, doc.is_default = 1, 1
+		# A company with its own catalogue: its newest active BOM is the one used.
+		doc.is_active, doc.is_default = 1, 0 if catalogue.scoped_company() else 1
 	elif action == "off":
 		if _bom_users().get(name) and any(not u.startswith("SOL-INST") for u in _bom_users()[name]):
 			frappe.throw(_("{0} is used by {1}. Give them another BOM first.").format(name, ", ".join(_bom_users()[name])),

@@ -75,11 +75,12 @@ TASKS = (
 	),
 	(
 		"REVIEW_PACKAGES",
-		"Review the starter packages and your own pricing",
-		"Packages at 1, 2, 3 and 5 kW were seeded with representative pricing so you can "
-		"quote immediately. They are a starting point, not your price list.",
+		"Set up your product catalogue and put in your prices",
+		"On first sign-in you choose whether to start with the ready-made items, bundles, "
+		"BOMs and packages. Nothing arrives priced, and ready-made packages arrive as drafts: "
+		"put in your own selling prices, then make each package Active to quote it.",
 		0,
-		"/a3solaportal/packages",
+		"/a3solaportal/catalogue-setup",
 	),
 )
 

@@ -1181,16 +1181,19 @@ class SolarDesignEstimate(Document):
 		"""A panel row the package rates leave at 0 - and no package covers - is priced at its
 		panel's selling price: its own Panel Item's, else Wp x rate per watt from the panel list
 		(api/structure_bom)."""
+		from a3_sola.api.catalogue import selling_price_list
 		from a3_sola.api.structure_bom import panel_rate
 
+		price_list = selling_price_list(self.get("company"))
 		for row in self.get("panels"):
 			if flt(row.rate) or self.included(row) or not (row.panel_make and flt(row.panel_capacity_wp)):
 				continue
 			# The row's own Item's selling price, else the panel list's for its make and Wp.
-			own = flt(frappe.db.get_value("Item Price", {"item_code": row.panel_item, "price_list": "Standard Selling"},
+			own = flt(frappe.db.get_value("Item Price", {"item_code": row.panel_item, "price_list": price_list},
 				"price_list_rate")) if row.get("panel_item") else 0
 			make = frappe.db.get_value("Component Make", row.panel_make, "make_name")
-			row.rate = own or panel_rate(make, flt(row.panel_capacity_wp), row.panel_type != "Non-DCR", row.panel_variant)
+			row.rate = own or panel_rate(make, flt(row.panel_capacity_wp), row.panel_type != "Non-DCR", row.panel_variant,
+				self.get("company"))
 
 	def commercials(self):
 		"""Each System & Options table's total, the tax on them and the total, and the KSEB fees.

@@ -170,15 +170,35 @@ def _assemblies():
 	- not the packages' own Items, whose BOM is the package's."""
 	from a3_sola.api.package_items import PACKAGE_GROUP
 
+	from a3_sola.api import catalogue
+
 	out = {}
-	for item in frappe.get_all("BOM", filters={"is_active": 1, "docstatus": 1}, pluck="item"):
+	bom_filters = {"is_active": 1, "docstatus": 1}
+	if catalogue.bom_filter():
+		bom_filters["company"] = catalogue.bom_filter()
+	for item in frappe.get_all("BOM", filters=bom_filters, pluck="item"):
 		out[item] = "BOM"
 	if frappe.db.exists("DocType", "Product Bundle"):
 		filters = {"disabled": 0} if frappe.get_meta("Product Bundle").has_field("disabled") else {}
 		for item in frappe.get_all("Product Bundle", filters=filters, pluck="new_item_code"):
 			out[item] = "Bundle"
 	packages = set(frappe.get_all("Item", filters={"name": ["in", list(out)], "item_group": PACKAGE_GROUP}, pluck="name")) if out else set()
-	return {item: kind for item, kind in out.items() if item not in packages}
+	allowed = catalogue.allowed_items()
+	return {item: kind for item, kind in out.items() if item not in packages and (allowed is None or item in allowed)}
+
+
+def _item_filters(filters):
+	from a3_sola.api import catalogue
+
+	return catalogue.scope(filters)
+
+
+def _bom_filters(filters):
+	from a3_sola.api import catalogue
+
+	if catalogue.bom_filter():
+		filters["company"] = catalogue.bom_filter()
+	return filters
 
 
 def _tagged(label, kind):
@@ -200,7 +220,9 @@ def _item_choices(assemblies=None):
 	# or an inverter fills its row's make and wattage or kW from them.
 	spec = [f for f in ("make", "model", "capacity", "phase", "inverter_topology") if frappe.db.has_column("Item", f)]
 	fields = ["name", "item_name", "item_group", "description"] + spec
-	items = frappe.get_all("Item", filters={"disabled": 0, "item_group": ["in", list(set(_under(groups)) | add_ons)]},
+	from a3_sola.api import catalogue
+
+	items = frappe.get_all("Item", filters=catalogue.scope({"disabled": 0, "item_group": ["in", list(set(_under(groups)) | add_ons)]}),
 		fields=fields, order_by="item_name asc", limit_page_length=ITEM_LIMIT)
 	listed = {i.name for i in items}
 	items += frappe.get_all("Item", filters={"disabled": 0, "name": ["in", [a for a in assemblies if a not in listed]]},
@@ -209,8 +231,7 @@ def _item_choices(assemblies=None):
 	for item in items:
 		text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", item.description or ""))).strip() or item.item_name
 		kind = assemblies.get(item.name)
-		entry = {"value": item.name, "label": _tagged(item.item_name if item.item_name == item.name else
-			"{0} ({1})".format(item.item_name, item.name), kind), "text": text, "group": item.item_group, "kind": kind}
+		entry = {"value": item.name, "label": _tagged(_label(item.name, item.item_name), kind), "text": text, "group": item.item_group, "kind": kind}
 		if item.get("make"):
 			entry["make"] = item.make
 		if item.get("model"):
@@ -298,12 +319,12 @@ def _choices():
 			"milestones": milestones.get(t.name, [])} for t in frappe.get_all("Billing Milestone Template",
 				filters={"is_active": 1}, fields=["name", "template_name", "company"], order_by="template_name")],
 		"BOM": [{"value": b.name, "label": "{0} ({1})".format(b.name, b.item)} for b in frappe.get_all("BOM",
-			filters={"docstatus": 1, "is_active": 1}, fields=["name", "item"], order_by="name desc", limit_page_length=2000)],
+			filters=_bom_filters({"docstatus": 1, "is_active": 1}), fields=["name", "item"], order_by="name desc", limit_page_length=2000)],
 		"UOM": [{"value": u, "label": u} for u in frappe.get_all("UOM", filters={"enabled": 1}, pluck="name", order_by="name")],
 		"Company": [{"value": c, "label": c} for c in companies],
 		# The BOM tab's tables take any Item; choosing one fills its Category and UOM.
-		"Item": sorted([{"value": i.name, "label": _tagged(i.item_name if i.item_name == i.name else "{0} ({1})".format(i.item_name, i.name),
-			assemblies.get(i.name)), "group": i.item_group, "uom": i.stock_uom, "kind": assemblies.get(i.name)} for i in frappe.get_all("Item", filters={"disabled": 0},
+		"Item": sorted([{"value": i.name, "label": _tagged(_label(i.name, i.item_name),
+			assemblies.get(i.name)), "group": i.item_group, "uom": i.stock_uom, "kind": assemblies.get(i.name)} for i in frappe.get_all("Item", filters=_item_filters({"disabled": 0}),
 				fields=["name", "item_name", "item_group", "stock_uom"], order_by="item_name asc", limit_page_length=ITEM_LIMIT)],
 			# The bundles and BOMs first.
 			key=lambda e: ({"Bundle": 0, "BOM": 1}.get(e["kind"], 2), e["label"].lower())),
@@ -546,3 +567,9 @@ def item_rate(item, uom=None):
 	from a3_sola.api.package_kits import selling_rate
 
 	return selling_rate(item, uom) if item and frappe.db.exists("Item", item) else 0
+
+
+def _label(code, item_name):
+	from a3_sola.api.catalogue import item_label
+
+	return item_label(code, item_name)

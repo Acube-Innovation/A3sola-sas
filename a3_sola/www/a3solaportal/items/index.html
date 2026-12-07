@@ -6,10 +6,15 @@
 		<h2 class="a3s-main__title">Items</h2>
 		<p class="a3s-main__sub">Panels, inverters, meters and every other item: their details, selling rate and papers.</p>
 	</div>
-	<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/items/edit">
-		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-box"></use></svg>
-		<span>New item</span>
-	</a>
+	<div class="a3s-leads__actions">
+		{%- if own_catalogue %}
+		<a class="a3s-btn a3s-btn--secondary" href="/a3solaportal/catalogue-setup"><span>Add ready-made</span></a>
+		{%- endif %}
+		<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/items/edit">
+			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-box"></use></svg>
+			<span>New item</span>
+		</a>
+	</div>
 </div>
 
 <div class="a3s-users__bar">

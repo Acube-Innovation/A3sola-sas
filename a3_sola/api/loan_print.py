@@ -157,6 +157,7 @@ def quotation_doc(inst):
 		return None
 	from erpnext.controllers.accounts_controller import get_taxes_and_charges
 
+	from a3_sola.api.catalogue import selling_price_list
 	from a3_sola.api.quotation_option import apply_option
 
 	currency = frappe.db.get_value("Company", inst.company, "default_currency") or "INR"
@@ -164,7 +165,7 @@ def quotation_doc(inst):
 	q.update({"company": inst.company, "transaction_date": frappe.utils.today(), "quotation_to": "Customer",
 		"customer_name": inst.get("consumer_name") or "", "currency": currency, "conversion_rate": 1,
 		"price_list_currency": currency, "plc_conversion_rate": 1,
-		"selling_price_list": frappe.db.get_single_value("Selling Settings", "selling_price_list"),
+		"selling_price_list": selling_price_list(inst.company),
 		"solar_design_estimate": inst.solar_design_estimate})
 	template = frappe.db.get_value("Sales Taxes and Charges Template", {"company": inst.company, "is_default": 1,
 		"disabled": 0}, "name")

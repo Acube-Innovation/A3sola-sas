@@ -22,4 +22,8 @@ def get_context(context):
 	)
 	context.csrf_token = frappe.sessions.get_csrf_token()
 	context.data = portal_catalog.items()
+	from a3_sola.api import catalogue
+
+	# A company with its own catalogue may add more of the ready-made items, bundles and BOMs.
+	context.own_catalogue = catalogue.owns_catalogue(catalogue.user_company())
 	return context

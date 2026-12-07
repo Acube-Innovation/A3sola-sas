@@ -167,8 +167,13 @@ class MultiCompanyStrategy(TenancyStrategy):
 		"""
 		from a3_sola.setup import install
 
+		from a3_sola.api import catalogue
+
 		company = context.company or context.tenant.company
-		seeded = install.seed_masters(company)
+		# No packages: the tenant chooses ready-made items, bundles, BOMs and packages when it
+		# first signs in (api/catalogue), and its catalogue and price list are its own.
+		seeded = install.seed_masters(company, packages=False)
+		catalogue.start(company)
 		blueprint_created = _run_blueprint(context, company)
 		missing = _verify_essential_masters(company) + _verify_blueprint_completeness(context, company)
 		if missing:
@@ -473,7 +478,6 @@ ESSENTIAL_MASTERS = (
 	("Roof Type", "no roof types, so a site survey cannot be completed"),
 	("Subsidy Scheme", "no scheme, so no eligibility check and no subsidy"),
 	("Electricity Tariff", "no tariff, so every savings figure is zero"),
-	("Solar Package", "no packages, so there is nothing to quote"),
 	("Component Make", "no makes, so no warranty terms"),
 	("Installation Stage Template", "no task template, so no installation can start"),
 	("Document Checklist Template", "no checklists, so no document pack"),

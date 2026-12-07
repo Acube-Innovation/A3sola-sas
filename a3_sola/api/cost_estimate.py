@@ -104,8 +104,10 @@ def catalogue():
 	"""Everything the left-hand side offers: packages with their BOM, add-on items,
 	the tax templates and the terms templates. One call, on page load."""
 	frappe.has_permission("Quotation", "read", throw=True)
+	from a3_sola.api.catalogue import selling_price_list
+
 	company = _company()
-	price_list = frappe.db.get_single_value("Selling Settings", "selling_price_list")
+	price_list = selling_price_list(company)
 
 	packages = frappe.get_all(
 		"Solar Package",
@@ -174,9 +176,13 @@ def catalogue():
 
 	package_items = {p.item for p in packages if p.item}
 	addons = []
+	from a3_sola.api import catalogue
+
+	with catalogue.pricing(company):
+		item_filters = catalogue.scope({"is_sales_item": 1, "disabled": 0, "has_variants": 0})
 	for item in frappe.get_all(
 		"Item",
-		filters={"is_sales_item": 1, "disabled": 0, "has_variants": 0},
+		filters=item_filters,
 		fields=["name", "item_name", "item_group", "stock_uom", "standard_rate", "description"],
 		order_by="item_group asc, item_name asc",
 		limit_page_length=200,

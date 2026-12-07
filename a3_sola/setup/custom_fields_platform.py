@@ -22,7 +22,38 @@ PLATFORM_CUSTOM_FIELDS = {
 			"insert_after": "company_name",
 			"no_copy": 1,
 			"description": "The provisioned tenant this company belongs to. Set by provisioning.",
-		}
+		},
+		{
+			"fieldname": "a3s_own_catalogue",
+			"label": "Own Product Catalogue",
+			"fieldtype": "Check",
+			"insert_after": "a3_sola_tenant",
+			"no_copy": 1,
+			"description": (
+				"The company sees only the Items in its own catalogue (Company Item) and sells from "
+				"its own price list. Set for every tenant by provisioning."
+			),
+		},
+		{
+			"fieldname": "a3s_selling_price_list",
+			"label": "Selling Price List",
+			"fieldtype": "Link",
+			"options": "Price List",
+			"insert_after": "a3s_own_catalogue",
+			"no_copy": 1,
+			"depends_on": "a3s_own_catalogue",
+			"description": "The company's own selling prices. Empty means the Selling Settings' list.",
+		},
+		{
+			"fieldname": "a3s_catalogue_setup",
+			"label": "Catalogue Setup",
+			"fieldtype": "Select",
+			"options": "\nPending\nDone",
+			"insert_after": "a3s_selling_price_list",
+			"no_copy": 1,
+			"depends_on": "a3s_own_catalogue",
+			"description": "Pending: the company's admin is asked the catalogue setup questions on sign-in.",
+		},
 	],
 	"User": [
 		{
@@ -126,4 +157,22 @@ PLATFORM_CUSTOM_FIELDS = {
 			"description": "The company that prints on this letter head. Set when a company makes it its default.",
 		}
 	],
+	# Global: offered to every new client to copy into its own catalogue (api/catalogue). Set in
+	# the desk by the platform team, on the first company's records only.
+	**{
+		doctype: [{
+			"fieldname": "a3s_global",
+			"label": "Global (offered to new clients)",
+			"fieldtype": "Check",
+			"insert_after": after,
+			"no_copy": 1,
+			"allow_on_submit": 1 if doctype == "BOM" else 0,
+			"description": (
+				"New clients may copy this into their own catalogue when they set it up. Ticking a "
+				"bundle, BOM or package ticks the items it is made of too."
+			),
+		}]
+		for doctype, after in (("Item", "disabled"), ("Product Bundle", "disabled"), ("BOM", "is_default"),
+			("Solar Package", "status"))
+	},
 }
