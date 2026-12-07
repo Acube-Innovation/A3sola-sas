@@ -147,7 +147,7 @@
    "fieldname": "annual_months_free",
    "fieldtype": "Int",
    "label": "Months Free on Annual",
-   "default": "2"
+   "default": "0"
   },
   {
    "fieldname": "cb_5",

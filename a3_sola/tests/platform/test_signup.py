@@ -107,8 +107,8 @@ class TestSignupCreation(SignupTestCase):
 		self._submit(billing_cycle="Annual")
 		doc = self._record()
 		self.assertEqual(flt(doc.implementation_fee, 2), 0.00)
-		self.assertEqual(flt(doc.subtotal, 2), 30000.00)
-		self.assertEqual(flt(doc.total_amount, 2), 35400.00)
+		self.assertEqual(flt(doc.subtotal, 2), 36000.00)
+		self.assertEqual(flt(doc.total_amount, 2), 42480.00)
 
 	def test_additional_users_are_priced_and_counted(self):
 		self._submit(additional_users=3)
