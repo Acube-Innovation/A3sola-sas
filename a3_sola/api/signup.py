@@ -30,9 +30,9 @@ import secrets
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_url, now_datetime
+from frappe.utils import cint, flt, get_url, now_datetime
 
-from a3_sola.api import platform
+from a3_sola.api import platform, tax
 from a3_sola.api.ratelimit import (
 	client_ip,
 	limit_by_identifier,
@@ -130,10 +130,17 @@ def validate_phone(phone, country="India"):
 	return phone
 
 
-def validate_gstin(gstin):
+def validate_gstin(gstin, state_code=None):
 	gstin = _clean(gstin, 15).upper()
 	if gstin and not GSTIN_PATTERN.match(gstin):
 		frappe.throw(_("That GSTIN does not look right."), title=_("Check the GSTIN"))
+	# A GSTIN starts with its state's code; one from another state would put the wrong
+	# GST on the invoice.
+	if gstin and state_code and gstin[:2] != state_code:
+		frappe.throw(
+			_("That GSTIN is registered in another state. Check the GSTIN or the state."),
+			title=_("Check the GSTIN"),
+		)
 	return gstin
 
 
@@ -225,6 +232,13 @@ def submit_signup(payload):
 		cycle = "Monthly"
 
 	country = _clean(data.get("country"), 60) or "India"
+	# The state decides CGST+SGST or IGST on every invoice, so it must be one the tax
+	# module knows - never free text, which falls back to the supplier's state unseen.
+	state = _clean(data.get("state"), 60)
+	if country == "India":
+		state = tax.state_name_for(state)
+		if not state:
+			frappe.throw(_("Choose your state from the list."), title=_("State Needed"))
 	doc = frappe.get_doc(
 		{
 			"doctype": "Subscription Signup",
@@ -234,9 +248,9 @@ def submit_signup(payload):
 			"designation": _clean(data.get("designation")),
 			"organisation_name": _require(data, "organisation_name", _("Organisation name")),
 			"organisation_type": _clean(data.get("organisation_type"), 40) or "Solar EPC",
-			"gstin": validate_gstin(data.get("gstin")),
+			"gstin": validate_gstin(data.get("gstin"), tax.state_code_for(state)),
 			"city": _clean(data.get("city")),
-			"state": _clean(data.get("state")),
+			"state": state,
 			"country": country if frappe.db.exists("Country", country) else "India",
 			"website": _clean(data.get("website"), 200),
 			"approximate_monthly_installations": _clean(
@@ -533,6 +547,10 @@ def _summary_payload(doc):
 		"additional_user_amount": doc.additional_user_amount,
 		"implementation_fee": doc.implementation_fee,
 		"subtotal": doc.subtotal,
+		"tax_amount": doc.tax_amount,
+		# The rate the snapshot was taken at, read back from it: a later change in
+		# Settings must not relabel a price somebody has already been quoted.
+		"tax_rate": round(flt(doc.tax_amount) * 100.0 / flt(doc.subtotal), 2) if flt(doc.subtotal) else 0,
 		"total_amount": doc.total_amount,
 		"line_items": frappe.parse_json(doc.price_breakdown or "[]"),
 		"status": doc.status,

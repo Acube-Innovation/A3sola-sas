@@ -88,6 +88,10 @@
 	</div>
 	{%- endfor %}
 </div>
+{%- set gst_rate = frappe.db.get_single_value("A3 Sola Settings", "subscription_gst_rate") or 18 %}
+<p class="a3s-small a3s-muted a3s-reveal" style="text-align:center;margin-top:1.5rem">
+	Prices are in Indian rupees and exclude GST, charged at {{ "%g" | format(gst_rate) }}% on top.
+</p>
 
 {#- The comparison table. On mobile it becomes stacked cards rather than a scroll. -#}
 <div class="a3s-compare a3s-reveal">

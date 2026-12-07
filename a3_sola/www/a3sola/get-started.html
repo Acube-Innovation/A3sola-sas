@@ -159,8 +159,14 @@
 							<input type="text" id="city" name="city" autocomplete="address-level2">
 						</div>
 						<div class="a3s-field">
-							<label for="state">State</label>
-							<input type="text" id="state" name="state" autocomplete="address-level1">
+							<label for="state">State <span aria-hidden="true">*</span></label>
+							{#- A list, not free text: the state decides CGST+SGST or IGST on the invoice. -#}
+							<select id="state" name="state" required autocomplete="address-level1">
+								<option value="">Choose your state</option>
+								{%- for state in indian_states %}
+								<option value="{{ state }}">{{ state }}</option>
+								{%- endfor %}
+							</select>
 						</div>
 					</div>
 					<div class="a3s-field">

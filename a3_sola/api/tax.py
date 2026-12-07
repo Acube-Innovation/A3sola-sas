@@ -27,24 +27,41 @@ from a3_sola.api.settings import get_float, get_value
 #: breaks their input tax credit, which they will notice at their next return.
 GSTIN_PATTERN = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$")
 
-#: Enough to resolve a typed state name to its GST code. Not exhaustive - an unknown
-#: state falls back to whatever the customer's GSTIN says, which is authoritative.
-STATE_CODES = {
-	"jammu and kashmir": "01", "himachal pradesh": "02", "punjab": "03",
-	"chandigarh": "04", "uttarakhand": "05", "haryana": "06", "delhi": "07",
-	"rajasthan": "08", "uttar pradesh": "09", "bihar": "10", "sikkim": "11",
-	"arunachal pradesh": "12", "nagaland": "13", "manipur": "14", "mizoram": "15",
-	"tripura": "16", "meghalaya": "17", "assam": "18", "west bengal": "19",
-	"jharkhand": "20", "odisha": "21", "chhattisgarh": "22", "madhya pradesh": "23",
-	"gujarat": "24", "maharashtra": "27", "karnataka": "29", "goa": "30",
-	"lakshadweep": "31", "kerala": "32", "tamil nadu": "33", "puducherry": "34",
-	"andaman and nicobar islands": "35", "telangana": "36", "andhra pradesh": "37",
-	"ladakh": "38",
-}
+#: Every state and union territory with its GST state code, as the signup form lists them.
+#: The place of supply - CGST+SGST or IGST - is decided from this, so the form offers these
+#: names and nothing typed by hand.
+INDIAN_STATES = (
+	("Andaman and Nicobar Islands", "35"), ("Andhra Pradesh", "37"),
+	("Arunachal Pradesh", "12"), ("Assam", "18"), ("Bihar", "10"), ("Chandigarh", "04"),
+	("Chhattisgarh", "22"), ("Dadra and Nagar Haveli and Daman and Diu", "26"),
+	("Delhi", "07"), ("Goa", "30"), ("Gujarat", "24"), ("Haryana", "06"),
+	("Himachal Pradesh", "02"), ("Jammu and Kashmir", "01"), ("Jharkhand", "20"),
+	("Karnataka", "29"), ("Kerala", "32"), ("Ladakh", "38"), ("Lakshadweep", "31"),
+	("Madhya Pradesh", "23"), ("Maharashtra", "27"), ("Manipur", "14"),
+	("Meghalaya", "17"), ("Mizoram", "15"), ("Nagaland", "13"), ("Odisha", "21"),
+	("Puducherry", "34"), ("Punjab", "03"), ("Rajasthan", "08"), ("Sikkim", "11"),
+	("Tamil Nadu", "33"), ("Telangana", "36"), ("Tripura", "16"),
+	("Uttar Pradesh", "09"), ("Uttarakhand", "05"), ("West Bengal", "19"),
+)
+
+STATE_CODES = {name.lower(): code for name, code in INDIAN_STATES}
 
 
 def state_code_for(state_name):
 	return STATE_CODES.get((state_name or "").strip().lower())
+
+
+def state_name_for(state_name):
+	"""The listed spelling of a state, or None when it is not one of INDIAN_STATES."""
+	wanted = (state_name or "").strip().lower()
+	return next((name for name, _code in INDIAN_STATES if name.lower() == wanted), None)
+
+
+def gst_on(taxable_value):
+	"""GST on an amount at the subscription rate: (rate, tax). The total is the same
+	whichever way the place of supply splits it, so no state is needed to quote it."""
+	rate = flt(get_float("subscription_gst_rate", 18.0))
+	return rate, flt(flt(taxable_value, 2) * rate / 100.0, 2)
 
 
 def validate_gstin(gstin, state_code=None):

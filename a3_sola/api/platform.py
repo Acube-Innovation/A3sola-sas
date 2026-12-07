@@ -19,7 +19,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from a3_sola.api import ratelimit
+from a3_sola.api import ratelimit, tax
 
 CONTENT_CACHE_KEY = "a3_sola_platform_content"
 PLAN_CODE_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -294,8 +294,11 @@ def calculate_plan_total(plan_code, cycle="monthly", additional_users=0):
 			"subtotal": 0.0,
 			# Same shape as a priced result: a caller reading tax_amount should get a
 			# number, not a KeyError, whichever kind of plan it asked about.
+			"tax_rate": 0.0,
 			"tax_amount": 0.0,
 			"total_amount": 0.0,
+			"recurring_subtotal": 0.0,
+			"recurring_total": 0.0,
 			"included_users": cint(plan.included_users),
 			"additional_users": additional_users,
 			"total_users": cint(plan.included_users) + additional_users,
@@ -342,6 +345,12 @@ def calculate_plan_total(plan_code, cycle="monthly", additional_users=0):
 		)
 
 	subtotal = flt(base + user_amount + implementation, 2)
+	# Plan prices are before GST, and checkout charges GST on top (payments.py), so the
+	# quote carries it too: the total shown is the total charged. Only the split between
+	# CGST+SGST and IGST waits for the customer's state; the amount does not.
+	tax_rate, tax_amount = tax.gst_on(subtotal)
+	recurring_subtotal = flt(base + user_amount, 2)
+	recurring_tax = tax.gst_on(recurring_subtotal)[1]
 	return {
 		"plan_code": plan.plan_code,
 		"plan_name": plan.plan_name,
@@ -356,9 +365,12 @@ def calculate_plan_total(plan_code, cycle="monthly", additional_users=0):
 		"implementation_fee_waived": waived,
 		"implementation_fee_list": fee,
 		"subtotal": subtotal,
-		# Tax is settled in Phase 5 against the customer's GSTIN and place of supply.
-		"tax_amount": 0.0,
-		"total_amount": subtotal,
+		"tax_rate": tax_rate,
+		"tax_amount": tax_amount,
+		"total_amount": flt(subtotal + tax_amount, 2),
+		# What each later cycle costs: the plan and its users, without the one-time fee.
+		"recurring_subtotal": recurring_subtotal,
+		"recurring_total": flt(recurring_subtotal + recurring_tax, 2),
 		"included_users": cint(plan.included_users),
 		"additional_users": additional_users,
 		"total_users": cint(plan.included_users) + additional_users,

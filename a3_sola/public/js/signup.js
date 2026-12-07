@@ -263,9 +263,11 @@
 					? "<s>" + money(data.implementation_fee_list, c) + "</s> " + money(0, c)
 					: money(data.implementation_fee, c));
 		}
-		var recurring = data.base_amount + data.additional_user_amount;
+		if (data.tax_amount) {
+			html += line("GST (" + data.tax_rate + "%)", "", money(data.tax_amount, c));
+		}
 		html += line("Total due now",
-			"Then " + money(recurring, c) + " a " + per(data),
+			"Then " + money(data.recurring_total, c) + " a " + per(data) + (data.tax_amount ? ", GST included" : ""),
 			money(data.total_amount, c), "a3s-line--total");
 		return html;
 	}
@@ -274,9 +276,11 @@
 	function otherText() {
 		if (!other || !quote || other.plan_code !== quote.plan_code) return "";
 		var c = other.currency;
-		var recurring = other.base_amount + other.additional_user_amount;
+		var recurring = other.recurring_total;
 		if (other.cycle === "annual") {
-			var monthlyYear = (quote.base_amount + quote.additional_user_amount) * 12 + quote.implementation_fee;
+			// A year on monthly: the first payment (implementation included), then eleven more.
+			// Both sides include GST, so the saving is what the customer actually keeps.
+			var monthlyYear = quote.total_amount + quote.recurring_total * 11;
 			var saving = monthlyYear - other.total_amount;
 			return "Annual: " + money(other.total_amount, c) + " now, then " + money(recurring, c) + " a year" +
 				(other.implementation_fee_waived ? ", implementation waived" : "") +
