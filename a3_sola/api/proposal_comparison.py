@@ -12,7 +12,7 @@ and the proposal PDF, so all three say the same.
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, get_datetime
 
 #: The components an option is compared on, as (table, label).
 MAIN_COMPONENTS = (("panels", "Solar Panel"), ("inverters", "Inverter"), ("batteries", "Battery"))
@@ -102,12 +102,47 @@ def _signature(lines):
 	return sorted((line["description"], line["capacity"], line["qty"]) for line in lines)
 
 
-def comparison(estimates):
-	"""Option 1 in full, and for each further option the main components that differ."""
+def version_options(doc):
+	"""The proposal's estimates by the version that quoted them, and that version of each.
+
+	Version 1's own estimate comes first - the design every other option is compared with, a
+	revise having made a later one the proposal's base - then Version 1's other options, then
+	each later version's. A version's own estimate is that version's; any other estimate is the
+	first version raised after it was made. One made after the latest version is shown last,
+	without a version. Before there is a version, the proposal's own order and no versions.
+	"""
+	from a3_sola.api.proposal import proposal_estimate_names
+
+	names = proposal_estimate_names(doc)
+	versions = sorted((v for v in doc.get("versions") or [] if cint(v.version_no)), key=lambda v: cint(v.version_no))
+	if not versions:
+		return names, {}
+	own = {}
+	for v in versions:
+		if v.solar_design_estimate:
+			own.setdefault(v.solar_design_estimate, cint(v.version_no))
+	names = list(dict.fromkeys([v.solar_design_estimate for v in versions if v.solar_design_estimate] + names))
+	created = dict(frappe.get_all("Solar Design Estimate", filters={"name": ["in", names]},
+		fields=["name", "creation"], as_list=True))
+	names = [n for n in names if n in created]
+	tags = {}
+	for name in names:
+		tags[name] = own.get(name) or next((cint(v.version_no) for v in versions
+			if v.version_date and get_datetime(v.version_date) >= get_datetime(created[name])), None)
+	position = {name: i for i, name in enumerate(names)}
+	names.sort(key=lambda n: (tags[n] is None, tags[n] or 0, own.get(n) != tags[n], position[n]))
+	return names, {n: tags[n] for n in names if tags[n]}
+
+
+def comparison(estimates, versions=None):
+	"""Option 1 in full, and for each further option the main components that differ.
+	`versions` ({estimate: version_no}, from version_options) labels each option's version."""
 	names = [n for n in dict.fromkeys(estimates or []) if n and frappe.db.exists("Solar Design Estimate", n)]
 	if not names:
 		return None
 	summaries = [estimate_summary(n) for n in names]
+	for summary in summaries:
+		summary["version"] = (versions or {}).get(summary["name"])
 	base = summaries[0]
 	variants = []
 	for number, other in enumerate(summaries[1:], start=2):
@@ -128,9 +163,9 @@ def comparison(estimates):
 	return {"base": base, "variants": variants}
 
 
-def render(estimates, for_print=False):
+def render(estimates, for_print=False, versions=None):
 	"""The comparison as HTML, or an empty string when there is nothing to compare."""
-	data = comparison(estimates)
+	data = comparison(estimates, versions)
 	if not data:
 		return ""
 	return frappe.render_template(

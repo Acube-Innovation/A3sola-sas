@@ -34,7 +34,9 @@
 		<thead>
 			<tr>
 				{%- for h in headers %}
-				<th{% if h.num %} class="a3s-table__num"{% elif h.status %} class="a3s-table__status"{% endif %}>{{ h.label }}</th>
+				<th{% if h.num %} class="a3s-table__num"{% elif h.status %} class="a3s-table__status"{% endif %}>
+					{%- if h.sr_only %}<span class="a3s-sr-only">{{ h.label }}</span>{% else %}{{ h.label }}{% endif -%}
+				</th>
 				{%- endfor %}
 			</tr>
 		</thead>
@@ -70,6 +72,13 @@
 							<svg class="a3s-ic" aria-hidden="true"><use href="#ic-whatsapp"></use></svg>
 						</a>
 						{%- else %}<span class="a3s-table__muted" title="No mobile number">&mdash;</span>{% endif -%}
+					{%- elif cell.lines -%}
+						{#- Stacked lines, the first the cell's value and those under it smaller; a pill line in its pill. -#}
+						<span class="a3s-table__lines">
+							{%- for line in cell.lines %}
+							<span class="{% if line.pill %}a3s-pill a3s-pill--blue{% elif not loop.first %}a3s-table__sub{% endif %}">{{ line.text | e }}</span>
+							{%- endfor %}
+						</span>
 					{%- elif cell.badge -%}
 						<span class="a3s-badge">{{ cell.text }}</span>
 					{%- elif cell.text == "—" -%}

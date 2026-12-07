@@ -17,7 +17,7 @@ so a list or a report reads the current state without walking the table.
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, getdate, now_datetime
+from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
 
 from a3_sola.api.permissions import assert_same_company
 from a3_sola.api.settings import get_settings, get_value
@@ -500,27 +500,33 @@ def _save_version_change(doc):
 	return doc
 
 
-def _make_base(doc, estimate):
+def _make_base(doc, estimate, options=None):
 	"""Quote `estimate` from now on: first in the proposal's estimates, which is what the PDF
 	and the next version are drawn from. A changed design saved as an estimate of its own
-	leaves the earlier versions' estimates - and so what they quoted - as they were."""
-	if not frappe.db.exists("Solar Design Estimate", estimate):
-		frappe.throw(_("Design estimate {0} does not exist.").format(estimate))
+	leaves the earlier versions' estimates - and so what they quoted - as they were.
+
+	`options` are further estimates the version offers beside it (made with it on Revise):
+	listed straight after it."""
+	options = [o for o in dict.fromkeys(options or []) if o and o != estimate]
+	for name in [estimate] + options:
+		if not frappe.db.exists("Solar Design Estimate", name):
+			frappe.throw(_("Design estimate {0} does not exist.").format(name))
 	rows = [r.solar_design_estimate for r in doc.get("design_estimates") or [] if r.solar_design_estimate]
-	if rows[:1] == [estimate]:
+	if rows[:1] == [estimate] and all(o in rows for o in options):
 		doc.solar_design_estimate = estimate
 		return
-	rows = [estimate] + [r for r in rows if r != estimate]
+	rows = [estimate] + options + [r for r in rows if r != estimate and r not in options]
 	doc.set("design_estimates", [])
 	for idx, name in enumerate(rows, start=1):
 		doc.append("design_estimates", {"solar_design_estimate": name, "is_base": 1 if idx == 1 else 0})
 	doc.solar_design_estimate = estimate
 
 
-def version_choices(doc):
-	"""The versions a quotation can be raised for, newest first, each saying what it quoted
-	and whether its estimate was changed after it was raised - the quotation is built from
-	the estimate as it is now."""
+def version_choices(doc, quoted=None):
+	"""The versions a quotation can be raised for, newest first, each saying what it quoted,
+	whether its estimate was changed after it was raised - the quotation is built from the
+	estimate as it is now - and the quotation it already has (`quoted`: version_quotations)."""
+	quoted = version_quotations(doc) if quoted is None else quoted
 	out = []
 	for v in reversed(doc.get("versions") or []):
 		modified = frappe.db.get_value("Solar Design Estimate", v.solar_design_estimate, "modified") \
@@ -532,21 +538,28 @@ def version_choices(doc):
 			"raised": frappe.utils.format_datetime(v.version_date, "d MMM, h:mm a") if v.version_date else "",
 			"outcome": v.outcome or "Awaiting Response",
 			"changed_after": bool(modified and v.version_date and modified > v.version_date),
+			"quotation": quoted[cint(v.version_no)].name if cint(v.version_no) in quoted else "",
 		})
 	return out
 
 
 @frappe.whitelist()
-def add_version(solar_proposal, solar_design_estimate=None, notes=None):
+def add_version(solar_proposal, solar_design_estimate=None, notes=None, options=None):
 	"""Re-quote: open a new version of this proposal rather than a second proposal.
 
 	Pass a design estimate to quote a different one - a revised system after the customer
-	asked for a bigger array, say. The previous version stays exactly as it was sent.
+	asked for a bigger array, say - and `options`, the estimates offered beside it (a list,
+	or its JSON). The previous version stays exactly as it was sent.
 	"""
 	doc = frappe.get_doc("Solar Proposal", solar_proposal)
 	doc.check_permission("write")
-	if solar_design_estimate:
-		_make_base(doc, solar_design_estimate)
+	if isinstance(options, str):
+		options = frappe.parse_json(options) if options.lstrip().startswith("[") else [options]
+	if solar_design_estimate or options:
+		_make_base(doc, solar_design_estimate or doc.solar_design_estimate, options or [])
+		if cint(doc.docstatus) == 1:
+			# A submitted proposal skips validate, which fills the rows: their package, size, total.
+			doc.fill_design_estimates()
 	row = _open_version(doc, notes)
 	_save_version_change(doc)
 	return {"version_no": row.version_no, "status": doc.status}
@@ -772,23 +785,33 @@ def mark_sent(solar_proposal, sent_via="WhatsApp"):
 
 
 @frappe.whitelist()
-def create_quotation(solar_proposal, version_no=None):
+def create_quotation(solar_proposal, version_no=None, solar_design_estimate=None):
 	"""Raise the commercial quotation for the version the customer accepted.
 
 	The proposal is the offer; the quotation is what books it. This does not price anything
 	itself - it hands the accepted version's estimate to the same builder the portal's cost
 	estimate screen uses, so the items, the taxes and the solar figures are produced exactly
 	once and in one place.
+
+	`solar_design_estimate` is the option the client took, when it is not the version's own:
+	any of the proposal's options, of this version or an earlier one (version_options).
 	"""
 	from a3_sola.api import cost_estimate
 
 	doc = frappe.get_doc("Solar Proposal", solar_proposal)
 	doc.check_permission("read")
 	frappe.has_permission("Quotation", "create", throw=True)
+	if solar_design_estimate:
+		from a3_sola.api.proposal_comparison import version_options
 
-	existing = frappe.db.get_value("Quotation", {"solar_proposal": doc.name, "docstatus": ["<", 2]}, "name")
-	if existing:
-		return {"name": existing, "route": cost_estimate.route_of(existing), "existing": True}
+		if solar_design_estimate not in version_options(doc)[0]:
+			frappe.throw(_("Design estimate {0} is not one of the options of {1}.").format(solar_design_estimate, doc.name))
+
+	if not doc.versions:
+		# Nothing issued yet: the proposal has one quotation.
+		existing = frappe.db.get_value("Quotation", {"solar_proposal": doc.name, "docstatus": ["<", 2]}, "name")
+		if existing:
+			return {"name": existing, "route": cost_estimate.route_of(existing), "existing": True}
 
 	if version_no:
 		# The version the client chose - not necessarily the newest. Choosing it is their
@@ -796,6 +819,10 @@ def create_quotation(solar_proposal, version_no=None):
 		version = next((v for v in doc.versions if cint(v.version_no) == cint(version_no)), None)
 		if not version:
 			frappe.throw(_("Version {0} is not on {1}.").format(version_no, doc.name))
+		# Each version is quoted once: the one it has is opened, not a second one made.
+		existing = version_quotations(doc).get(cint(version.version_no))
+		if existing:
+			return {"name": existing.name, "route": cost_estimate.route_of(existing.name), "existing": True}
 		if version.outcome != "Accepted":
 			doc.check_permission("write")
 			version.outcome = "Accepted"
@@ -810,8 +837,11 @@ def create_quotation(solar_proposal, version_no=None):
 				_("Record the customer's acceptance on a version before raising a quotation."),
 				title=_("Not Accepted Yet"),
 			)
+		existing = version_quotations(doc).get(cint(version.version_no))
+		if existing:
+			return {"name": existing.name, "route": cost_estimate.route_of(existing.name), "existing": True}
 
-	estimate_name = version.solar_design_estimate or doc.solar_design_estimate
+	estimate_name = solar_design_estimate or version.solar_design_estimate or doc.solar_design_estimate
 	if not estimate_name:
 		frappe.throw(_("This version quotes no design estimate."), frappe.MandatoryError)
 	estimate = frappe.get_doc("Solar Design Estimate", estimate_name)
@@ -826,6 +856,10 @@ def create_quotation(solar_proposal, version_no=None):
 			title=_("No Package Chosen"),
 		)
 
+	# The line says what it sells: the quoted estimate's package, as the proposal names its
+	# capacity (pull_from_estimate) - not the proposal's, which may be another option's.
+	package = (option.solar_package if option else None) or estimate.solar_package
+	label = frappe.db.get_value("Solar Package", package, "specification_code") or f"{flt(estimate.final_capacity_kw):g}KW"
 	payload = {
 		"company": doc.company,
 		"quotation_to": quotation_to,
@@ -841,14 +875,58 @@ def create_quotation(solar_proposal, version_no=None):
 				"package_option": option.option_name if option else None,
 				"qty": 1,
 				"rate": flt(option.total_option_cost) if option else flt(estimate.total_project_cost),
-				"description": _("{0} - {1}").format(doc.capacity_label or "", option.option_name if option else "")
+				"description": _("{0} - {1}").format(label or "", option.option_name if option else "")
 				.strip(" -")
 				or None,
 			}
 		],
 	}
 	summary = cost_estimate.save(payload)
+	# Which version it books, written by this alone (a read-only field, not the builder's).
+	frappe.db.set_value("Quotation", summary["name"], "solar_proposal_version", cint(version.version_no), update_modified=False)
 	return {"name": summary["name"], "route": cost_estimate.route_of(summary["name"]), "existing": False}
+
+
+#: What a proposal's quotations are read with (version_quotations).
+QUOTATION_FIELDS = ("name", "transaction_date", "status", "docstatus", "solar_proposal", "solar_proposal_version",
+	"solar_design_estimate", "creation")
+
+
+def version_quotations(doc, quotations=None):
+	"""{version number: quotation} for the proposal's quotations not cancelled, the newest
+	where a version has two. A quotation names its version (create_quotation); one made before
+	that, or elsewhere, is the version it quotes the estimate of (quoted_version_of).
+
+	`quotations` are the proposal's, read with QUOTATION_FIELDS newest first, when the caller
+	has them already (a list of proposals reads them all at once)."""
+	if quotations is None:
+		quotations = frappe.get_all("Quotation", filters={"solar_proposal": doc.name, "docstatus": ["<", 2]},
+			fields=list(QUOTATION_FIELDS), order_by="creation desc")
+	out = {}
+	for q in quotations:
+		number = cint(q.get("solar_proposal_version")) or quoted_version_of(doc, q)
+		if number and number not in out:
+			out[number] = q
+	return out
+
+
+def quoted_version_of(doc, quotation):
+	"""The version a quotation that does not name one was raised for: of those raised before it
+	(any, when none was), the one quoting its estimate - or the estimate that is an option of -
+	the accepted one first; else the latest accepted. None when there is none."""
+	estimate = quotation.get("solar_design_estimate")
+	estimates = {estimate, frappe.db.get_value("Solar Design Estimate", estimate, "parent_estimate") if estimate else None}
+	estimates.discard(None)
+	estimates.discard("")
+	made = quotation.get("creation")
+	newest_first = list(reversed(doc.get("versions") or []))
+	before = [v for v in newest_first if not (made and v.version_date and get_datetime(v.version_date) > get_datetime(made))]
+	versions = before or newest_first
+	quoting = [v for v in versions if v.solar_design_estimate in estimates]
+	for found in ([v for v in quoting if v.outcome == "Accepted"], quoting, [v for v in versions if v.outcome == "Accepted"]):
+		if found:
+			return cint(found[0].version_no)
+	return None
 
 
 def _quotation_party(doc):

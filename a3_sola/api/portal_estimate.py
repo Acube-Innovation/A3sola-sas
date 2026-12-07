@@ -470,11 +470,6 @@ def detail_columns(doc=None, prefill=None):
 		{"fieldname": c["fieldname"], "label": _(c["label"]), "key": c["key"], "only_for": "|".join(c.get("only_for") or ())}
 		for c in COMPONENT_FIELDS
 	]
-	# Worked out by the estimate, shown beside the package once there is one.
-	columns[1]["facts"] = [
-		{"label": _("DCR Compliant"), "value": _("Yes") if doc.is_dcr_compliant else _("No")},
-		{"label": _("Proposed System Size (kW)"), "value": "{0:g}".format(flt(doc.final_capacity_kw))},
-	] if doc and doc.solar_package else []
 	return columns
 
 
@@ -1256,12 +1251,18 @@ def save_tab(name, option=None, ops=None):
 	"""Save a tab: the recommended option into this estimate, any other option into the
 	estimate it was saved as - made, for the same lead, the first time it is saved."""
 	root = _load(name, "read")
+	doc = save_option(root, option, _changes(ops))
+	root = frappe.get_doc(DOCTYPE, root.name)
+	return _payload(root, option, frappe.get_doc(DOCTYPE, doc.name))
+
+
+def save_option(root, option, changes=None):
+	"""Save option row `option` of `root` with `changes` applied, as save_tab does, and return
+	the estimate saved: the root for the recommended row, else the row's own estimate - made
+	the first time, and linked from the row."""
 	row, estimate = _tab_target(root, option)
-	doc, _editable = _tab_doc(root, option, _changes(ops), "write")
-	for child in doc.get_all_children():
-		if (child.name or "").startswith(TEMP_ROW):
-			child.name = None
-			child.set("__islocal", 1)
+	doc, _editable = _tab_doc(root, option, changes, "write")
+	_unname_new_rows(doc)
 	if estimate:
 		doc.save()
 	else:
@@ -1270,8 +1271,30 @@ def save_tab(name, option=None, ops=None):
 		# A child row's link, set directly, so the estimate open on step one is not
 		# reported as changed by someone else.
 		frappe.db.set_value("Design Estimate Sizing Option", row.name, "design_estimate", doc.name, update_modified=False)
-	root = frappe.get_doc(DOCTYPE, root.name)
-	return _payload(root, option, frappe.get_doc(DOCTYPE, doc.name))
+	return doc
+
+
+def save_new_estimate(root, values):
+	"""Save `values` - an option row's - as an estimate standing on its own, for the same lead:
+	worked out as save_option works out an option of `root`, but not one of its options. For a
+	design that cannot take another option - it is submitted."""
+	frappe.has_permission(DOCTYPE, "create", throw=True)
+	doc = _new_option_estimate(root, frappe._dict(values))
+	doc.parent_estimate = None
+	doc.source_option = None
+	_work(doc, [])
+	_unname_new_rows(doc)
+	doc._doc_before_save = None
+	doc.insert()
+	return doc
+
+
+def _unname_new_rows(doc):
+	"""Rows named while worked out (_name_new_rows) are new rows again, for the save."""
+	for child in doc.get_all_children():
+		if (child.name or "").startswith(TEMP_ROW):
+			child.name = None
+			child.set("__islocal", 1)
 
 
 def _linked_change(name, option, ops, change):
