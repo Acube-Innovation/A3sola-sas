@@ -125,7 +125,7 @@ def _line_type(label):
 	lowered = (label or "").lower()
 	if "additional user" in lowered:
 		return "Additional Users"
-	if "implementation" in lowered:
+	if "implementation" in lowered or "onboarding" in lowered:
 		return "Implementation Fee"
 	return "Subscription"
 

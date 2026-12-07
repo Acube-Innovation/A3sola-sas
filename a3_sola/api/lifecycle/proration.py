@@ -109,9 +109,9 @@ def calculate_proration(
 				if fee:
 					lines.append(_line(
 						"Implementation Fee",
-						_("Implementation fee waived on annual billing"),
+						_("User setup and onboarding fee waived on annual billing"),
 						full_period=fee, prorated=0.0,
-						notes=_("Waived: annual billing carries no implementation fee."),
+						notes=_("Waived: annual billing carries no setup and onboarding fee."),
 					))
 
 	if change_type in ("Add Seats", "Remove Seats") or seat_delta:

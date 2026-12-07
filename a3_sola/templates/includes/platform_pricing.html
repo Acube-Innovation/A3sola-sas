@@ -12,7 +12,7 @@
 	<h2 id="pricing-heading">Plans that grow with your order book</h2>
 	<p class="a3s-lead">
 		Every plan includes the ERPNext backbone, unlimited installations and free updates.
-		Pay annually and {% if months_free %}{{ months_free_words }} month{{ "s" if months_free != 1 }} {{ "are" if months_free != 1 else "is" }} on us, with {% endif %}the implementation fee {{ "" if months_free else "is " }}waived.
+		Pay annually and {% if months_free %}{{ months_free_words }} month{{ "s" if months_free != 1 }} {{ "are" if months_free != 1 else "is" }} on us, with {% endif %}the setup and onboarding fee {{ "" if months_free else "is " }}waived.
 	</p>
 	<div class="a3s-cycle" data-cycle-toggle role="group" aria-label="Billing cycle">
 		<button type="button" data-cycle="monthly" class="is-active" aria-pressed="true">Monthly</button>
@@ -50,9 +50,9 @@
 		>or {{ frappe.utils.fmt_money(plan.annual_price, currency=plan.currency) }} a year - {{ plan.months_free }} months free</p>
 
 		<p class="a3s-small a3s-muted a3s-plan__impl"
-			data-impl-monthly="{{ frappe.utils.fmt_money(plan.implementation_fee, currency=plan.currency) }} one-time implementation"
-			data-impl-annual="Implementation waived on annual"
-		>{{ frappe.utils.fmt_money(plan.implementation_fee, currency=plan.currency) }} one-time implementation</p>
+			data-impl-monthly="{{ frappe.utils.fmt_money(plan.implementation_fee, currency=plan.currency) }} one-time user setup and onboarding"
+			data-impl-annual="Setup and onboarding waived on annual"
+		>{{ frappe.utils.fmt_money(plan.implementation_fee, currency=plan.currency) }} one-time user setup and onboarding</p>
 
 		<p class="a3s-small a3s-muted">
 			{{ plan.included_users }} users included{% if plan.max_users %}, up to {{ plan.max_users }}{% endif %}
@@ -103,7 +103,7 @@
 				<th scope="col">Monthly</th>
 				<th scope="col">Annual</th>
 				<th scope="col">Additional user</th>
-				<th scope="col">Assisted implementation</th>
+				<th scope="col">User setup and onboarding</th>
 				<th scope="col"><span class="a3s-sr">Action</span></th>
 			</tr>
 		</thead>
@@ -124,7 +124,7 @@
 					>{{ frappe.utils.fmt_money(plan.additional_user_price_monthly, currency=plan.currency) }}/mo</span>
 					{%- endif %}
 				</td>
-				<td data-label="Assisted implementation">
+				<td data-label="User setup and onboarding">
 					{%- if plan.is_custom_pricing %}Scoped with you{% else %}
 					<span data-price-monthly="{{ frappe.utils.fmt_money(plan.implementation_fee, currency=plan.currency) }}"
 						data-price-annual="Waived"
