@@ -183,8 +183,9 @@ the reason.</p>
 <ul>
 <li><strong>Monthly plans:</strong> cancel at any time. Your subscription runs to the end
 of the month you have paid for and is not renewed. The current month is not refunded.</li>
-<li><strong>Annual plans:</strong> cancel at any time. The remainder of the annual term
-is not refunded, because the annual price already carries two months free.</li>
+<li><strong>Annual plans:</strong> cancel at any time. Your subscription runs to the end
+of the year you have paid for and is not renewed. The remainder of the annual term is not
+refunded.</li>
 </ul>
 
 <h2>The implementation fee</h2>

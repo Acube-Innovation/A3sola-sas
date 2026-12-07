@@ -501,7 +501,10 @@ def update_website_context(context):
 	# The public URL, not the base-stripped one used for the lookups below - a canonical
 	# tag pointing at a different address than the page it is on is worse than none.
 	context.canonical_url = frappe.utils.get_url(platform_route(route))
-	context.home_prefix = "" if route in ("", "index") else "/"
+	# What "#contact" hangs off: nothing on the home page, the public site's home elsewhere.
+	# Never the server root - that is ERPNext, not the A3 Sola site.
+	context.home_prefix = "" if route in ("", "index") else platform_route()
+	context.public_link = public_link
 	context.platform_base = platform_route()
 	context.nav_items = _nav_items(route)
 	context.maintenance_active = bool(
@@ -543,6 +546,21 @@ def asset_version():
 	if not cached or cached[0] != mtime:
 		_ASSET_VERSION_CACHE[path] = (mtime, format(int(mtime), "x"))
 	return _ASSET_VERSION_CACHE[path][1]
+
+
+def public_link(url):
+	"""A link stored relative to the public site ("/#contact", "/get-started"), under its base.
+
+	Feature and solution pages keep their call-to-action link as data. Written against the
+	server root it opens ERPNext, so it is resolved against the site's base when rendered.
+	"""
+	url = (url or "").strip()
+	base = route()
+	if not url.startswith("/") or url.startswith("//") or base == "/":
+		return url
+	if url == base or url.startswith((base + "/", base + "#", base + "?")):
+		return url
+	return base + url[1:] if url.startswith(("/#", "/?")) else base + url
 
 
 def platform_route(path=""):

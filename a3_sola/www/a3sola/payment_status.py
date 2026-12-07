@@ -17,7 +17,11 @@ no_cache = 1
 def get_context(context):
 	context.no_cache = 1
 	context.no_index = True
-	context.page_meta_title = "Payment status"
+	from a3_sola.api.gateways.razorpay_client import mock_mode
+
+	# With no live gateway the customer confirmed an order rather than paid for one.
+	context.mock_mode = mock_mode()
+	context.page_meta_title = "Order status" if context.mock_mode else "Payment status"
 
 	reference = (frappe.form_dict.get("ref") or "").strip()[:40]
 	key = (frappe.form_dict.get("t") or "").strip()[:64]

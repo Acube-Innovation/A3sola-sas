@@ -85,11 +85,12 @@
 		<div class="a3s-container" style="text-align:center">
 			<h2 class="a3s-reveal">{{ doc.cta_headline or "See it on your own jobs" }}</h2>
 			<div class="a3s-hero__cta a3s-reveal" style="justify-content:center;margin-top:1.5rem">
-				<a class="a3s-btn a3s-btn--primary" href="{{ doc.cta_button_link or '/get-started' }}"
+				<a class="a3s-btn a3s-btn--primary" href="{{ public_link(doc.cta_button_link or '/get-started') }}"
 					data-analytics="signup_started" data-analytics-source="feature_detail">
 					{{ doc.cta_button_text or "Get started" }}
 				</a>
-				<a class="a3s-btn a3s-btn--secondary" href="/#contact">Book a demo</a>
+				<a class="a3s-btn a3s-btn--secondary" href="{{ home_prefix }}#contact">Book a demo</a>
+				<a class="a3s-btn a3s-btn--ghost a3s-btn--aid" href="{{ platform_base }}/ai-demo" data-analytics="ai_demo_opened" data-analytics-source="solution_detail">View AI-assisted demo</a>
 			</div>
 		</div>
 	</section>

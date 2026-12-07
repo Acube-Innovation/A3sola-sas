@@ -34,7 +34,7 @@
 			btn.addEventListener("click", function () {
 				pane.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
 				status.className = "a3s-form__status";
-				status.textContent = "Simulating…";
+				status.textContent = "Confirming…";
 				a3sCall("a3_sola.api.payments.complete_mock_payment", {
 					signup_reference: reference,
 					token: key,

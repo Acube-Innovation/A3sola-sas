@@ -202,10 +202,13 @@
 					? el.dataset.implAnnual
 					: el.dataset.implMonthly;
 			});
-			// Every CTA carries the selected cycle through to the signup form.
+			// Every CTA carries the selected cycle through to the signup form. Only the query
+			// changes: the path stays as the server wrote it, under the site's base (/a3sola).
 			document.querySelectorAll("a[data-cta-plan]").forEach(function (link) {
-				link.href = "/get-started?package=" + encodeURIComponent(link.dataset.ctaPlan) +
-					"&cycle=" + cycle;
+				var url = new URL(link.getAttribute("href"), window.location.href);
+				url.searchParams.set("package", link.dataset.ctaPlan);
+				url.searchParams.set("cycle", cycle);
+				link.href = url.pathname + url.search;
 			});
 			document.documentElement.setAttribute("data-billing-cycle", cycle);
 			track("pricing_toggle", { cycle: cycle });
@@ -246,6 +249,73 @@
 		});
 	}
 
+	/* ------------------------------------------------------------ demo form */
+	/* The "Request a demo" form on the homepage. Answers from the AI-assisted demo
+	 * (ai_demo.js) arrive through sessionStorage and fill the form in. */
+	function demoForm() {
+		var form = document.getElementById("a3s-demo-form");
+		if (!form) return;
+		var status = form.querySelector(".a3s-form__status");
+		var button = form.querySelector('button[type="submit"]');
+		var planCode = "";
+
+		try {
+			var handed = JSON.parse(sessionStorage.getItem("a3s-ai-demo") || "null");
+			if (handed) {
+				var volume = form.querySelector('[name="approximate_monthly_installations"]');
+				if (volume && handed.volume) volume.value = handed.volume;
+				var message = form.querySelector('[name="message"]');
+				if (message && handed.message && !message.value) message.value = handed.message;
+				planCode = handed.plan_code || "";
+			}
+		} catch (e) { /* no storage, or a stale value: the form still works */ }
+
+		function setStatus(text, tone) {
+			if (!status) return;
+			status.textContent = text || "";
+			status.classList.toggle("is-error", tone === "error");
+			status.classList.toggle("is-success", tone === "ok");
+		}
+
+		form.addEventListener("submit", function (e) {
+			e.preventDefault();
+			var missing = Array.prototype.filter.call(form.querySelectorAll("[required]"), function (el) {
+				return !String(el.value || "").trim();
+			});
+			if (missing.length) {
+				setStatus("Please fill in " + missing.map(function (el) {
+					var label = form.querySelector('label[for="' + el.id + '"]');
+					return label ? label.textContent.replace("*", "").trim().toLowerCase() : el.name;
+				}).join(", ") + ".", "error");
+				missing[0].focus();
+				return;
+			}
+			var payload = {};
+			new FormData(form).forEach(function (value, key) { payload[key] = value; });
+			payload.plan_code = planCode;
+			payload.source = planCode ? "ai-demo" : "website";
+			payload.landing_page = window.location.href;
+			payload.referrer_url = document.referrer;
+			new URLSearchParams(window.location.search).forEach(function (value, key) {
+				if (/^utm_/.test(key)) payload[key] = value;
+			});
+
+			button.disabled = true;
+			setStatus("Sending…");
+			window.a3sCall("a3_sola.api.signup.submit_demo_request", { payload: payload }).then(function (data) {
+				var out = data.message || {};
+				try { sessionStorage.removeItem("a3s-ai-demo"); } catch (err) { /* ignore */ }
+				if (out.next) { window.location.href = out.next; return; }
+				form.reset();
+				setStatus(out.message || "Thanks - we will be in touch shortly.", "ok");
+				button.disabled = false;
+			}).catch(function (err) {
+				setStatus(err.message || "That did not go through. Try again.", "error");
+				button.disabled = false;
+			});
+		});
+	}
+
 	function init() {
 		stickyHeader();
 		mobileNav();
@@ -254,6 +324,7 @@
 		pricingToggle();
 		accordion();
 		declaredEvents();
+		demoForm();
 	}
 
 	if (document.readyState === "loading") {
