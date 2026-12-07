@@ -404,7 +404,9 @@
 			.then(function (response) {
 				var result = response.message || {};
 				try { sessionStorage.removeItem(STORAGE_KEY); } catch (err) {}
-				window.location.href = result.next || "/get-started/check-email";
+				// The server always says where next; the fallback stays under this page's own base.
+				window.location.href = result.next ||
+					window.location.pathname.replace(/\/get-started.*$/, "/get-started/check-email");
 			})
 			.catch(function (err) {
 				button.disabled = false;
