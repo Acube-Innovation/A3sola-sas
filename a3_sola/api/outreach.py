@@ -49,11 +49,21 @@ def step_offset_days(step_name):
 	return 0
 
 
-def signature_block():
-	"""Signature plus social links, assembled from Settings.
+def signature_block(company=None):
+	"""Signature plus social links, assembled from Settings for the site's own company.
 
-	Held as data so a second tenant is not publishing the first tenant's Instagram.
+	Held as data so a second tenant is not publishing the first tenant's Instagram. Settings'
+	signature, website and social links were written for the site's own company; any other
+	company signs with its own name and its own website, from its Company record.
 	"""
+	from a3_sola.api.company_defaults import home_company
+
+	if company and company != home_company():
+		row = frappe.db.get_value("Company", company, ["company_name", "website"], as_dict=True) or frappe._dict()
+		parts = ["Best regards,\n\n{0}".format(row.company_name or company)]
+		if (row.website or "").strip():
+			parts.append(f"Web: {row.website.strip()}")
+		return "\n".join(parts)
 	settings = get_settings()
 	parts = []
 	if settings.outreach_signature:
@@ -81,15 +91,25 @@ def render_message(template, doc=None, context=None):
 		ctx.setdefault("doc", doc)
 		ctx.setdefault("first_name", (getattr(doc, "lead_name", None) or getattr(doc, "customer_name", "") or "").split(" ")[0])
 		ctx.setdefault("full_name", getattr(doc, "lead_name", None) or getattr(doc, "customer_name", ""))
-	ctx.setdefault("settings", get_settings())
+	company = (getattr(doc, "company", None) if doc is not None else None) or tpl.get("company")
+	ctx.setdefault("settings", _settings_for(company))
 
 	body = frappe.render_template(tpl.message_body or "", ctx)
 	tail = []
 	if tpl.include_signature or tpl.include_social_links:
-		block = signature_block()
+		block = signature_block(company)
 		if block:
 			tail.append(block)
 	return "\n\n".join([body.strip(), *tail]).strip()
+
+
+def _settings_for(company):
+	"""Settings as a message template reads them, with `settings.product_name` - "Thank you for
+	your interest in {{ settings.product_name }}" - the sending company's name, not the site's."""
+	settings = get_settings().as_dict()
+	if company:
+		settings["product_name"] = frappe.db.get_value("Company", company, "company_name") or company
+	return frappe._dict(settings)
 
 
 #: WhatsApp's click-to-chat, which opens the app on a phone and WhatsApp Web on a desktop.

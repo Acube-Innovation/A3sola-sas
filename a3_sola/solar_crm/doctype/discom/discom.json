@@ -15,7 +15,6 @@
   "incorporation_recital",
   "portal_url",
   "cb_1",
-  "company",
   "is_active",
   "portal_id_regex",
   "sb_2",
@@ -71,14 +70,6 @@
   {
    "fieldname": "cb_1",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "company",
-   "fieldtype": "Link",
-   "in_standard_filter": 1,
-   "label": "Company",
-   "options": "Company",
-   "reqd": 1
   },
   {
    "default": "1",

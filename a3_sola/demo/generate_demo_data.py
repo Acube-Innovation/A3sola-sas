@@ -14,6 +14,7 @@ Idempotent: every record is tagged and re-running updates rather than duplicatin
 import frappe
 from frappe.utils import add_days, flt, nowdate, today
 
+from a3_sola.api.kseb_bill import kseb_discom
 from a3_sola.setup.install import default_company, seed_masters
 
 from a3_sola.demo.scale import take
@@ -77,7 +78,7 @@ def _company_b():
 				"country": "India",
 			}
 		).insert(ignore_permissions=True)
-	if not frappe.db.get_value("DISCOM", {"company": SECOND_COMPANY}, "name"):
+	if not frappe.db.get_value("Roof Type", {"company": SECOND_COMPANY}, "name"):
 		seed_masters(SECOND_COMPANY)
 	return SECOND_COMPANY
 
@@ -154,7 +155,7 @@ def generate_leads(company):
 				"mobile_no": mobile,
 				"city": city,
 				"source": "Walk In",
-				"discom": _master("DISCOM", "discom_name", "KSEB", company),
+				"discom": kseb_discom(),
 				"consumer_category": "Residential",
 				"connection_type": "Three Phase" if kw > 3 else "Single Phase",
 				"avg_monthly_bill": bill,
@@ -186,8 +187,8 @@ def generate_consumers(company):
 			"company": company,
 			"consumer_name": name,
 			"consumer_category": category,
-			"discom": _master("DISCOM", "discom_name", "KSEB", company),
-			"discom_section": _master("DISCOM Section", "section_name", "Athani", company),
+			"discom": kseb_discom(),
+			"discom_section": frappe.db.get_value("DISCOM Section", {"section_name": "Athani", "discom": kseb_discom()}, "name"),
 			"consumer_number": f"11565{frappe.utils.random_string(8).upper()[:8]}",
 			"tariff_category": "LT-I",
 			"connection_type": phase,

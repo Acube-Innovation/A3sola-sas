@@ -273,13 +273,20 @@ RIM_TEMPLATES = LETTERHEAD_TEMPLATES + LETTERHEAD_FLOW_TEMPLATES
 RIM_LETTER_HEAD = "RIM Projects Pvt. Ltd."
 
 
-def rim_letter_head():
+def rim_letter_head(company=None):
 	"""The letterhead the RIM-format documents print on: A3 Sola Settings' RIM Documents Letter
-	Head, else RIM Projects' own; None (the company's default) when neither is set up."""
+	Head, else RIM Projects' own; None (the company's default) when neither is set up.
+
+	RIM is one company's registered vendor, and its letterhead that company's. Another company's
+	documents print on that company's own default letterhead (None here), never on RIM's."""
 	head = get_value("vendor_letter_head")
-	if head and frappe.db.exists("Letter Head", head):
-		return head
-	return RIM_LETTER_HEAD if frappe.db.exists("Letter Head", RIM_LETTER_HEAD) else None
+	if not (head and frappe.db.exists("Letter Head", head)):
+		head = RIM_LETTER_HEAD if frappe.db.exists("Letter Head", RIM_LETTER_HEAD) else None
+	if head and company:
+		owner = frappe.db.get_value("Letter Head", head, "company")
+		if owner and owner != company:
+			return None
+	return head
 
 
 def bank_proposal_cover(inst, context):
@@ -811,11 +818,11 @@ def _attach(target_doctype, target_name, template, html, content=None, customer=
 	if content is not None:
 		pass
 	elif template.get("template_code") in LETTERHEAD_TEMPLATES:
-		content = letterhead_pdf(html, template.get("company"), letter_head=rim_letter_head())
+		content = letterhead_pdf(html, template.get("company"), letter_head=rim_letter_head(template.get("company")))
 	elif template.get("template_code") in ONE_PAGE_TEMPLATES:
-		content = one_page_flow_pdf(html, template.get("company"), letter_head=rim_letter_head())
+		content = one_page_flow_pdf(html, template.get("company"), letter_head=rim_letter_head(template.get("company")))
 	elif template.get("template_code") in LETTERHEAD_FLOW_TEMPLATES:
-		content = letterhead_flow_pdf(html, template.get("company"), letter_head=rim_letter_head(), cover=cover)
+		content = letterhead_flow_pdf(html, template.get("company"), letter_head=rim_letter_head(template.get("company")), cover=cover)
 	else:
 		content = get_pdf(f"<div style='font-family:serif;font-size:12px'>{html}</div>")
 	file_doc = frappe.get_doc(

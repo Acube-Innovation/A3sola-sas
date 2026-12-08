@@ -52,7 +52,7 @@ def pdf(name, document=None, download=0, signed=1):
 		TITLES.get(document, "Loan Documents") + ("" if signed else " (unsigned)"))
 	codes = [DOCUMENTS[document]] if document else PRINTED
 	# The bank's documents are RIM's (the registered vendor's): on RIM's letterhead.
-	head = documents.rim_letter_head()
+	head = documents.rim_letter_head(inst.company)
 	if len(codes) == 1 and codes[0] in documents.LETTERHEAD_FLOW_TEMPLATES:
 		cover = documents.bank_proposal_cover(inst, context) if codes[0] == "BANK-PROJECT-PROPOSAL" else None
 		content = documents.letterhead_flow_pdf(pages[0], inst.company, signed=bool(signed), letter_head=head, cover=cover)
@@ -85,7 +85,7 @@ def quotation(installation, download=0, signed=1):
 	frappe.local.response.filename = documents.customer_file_name(documents.job_customer(inst),
 		"Quotation" + ("" if signed else " (unsigned)"))
 	frappe.local.response.filecontent = documents.letterhead_flow_pdf(page, inst.company, signed=bool(signed),
-		letter_head=documents.rim_letter_head())
+		letter_head=documents.rim_letter_head(inst.company))
 	frappe.local.response.type = "download" if frappe.utils.cint(download) else "pdf"
 
 
@@ -134,7 +134,7 @@ def proposal(installation, download=0, signed=1):
 	frappe.local.response.filename = documents.customer_file_name(documents.job_customer(inst),
 		"Quotation" + ("" if signed else " (unsigned)"))
 	frappe.local.response.filecontent = documents.letterhead_flow_pdf(page, inst.company, signed=bool(signed),
-		letter_head=documents.rim_letter_head(), cover=documents.bank_proposal_cover(inst, context))
+		letter_head=documents.rim_letter_head(inst.company), cover=documents.bank_proposal_cover(inst, context))
 	frappe.local.response.type = "download" if frappe.utils.cint(download) else "pdf"
 
 

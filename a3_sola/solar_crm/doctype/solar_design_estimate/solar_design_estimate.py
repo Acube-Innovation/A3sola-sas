@@ -21,6 +21,7 @@ from a3_sola.api import calculations, package_bom_tables, package_items, regulat
 from a3_sola.api.expenses import fill_expense_tables
 from a3_sola.api.naming import set_name
 from a3_sola.api.permissions import assert_same_company
+from a3_sola.api.company_defaults import company_default
 from a3_sola.api.settings import get_float, get_value
 from a3_sola.solar_crm.doctype.balance_of_system_package.balance_of_system_package import package_for
 from a3_sola.solar_crm.doctype.component_technology.component_technology import technology_name
@@ -352,7 +353,7 @@ class SolarDesignEstimate(Document):
 		default in A3 Sola Settings (PM Surya Ghar), on the estimate and its sizing row."""
 		if self.subsidy_option != "With Subsidy" or self.subsidy_scheme:
 			return
-		scheme = get_value("default_subsidy_scheme")
+		scheme = company_default("default_subsidy_scheme", self.company)
 		if not scheme:
 			return
 		self.subsidy_scheme = scheme

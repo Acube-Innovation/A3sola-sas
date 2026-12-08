@@ -10,7 +10,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from a3_sola.api.settings import get_float, get_value
+from a3_sola.api.company_defaults import company_default
+from a3_sola.api.settings import get_float
 
 
 @frappe.whitelist()
@@ -114,8 +115,12 @@ def create_material_request(installation):
 	if not required:
 		frappe.throw(_("Package {0} has no BOM or component list to request from.").format(doc.solar_package))
 
-	source = get_value("default_source_warehouse")
-	target = get_value("site_warehouse_group")
+	# Settings name one company's stores; each company takes its own (api/company_defaults).
+	source = _warehouse_for(doc.company)
+	target = company_default("site_warehouse_group", doc.company)
+	if not target:
+		frappe.throw(_("{0} has no Site Store warehouse to send the material to. Add one under Stock, then try again.").format(
+			frappe.bold(doc.company)), title=_("No Site Store"))
 	request = frappe.get_doc(
 		{
 			"doctype": "Material Request",
@@ -222,13 +227,12 @@ def create_delivery_note(installation):
 
 
 def _warehouse_for(company):
-	"""The receiving store: Settings' default when it is this company's, else the company's
-	first leaf warehouse. Settings is one record for every company, so it cannot be trusted
-	blindly on a multi-company site."""
-	preferred = get_value("default_source_warehouse")
-	if preferred and frappe.db.get_value("Warehouse", preferred, "company") == company:
-		return preferred
-	return frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name", order_by="creation asc")
+	"""The company's main store: Settings' default where it is this company's, else this
+	company's store of the same name ("Main Store"), else its "Stores", else its first leaf
+	warehouse. Settings is one record for every company, so it is never taken as it is."""
+	return company_default("default_source_warehouse", company) or frappe.db.get_value(
+		"Warehouse", {"company": company, "warehouse_name": "Stores", "is_group": 0}, "name"
+	) or frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name", order_by="creation asc")
 
 
 def _site_address_display(address):

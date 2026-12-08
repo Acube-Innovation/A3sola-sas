@@ -8,5 +8,6 @@ from a3_sola.api.uniqueness import assert_unique_in_company
 
 class DISCOM(Document):
 	def validate(self):
-		# Per company, not globally: every tenant needs its own copy of this master.
-		assert_unique_in_company(self, ['discom_name'])
+		# One record per board for the whole site: every company works with the same KSEB.
+		# DISCOM carries no company, so this checks the name across the site.
+		assert_unique_in_company(self, ["discom_name"])

@@ -499,7 +499,11 @@ def _verify_essential_masters(company):
 	for doctype, consequence in ESSENTIAL_MASTERS:
 		if not frappe.db.exists("DocType", doctype):
 			continue
-		if frappe.db.exists(doctype, {"company": company}):
+		# A master with no company field (DISCOM) is one record for every company.
+		if not frappe.get_meta(doctype).has_field("company"):
+			if frappe.db.exists(doctype):
+				continue
+		elif frappe.db.exists(doctype, {"company": company}):
 			continue
 		if doctype in SHARED_MASTERS and frappe.db.exists(doctype, {"is_shared": 1, "is_active": 1}):
 			continue

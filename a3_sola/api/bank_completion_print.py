@@ -46,10 +46,10 @@ def render(inst, code, signed=True):
 	html = documents.edited_body(inst, code, frappe.render_template(tpl.body_template or "",
 		documents.get_document_context(inst, tpl)))
 	if code == COVERING:
-		content = documents.letterhead_pdf(html, inst.company, signed=signed, letter_head=documents.rim_letter_head())
+		content = documents.letterhead_pdf(html, inst.company, signed=signed, letter_head=documents.rim_letter_head(inst.company))
 	else:
 		# One sheet, as the bank takes it: smaller type where the serials run long.
-		content = documents.one_page_flow_pdf(html, inst.company, signed=signed, letter_head=documents.rim_letter_head())
+		content = documents.one_page_flow_pdf(html, inst.company, signed=signed, letter_head=documents.rim_letter_head(inst.company))
 	name = documents.customer_file_name(documents.job_customer(inst), tpl.document_name + ("" if signed else " (unsigned)"))
 	return name, content
 

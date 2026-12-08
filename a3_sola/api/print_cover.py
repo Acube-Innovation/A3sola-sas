@@ -228,7 +228,10 @@ def print_letter(doc):
 		"epc_authorised_signatory", "epc_signatory_designation"], as_dict=True) if doc.get("company") else frappe._dict()
 	from a3_sola.api.settings import get_value
 
-	website = (company.website or get_value("brand_website") or "").strip()
+	from a3_sola.api.company_defaults import home_company
+
+	# Settings' website is the site's own company's: another company without one shows none.
+	website = (company.website or (get_value("brand_website") if doc.get("company") == home_company() else "") or "").strip()
 	letter = {
 		"date": getdate(doc.proposal_date).strftime("%d.%m.%Y") if doc.get("proposal_date") else "",
 		"to": " ".join(p for p in (_titled(doc.get("salutation")), doc.customer_name) if p),

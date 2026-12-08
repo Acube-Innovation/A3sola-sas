@@ -115,7 +115,7 @@ def seed_lead_sources():
 def seed_kseb_section_offices():
 	"""KSEB's section offices and their codes, from its directory (setup/kseb_section_offices.json).
 
-	Loaded under each company's "Kerala State Electricity Board" DISCOM. A section already
+	Loaded under the shared KSEB DISCOM (api/kseb_bill.kseb_discom). A section already
 	on file with the same name in the same district (or with no district) takes the code
 	and district rather than being added again; the rest are added. Codes are kept as the
 	directory gives them: the directory repeats some across districts, so a section is
@@ -127,9 +127,10 @@ def seed_kseb_section_offices():
 	path = os.path.join(os.path.dirname(__file__), "kseb_section_offices.json")
 	with open(path) as f:
 		rows = json.load(f)
-	for discom, company in frappe.get_all("DISCOM", filters={"discom_name": "Kerala State Electricity Board"},
-			fields=["name", "company"], as_list=True):
-		on_file = frappe.get_all("DISCOM Section", filters={"discom": discom, "company": company},
+	from a3_sola.api.kseb_bill import kseb_discom
+
+	for discom in filter(None, [kseb_discom()]):
+		on_file = frappe.get_all("DISCOM Section", filters={"discom": discom},
 			fields=["name", "section_name", "district", "section_code"])
 		by_key = {}
 		for s in on_file:
@@ -147,7 +148,7 @@ def seed_kseb_section_offices():
 						"circle_division": row["circle_division"]}, update_modified=False)
 				by_key.pop((key, ""), None)
 				continue
-			doc = frappe.get_doc({"doctype": "DISCOM Section", "discom": discom, "company": company,
+			doc = frappe.get_doc({"doctype": "DISCOM Section", "discom": discom,
 				"feasibility_sla_days": 45, "net_meter_sla_days": 21, **row})
 			doc.insert(ignore_permissions=True)
 
@@ -270,6 +271,9 @@ def _exists(doctype, filters):
 	on the instance has that roof type, so the second tenant provisioned gets none at all
 	and their first site survey has nothing to choose from. The seeding then reports
 	success, because from its point of view the record does exist.
+
+	The one exception is the DISCOM and its sections, which are shared by every company and
+	carry no company: there a check without one is the right check.
 	"""
 	return frappe.db.exists(doctype, filters)
 
@@ -299,8 +303,8 @@ def seed_masters(company=None, packages=True):
 		)
 		return
 
-	discom = seed_discom(company)
-	seed_discom_sections(company, discom)
+	discom = seed_discom()
+	seed_discom_sections(discom)
 	seed_roof_types(company)
 	schemes = seed_subsidy_schemes(company)
 	tariff = seed_tariff(company, discom)
@@ -322,8 +326,12 @@ def seed_masters(company=None, packages=True):
 	}
 
 
-def seed_discom(company):
-	name = _exists("DISCOM", {"discom_name": "KSEB", "company": company})
+def seed_discom(company=None):
+	"""KSEB, one record shared by every company. The first company seeds it; each one after
+	that is given the same record. `company` is accepted for older callers and ignored."""
+	from a3_sola.api.kseb_bill import kseb_discom
+
+	name = kseb_discom()
 	if name:
 		return name
 	return _insert(
@@ -338,7 +346,6 @@ def seed_discom(company):
 			),
 			"registered_office": "Vydyuthi Bhavanam, Pattom, Thiruvananthapuram",
 			"portal_url": "https://pmsuryaghar.gov.in",
-			"company": company,
 			"portal_id_regex": r"^NP-[A-Z]+\d{2}-\d+$",
 			"net_metering_notes": (
 				"Net meter may be purchased by the consumer or availed from KSEBL on monthly "
@@ -348,9 +355,11 @@ def seed_discom(company):
 	).name
 
 
-def seed_discom_sections(company, discom):
+def seed_discom_sections(discom):
+	"""The starter sections, under the shared DISCOM. A section already on file by that name
+	(from KSEB's directory, say) is left as it is."""
 	for section, district in seed_data.DISCOM_SECTIONS:
-		if _exists("DISCOM Section", {"section_name": section, "discom": discom, "company": company}):
+		if _exists("DISCOM Section", {"section_name": section, "discom": discom}):
 			continue
 		_insert(
 			{
@@ -358,7 +367,6 @@ def seed_discom_sections(company, discom):
 				"section_name": section,
 				"discom": discom,
 				"district": district,
-				"company": company,
 				"feasibility_sla_days": 45,
 				"net_meter_sla_days": 21,
 			}
@@ -790,6 +798,8 @@ def seed_dealer_commission_item():
 
 def seed_settings():
 	"""Populate the singleton with defaults and the client's proposal text blocks."""
+	from a3_sola.api.kseb_bill import kseb_discom
+
 	settings = frappe.get_single("A3 Sola Settings")
 	company = default_company()
 	apply_field_defaults(settings)
@@ -797,7 +807,7 @@ def seed_settings():
 	defaults = {
 		"product_name": "Renewcore Innovations LLP",
 		"brand_website": "https://www.renewcoreinnovations.com",
-		"default_discom": frappe.db.get_value("DISCOM", {"discom_name": "KSEB"}, "name"),
+		"default_discom": kseb_discom(),
 		"default_subsidy_scheme": frappe.db.get_value(
 			"Subsidy Scheme", {"scheme_name": "PM Surya Ghar: Muft Bijli Yojana"}, "name"
 		),

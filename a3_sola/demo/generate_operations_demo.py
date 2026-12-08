@@ -11,7 +11,7 @@ import frappe
 from frappe.utils import add_days, flt, today
 
 from a3_sola.api import installation_lead, stages
-from a3_sola.tests.fixtures import name_of
+from a3_sola.tests.fixtures import discom, name_of, section
 
 
 def _log(message):
@@ -68,8 +68,8 @@ def _build_estimate(company, consumer_name):
 			"company": company,
 			"consumer_name": f"{consumer_name} {suffix}",
 			"consumer_category": "Residential",
-			"discom": name_of("DISCOM", "discom_name", "KSEB", company),
-			"discom_section": name_of("DISCOM Section", "section_name", "Athani", company),
+			"discom": discom(),
+			"discom_section": section("Athani"),
 			"consumer_number": f"11565{frappe.utils.random_string(8).upper()[:8]}",
 			"tariff_category": "LT-I",
 			"connection_type": "Single Phase",

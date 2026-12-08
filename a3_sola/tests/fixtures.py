@@ -31,11 +31,15 @@ def tariff(company=None):
 
 
 def discom(company=None):
-	return name_of("DISCOM", "discom_name", "KSEB", company)
+	"""The shared KSEB DISCOM: one for every company, so `company` is ignored."""
+	from a3_sola.api.kseb_bill import kseb_discom
+
+	return kseb_discom()
 
 
 def section(name="Athani", company=None):
-	return name_of("DISCOM Section", "section_name", name, company)
+	"""A section of the shared KSEB DISCOM: shared too, so `company` is ignored."""
+	return frappe.db.get_value("DISCOM Section", {"section_name": name, "discom": discom()}, "name")
 
 
 def package(code="3Kw 1PH", company=None):

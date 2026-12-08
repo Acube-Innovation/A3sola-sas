@@ -157,7 +157,8 @@ class TestSeededMasters(CompanyProvisioningTestCase):
 	def test_every_seeded_master_carries_the_new_company(self):
 		_job, tenant = self.provision()
 		company = tenant.company
-		for doctype in ("DISCOM", "Roof Type", "Solar Package", "Electricity Tariff"):
+		# DISCOM is not here: one record serves every company, so it carries none.
+		for doctype in ("Roof Type", "Solar Package", "Electricity Tariff"):
 			rows = frappe.get_all(doctype, filters={"company": company}, pluck="name")
 			self.assertTrue(rows, f"{doctype} seeded nothing for {company}")
 			for name in rows:

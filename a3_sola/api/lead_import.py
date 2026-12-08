@@ -380,7 +380,11 @@ def campaign_choices():
 
 
 def _campaign_named(title):
-	return frappe.db.get_value("Campaign", {"campaign_name": title})
+	"""This person's company's campaign by that title - never another company's."""
+	from a3_sola.api.company_defaults import current_company
+	from a3_sola.solar_crm.doctype.solar_event.solar_event import find_campaign
+
+	return find_campaign(title, current_company())
 
 
 def _chosen_campaign(campaign, new_campaign, specs):
@@ -545,8 +549,11 @@ def run(token=None, start=0):
 	if data.get("new_campaign") and batch:
 		made = _campaign_named(data["new_campaign"])
 		if not made:
-			made = frappe.get_doc({"doctype": "Campaign", "campaign_name": data["new_campaign"],
-				"description": _("Leads imported from a Google Sheet.")}).insert().name
+			from a3_sola.api.company_defaults import current_company
+			from a3_sola.solar_crm.doctype.solar_event.solar_event import campaign_for
+
+			frappe.has_permission("Campaign", "create", throw=True)
+			made = campaign_for(data["new_campaign"], current_company(), _("Leads imported from a Google Sheet."))
 	results = []
 	for item in batch:
 		if made and item["values"].get("campaign_name") == NEW_CAMPAIGN:

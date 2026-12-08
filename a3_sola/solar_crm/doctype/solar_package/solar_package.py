@@ -17,6 +17,7 @@ from frappe.utils.caching import request_cache
 
 from a3_sola.api import calculations, regulation, statutory
 from a3_sola.api.expenses import fill_expense_tables, price_by_rate
+from a3_sola.api.company_defaults import company_default
 from a3_sola.api.settings import get_value
 from a3_sola.api.uniqueness import assert_unique_in_company
 from a3_sola.solar_crm.doctype.inverter_model import inverter_model
@@ -990,7 +991,7 @@ def inverter_panel(package, inverter):
 def package_subsidy(package):
 	"""The subsidy the default scheme gives a package of this capacity - a DCR-compliant
 	package is a subsidy package; any other is sold without one."""
-	scheme = get_value("default_subsidy_scheme")
+	scheme = company_default("default_subsidy_scheme", package.get("company"))
 	if not (scheme and package.get("is_dcr_compliant") and frappe.db.exists("Subsidy Scheme", scheme)):
 		return 0.0
 	category = frappe.db.get_value("Subsidy Scheme", scheme, "consumer_category")

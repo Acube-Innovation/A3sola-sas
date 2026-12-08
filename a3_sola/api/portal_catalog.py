@@ -199,7 +199,8 @@ def item(name=None, copy_of=None):
 		"groups": _groups(),
 		"uoms": _uoms(),
 		"makes": [{"value": m.name, "label": m.make_name or m.name} for m in
-			frappe.get_all("Component Make", fields=["name", "make_name"], order_by="make_name asc")],
+			# get_list: the admin's own company's makes only (api/permissions).
+			frappe.get_list("Component Make", fields=["name", "make_name"], order_by="make_name asc", limit_page_length=0)],
 		"models": [{"value": m.name, "label": m.name} for m in frappe.get_all("Inverter Model", order_by="name asc")],
 		# A dropdown while the codes are few; past that, typed in.
 		"hsn": frappe.get_all("GST HSN Code", pluck="name", order_by="name asc", limit_page_length=0)
