@@ -202,6 +202,13 @@ def link_choices(doctype, filters=None, limit=None):
 			["enabled", "=", 1], ["user_type", "=", "System User"],
 			["name", "not in", ["Guest", "Administrator"]],
 		]
+		# This company's people only (api/company_people): a tenant's own users are already
+		# held to their tenant, but the site's own company's are not.
+		from a3_sola.api.company_people import people
+
+		mine = people()
+		if mine is not None:
+			filters.append(["name", "in", sorted(mine) or [""]])
 	# Checked first rather than left to get_list: its PermissionError is caught below, but
 	# the message it queues is not, and the form then reports it in place of the real error.
 	# A reference list - districts, sources, DISCOMs - is offered to everyone on staff who has

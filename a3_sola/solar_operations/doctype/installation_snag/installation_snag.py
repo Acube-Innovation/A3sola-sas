@@ -60,9 +60,11 @@ class InstallationSnag(Document):
 		role = get_value("escalation_role")
 		if not role:
 			return
-		holders = frappe.get_all(
-			"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent", limit=5
-		)
+		from a3_sola.api.company_people import only
+
+		# The snag's own company's people only - never another company's.
+		holders = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
+		holders = [u for u in only(holders, self.get("company"), session=False) if u not in ("Administrator", "Guest")][:5]
 		for user in holders:
 			frappe.get_doc(
 				{

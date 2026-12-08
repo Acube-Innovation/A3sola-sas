@@ -356,8 +356,10 @@ def dealer_choices(doc=None):
 	users = frappe.get_all("Has Role", filters={"parenttype": "User", "role": DEALER}, pluck="parent")
 	if not users:
 		return []
-	rows = frappe.get_all("User", filters={"name": ["in", users], "enabled": 1, **_scope_filters()},
-		fields=["name", "full_name"], order_by="full_name asc")
+	from a3_sola.api.company_people import only
+
+	rows = only(frappe.get_all("User", filters={"name": ["in", users], "enabled": 1, **_scope_filters()},
+		fields=["name", "full_name"], order_by="full_name asc"))
 	return [{"value": r.name, "label": r.full_name or r.name} for r in rows]
 
 

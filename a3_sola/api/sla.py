@@ -200,10 +200,11 @@ def _audience(ticket, audience):
 	for candidate in (role, "Solar O&M Manager", "Solar Operations Manager", "System Manager"):
 		if not candidate or not frappe.db.exists("Role", candidate):
 			continue
-		users = frappe.get_all(
-			"Has Role", filters={"role": candidate, "parenttype": "User"}, pluck="parent", limit=5
-		)
-		users = [u for u in users if u != "Administrator" and frappe.db.get_value("User", u, "enabled")]
+		from a3_sola.api.company_people import only
+
+		users = frappe.get_all("Has Role", filters={"role": candidate, "parenttype": "User"}, pluck="parent")
+		users = [u for u in only(users, ticket.get("company"), session=False) if u != "Administrator"
+			and frappe.db.get_value("User", u, "enabled")][:5]
 		if users:
 			return users
 

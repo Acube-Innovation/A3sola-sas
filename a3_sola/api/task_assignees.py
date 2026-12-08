@@ -64,11 +64,12 @@ def _designated(designations):
 	return users
 
 
-def role_holders(role):
+def role_holders(role, company=None):
 	"""The enabled people who do `role`'s job: those with its designation (ROLE_DESIGNATIONS),
 	else those given the role on its own, not as every Employee's. Never Administrator, a
 	system manager, who holds every role without doing the work, or a dealer, who works only
-	his own customers."""
+	his own customers. Only `company`'s people (api/company_people) - the session's when not
+	given."""
 	from a3_sola.api import partner_scope
 	from a3_sola.setup.employee_profile import EMPLOYEE_PROFILE
 
@@ -81,6 +82,11 @@ def role_holders(role):
 	admins = set(frappe.get_all("Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent"))
 	enabled = set(frappe.get_all("User", filters={"name": ["in", list(users)], "enabled": 1, "user_type": "System User"},
 		pluck="name"))
+	from a3_sola.api.company_people import people
+
+	mine = people(company)
+	if mine is not None:
+		enabled &= mine
 	return sorted(u for u in users if u in enabled and u not in admins and u not in ("Administrator", "Guest")
 		and "dealer" not in partner_scope.partner_kinds(u))
 
@@ -90,7 +96,7 @@ def prefill_people(inst):
 	one person has it; more than one is a choice for a person to make."""
 	for field, role in POSITION_ROLES.items():
 		if not inst.get(field):
-			holders = role_holders(role)
+			holders = role_holders(role, inst.get("company"))
 			if len(holders) == 1:
 				inst.set(field, holders[0])
 
@@ -120,7 +126,7 @@ def resolve(inst, position):
 		owner = frappe.db.get_value("Lead", inst.lead, "lead_owner") if inst.get("lead") else None
 		return [owner] if owner else []
 	if position == ACCOUNTS:
-		return role_holders(ACCOUNTS_ROLE)
+		return role_holders(ACCOUNTS_ROLE, inst.get("company"))
 	return []
 
 
@@ -265,12 +271,15 @@ def _template_defaults(inst):
 # ------------------------------------------------------------------ the portal's calls
 @frappe.whitelist()
 def candidates(installation):
-	"""Who a task can be assigned to: the enabled people of the office, as name and id."""
-	frappe.get_doc("Solar Installation", installation).check_permission("read")
-	return frappe.get_all(
+	"""Who a task can be assigned to: the enabled people of the project's company, as name and id."""
+	from a3_sola.api.company_people import only
+
+	inst = frappe.get_doc("Solar Installation", installation)
+	inst.check_permission("read")
+	return only(frappe.get_all(
 		"User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ("Administrator", "Guest")]},
 		fields=["name", "full_name"], order_by="full_name asc",
-	)
+	), inst.get("company"))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -292,6 +301,13 @@ def set_task_assignees(installation, task_code, users=None):
 			frappe.throw(_("{0} cannot be given to a dealer: the company's staff accept the customer.").format(row.stage_name),
 				title=_("Not for a Dealer"))
 	before = people(inst, task_code)
+	# Only the project's company's people - one already on the task (its contractor, say) stays.
+	from a3_sola.api.company_people import people as company_people
+
+	mine = company_people(inst.get("company"))
+	foreign = [u for u in users if mine is not None and u not in mine and u not in before]
+	if foreign:
+		frappe.throw(_("Not one of this company's people: {0}").format(", ".join(foreign)), frappe.ValidationError)
 	put(inst, task_code, users)
 	# The task's document names the lead person too.
 	if row.task_document and frappe.get_meta(row.task_doctype).has_field("assigned_to"):

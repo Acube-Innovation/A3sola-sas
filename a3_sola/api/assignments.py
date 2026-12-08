@@ -119,6 +119,12 @@ def candidates(doctype=None, name=None, q=None):
 	           ["name", "not in", ["Guest", "Administrator"]]]
 	if q:
 		filters.append(["full_name", "like", "%{0}%".format(q)])
+	# The record's company's people only (api/company_people), never another company's.
+	from a3_sola.api.company_people import company_of, people
+
+	mine = people(company_of(doctype, name))
+	if mine is not None:
+		filters.append(["name", "in", sorted(mine) or [""]])
 	users = frappe.get_all(
 		"User", filters=filters, fields=["name", "full_name"],
 		order_by="full_name", limit_page_length=MAX_CANDIDATES,
@@ -159,9 +165,14 @@ def assign(doctype=None, name=None, assign_to_users=None, user_group=None,
 	if not users and not user_group:
 		frappe.throw(_("Choose at least one person to assign this to."), frappe.MandatoryError)
 
+	from a3_sola.api.company_people import company_of, people
+
+	mine = people(company_of(doctype, name))
 	for user in users:
 		if not frappe.db.exists("User", user):
 			frappe.throw(_("{0} is not a user.").format(user), frappe.ValidationError)
+		if mine is not None and user not in mine:
+			frappe.throw(_("{0} is not one of this company's people.").format(user), frappe.ValidationError)
 
 	if priority and priority not in PRIORITIES:
 		frappe.throw(_("{0} is not a priority.").format(priority), frappe.ValidationError)
