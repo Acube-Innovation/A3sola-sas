@@ -63,13 +63,22 @@ def capacity_number(text):
 	return float(m.group()) if m else 0
 
 
+def _own(name, ptype="read"):
+	"""The package, if it is one of the user's own company's: an admin manages his company's
+	packages, never another tenant's (api/permissions.has_company_permission)."""
+	doc = frappe.get_doc(DOCTYPE, name)
+	doc.check_permission(ptype)
+	return doc
+
+
 # ------------------------------------------------------------------ the list
 @frappe.whitelist()
 def packages():
 	require_admin()
 	from a3_sola.solar_crm.doctype.solar_package.solar_package import default_prices
 
-	rows = frappe.get_all(DOCTYPE, fields=["name", "specification_code", "package_name", "capacity_kw", "system_type",
+	# get_list, not get_all: held to the user's own companies like every list (api/permissions).
+	rows = frappe.get_list(DOCTYPE, limit_page_length=0, fields=["name", "specification_code", "package_name", "capacity_kw", "system_type",
 		"connection_type", "tier", "status", "is_active", "is_dcr_compliant", "item", "bom", "company", "modified"],
 		order_by="capacity_kw asc, package_name asc")
 	prices = default_prices([r.name for r in rows])
@@ -347,9 +356,9 @@ def package(name=None, copy_from=None):
 	can do. `copy_from` gives a new package made from another one."""
 	require_admin()
 	if name:
-		doc = frappe.get_doc(DOCTYPE, name)
+		doc = _own(name)
 	elif copy_from:
-		doc = frappe.copy_doc(frappe.get_doc(DOCTYPE, copy_from))
+		doc = frappe.copy_doc(_own(copy_from))
 		doc.update({"item": None, "bom": None, "status": "Draft", "is_active": 1,
 			"package_name": _("{0} (copy)").format(doc.package_name), "specification_code": ""})
 		for fieldname in _table_fields():
@@ -441,7 +450,7 @@ def save_package(data):
 	data = json.loads(data) if isinstance(data, str) else data
 	name = data.get("name")
 	if name:
-		doc = frappe.get_doc(DOCTYPE, name)
+		doc = _own(name, "write")
 		if data.get("modified") and str(doc.modified) != data["modified"]:
 			frappe.throw(_("Someone else saved this package while you were editing it. Reload the page to see their "
 				"change, then make yours again."), title=_("Package Changed"))
@@ -465,6 +474,7 @@ def create_item(name):
 	require_admin()
 	from a3_sola.solar_crm.doctype.solar_package.solar_package import create_item_and_bom
 
+	_own(name, "write")
 	result = create_item_and_bom(name)
 	return {"result": result, "package": package(name)}
 
@@ -474,6 +484,7 @@ def create_bom(name):
 	require_admin()
 	from a3_sola.api import package_items
 
+	_own(name, "write")
 	result = package_items.create_bom(name)
 	return {"result": result, "package": package(name)}
 
@@ -483,6 +494,7 @@ def update_bom(name):
 	require_admin()
 	from a3_sola.api import package_items
 
+	_own(name, "write")
 	result = package_items.update_bom(name)
 	return {"result": result, "package": package(name)}
 
@@ -491,7 +503,7 @@ def update_bom(name):
 def bom(name):
 	"""The package's BOM, read-only: its finished good and raw materials."""
 	require_admin()
-	bom_name = frappe.db.get_value(DOCTYPE, name, "bom")
+	bom_name = _own(name).bom
 	if not bom_name or not frappe.db.exists("BOM", bom_name):
 		frappe.throw(_("This package has no BOM yet."))
 	b = frappe.get_doc("BOM", bom_name)
@@ -505,7 +517,7 @@ def set_status(name, status):
 	require_admin()
 	if status not in ("Draft", "Active"):
 		frappe.throw(_("A package is Draft or Active."))
-	doc = frappe.get_doc(DOCTYPE, name)
+	doc = _own(name, "write")
 	doc.status = status
 	# Draft and Active packages are both offered in estimates; Active brings back a retired one.
 	if status == "Active":
@@ -519,7 +531,7 @@ def delete_package(name):
 	"""Deleted - with its own BOM and Item, where nothing else uses them - if no record names
 	the package; else set to Draft, so it is no longer offered and those records keep it."""
 	require_admin()
-	doc = frappe.get_doc(DOCTYPE, name)
+	doc = _own(name, "delete")
 	item, bom_name = doc.item, doc.bom
 	frappe.db.savepoint("portal_package_delete")
 	try:

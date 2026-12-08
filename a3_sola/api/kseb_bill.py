@@ -364,15 +364,12 @@ def name_case(name):
 
 
 def kseb_discom(company=None):
-	"""The KSEB DISCOM record: of those named KSEB, the one with the most sections - the
-	company's own first, where a company is given, so a record made for it is not pointed at
-	another tenant's DISCOM."""
-	rows = frappe.db.sql("""select d.name, d.company, count(s.name) n from `tabDISCOM` d
+	"""The KSEB DISCOM record, shared by every company: of those named KSEB, the one with the
+	most sections. `company` is accepted for older callers and ignored."""
+	rows = frappe.db.sql("""select d.name, count(s.name) n from `tabDISCOM` d
 		left join `tabDISCOM Section` s on s.discom = d.name
 		where d.discom_name like '%%KSEB%%' or d.discom_name like '%%Kerala State Electricity%%'
-		group by d.name order by n desc""", as_dict=True)
-	if company:
-		rows = [r for r in rows if r.company == company] or rows
+		group by d.name order by n desc, d.creation""", as_dict=True)
 	return rows[0].name if rows else None
 
 

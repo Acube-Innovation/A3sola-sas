@@ -16,7 +16,6 @@
   "district",
   "circle_division",
   "territory",
-  "company",
   "sb_2",
   "assistant_engineer_name",
   "assistant_engineer_phone",
@@ -97,14 +96,6 @@
    "fieldtype": "Link",
    "label": "Territory",
    "options": "Territory"
-  },
-  {
-   "fieldname": "company",
-   "fieldtype": "Link",
-   "label": "Company",
-   "options": "Company",
-   "reqd": 1,
-   "in_standard_filter": 1
   },
   {
    "fieldname": "sb_2",

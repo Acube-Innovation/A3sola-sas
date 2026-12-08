@@ -18,7 +18,8 @@ from frappe import _
 from frappe.utils import flt, getdate, today
 
 from a3_sola.api.lookup import resolve
-from a3_sola.api.settings import get_value, precision
+from a3_sola.api.company_defaults import company_default
+from a3_sola.api.settings import precision
 
 
 def _round(value):
@@ -63,7 +64,7 @@ def resolve_schedule(discom, on_date=None, company=None):
 	# still subject to its own effective dates. Using it outside them would quote a job
 	# with fees that were not in force - the exact silent-wrong-number failure this
 	# module exists to prevent.
-	default = get_value("default_fee_schedule")
+	default = company_default("default_fee_schedule", company)
 	if default and frappe.db.exists("Statutory Fee Schedule", default):
 		row = frappe.db.get_value(
 			"Statutory Fee Schedule", default, ["effective_from", "effective_to", "is_active"], as_dict=True

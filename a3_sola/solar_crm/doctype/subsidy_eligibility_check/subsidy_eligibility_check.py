@@ -13,7 +13,7 @@ from frappe.model.document import Document
 from frappe.utils import flt
 
 from a3_sola.api import eligibility
-from a3_sola.api.settings import get_value
+from a3_sola.api.company_defaults import company_default
 from a3_sola.api.naming import set_name
 from a3_sola.api.permissions import assert_same_company
 
@@ -179,8 +179,8 @@ def reference_details(lead=None, solar_consumer=None, design_estimate=None):
 	)
 
 	# The scheme: whatever the lead was qualified under, else the company default.
-	out["subsidy_scheme"] = (lead_doc.get("subsidy_scheme") if lead_doc else None) or get_value(
-		"default_subsidy_scheme"
+	out["subsidy_scheme"] = (lead_doc.get("subsidy_scheme") if lead_doc else None) or company_default(
+		"default_subsidy_scheme", out["company"]
 	)
 
 	# The estimate: the latest live one for the consumer, submitted preferred.

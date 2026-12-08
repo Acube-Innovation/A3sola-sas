@@ -21,6 +21,7 @@ from erpnext.controllers.accounts_controller import get_taxes_and_charges
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, sanitize_html, today
 
+from a3_sola.api.company_defaults import company_default
 from a3_sola.api.settings import get_value
 from a3_sola.overrides import quotation as quotation_rules
 from a3_sola.solar_crm.doctype.solar_package.solar_package import (
@@ -461,7 +462,7 @@ def _solar_figures(doc):
 			category = frappe.db.get_value("Lead", doc.party_name, "consumer_category")
 		# Residential, and on a DCR (subsidy) package: a non-DCR one is sold without subsidy.
 		subsidised = (category or "Residential") == "Residential" and bool(pkg.is_dcr_compliant)
-		doc.subsidy_scheme = get_value("default_subsidy_scheme") if subsidised else None
+		doc.subsidy_scheme = company_default("default_subsidy_scheme", doc.get("company")) if subsidised else None
 		# The statutory figures and the subsidy belong to a configuration, not to the
 		# package, so they come off the price row the package is offered in.
 		price = default_price(pkg) or frappe._dict()

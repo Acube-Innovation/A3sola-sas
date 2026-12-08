@@ -55,13 +55,35 @@ class SolarEvent(Document):
 				frappe.throw(_("{0} is another company's package.").format(row.package))
 
 	def after_insert(self):
-		self.db_set("campaign", campaign_for(self.event_name), update_modified=False)
+		self.db_set("campaign", campaign_for(self.event_name, self.company), update_modified=False)
 
 
-def campaign_for(title):
-	"""The Campaign named like the event: the one there is, else a new one."""
-	name = frappe.db.get_value("Campaign", {"campaign_name": title})
+def campaign_for(title, company=None, description=None):
+	"""The company's Campaign named like the event: the one there is, else a new one.
+
+	A campaign's name is its title and unique across the site, while two companies can run
+	the same expo. The second company's campaign is named with its abbreviation after the
+	title ("KREEPA Green Power Expo 2026 (PRIM)"), and each company is only ever given its own."""
+	name = find_campaign(title, company)
 	if name:
 		return name
-	return frappe.get_doc({"doctype": "Campaign", "campaign_name": title,
-		"description": _("Leads registered at the event by QR code.")}).insert(ignore_permissions=True).name
+	campaign_name = title
+	if company and frappe.db.exists("Campaign", title):
+		campaign_name = "{0} ({1})".format(title, frappe.db.get_value("Company", company, "abbr") or company)
+	doc = {"doctype": "Campaign", "campaign_name": campaign_name,
+		"description": description or _("Leads registered at the event by QR code.")}
+	if company:
+		doc["company"] = company
+	return frappe.get_doc(doc).insert(ignore_permissions=True).name
+
+
+def find_campaign(title, company=None):
+	"""The company's campaign titled `title` (or titled with its abbreviation after it), if any."""
+	if not company:
+		return frappe.db.get_value("Campaign", {"campaign_name": title})
+	abbr = frappe.db.get_value("Company", company, "abbr") or company
+	for name in (title, "{0} ({1})".format(title, abbr)):
+		found = frappe.db.get_value("Campaign", {"campaign_name": name, "company": company})
+		if found:
+			return found
+	return None

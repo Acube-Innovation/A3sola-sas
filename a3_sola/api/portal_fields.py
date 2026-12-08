@@ -132,11 +132,12 @@ NOT_REFERENCE = {
 	"Address", "Employee", "Lead", "Opportunity", "Solar Consumer", "Sales Partner", "Bank Account",
 	"Payment Terms Template", "Letter Head", "Print Format", "Coupon Code", "Auto Repeat",
 }
-#: Reference lists a company keeps for itself - its DISCOMs and their sections, tariffs, roof
-#: types, subsidy schemes, makes and the packages it sells. Offered like the shared ones, but
-#: only its own company's (api/permissions), never another tenant's.
+#: Reference lists a company keeps for itself - its tariffs, roof types, subsidy schemes,
+#: makes and the packages it sells. Offered like the shared ones, but only its own company's
+#: (api/permissions), never another tenant's. DISCOMs and their sections are not here: every
+#: company shares them, and with no company field they are open references already.
 COMPANY_REFERENCE = {
-	"DISCOM", "DISCOM Section", "Electricity Tariff", "KSEB Tariff Category", "Roof Type", "Subsidy Scheme",
+	"Electricity Tariff", "KSEB Tariff Category", "Roof Type", "Subsidy Scheme",
 	"Component Make", "Solar Package", "Balance of System Package",
 }
 
@@ -313,8 +314,12 @@ def default_for(df):
 		return None
 	setting = SETTINGS_DEFAULTS.get((df.options, df.fieldname))
 	if setting:
+		from a3_sola.api.company_defaults import COMPANY_DEFAULTS, company_default
 		from a3_sola.api.settings import get_value
 
+		# A company's own record (its PM Surya Ghar), not the first company's.
+		if setting in COMPANY_DEFAULTS:
+			return company_default(setting) or None
 		return get_value(setting) or None
 	default = df.get("default")
 	if default and not default.startswith((":", "__")) and frappe.db.exists(df.options, default):
@@ -476,10 +481,9 @@ def add_discom_section(discom=None, section_name=None, section_code=None, distri
 			frappe.db.set_value("DISCOM Section", existing, "section_code", section_code)
 		name = existing
 	else:
-		company = frappe.db.get_value("DISCOM", discom, "company") or frappe.db.get_value(
-			"DISCOM Section", {"discom": discom}, "company")
+		# Sections are shared: one added here is offered to every company.
 		name = frappe.get_doc({"doctype": "DISCOM Section", "section_name": section_name, "section_code": section_code,
-			"discom": discom, "district": district or None, "company": company}).insert(ignore_permissions=True).name
+			"discom": discom, "district": district or None}).insert(ignore_permissions=True).name
 	row = frappe.db.get_value("DISCOM Section", name, ["section_name", "section_code", "district"], as_dict=True)
 	return {"value": name, "label": "{0} – {1}{2}".format(
 		row.section_name, row.section_code, " ({0})".format(row.district) if row.district else "")}

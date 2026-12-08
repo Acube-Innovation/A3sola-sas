@@ -60,10 +60,9 @@ DOCTYPES = [
 
 #: Doctypes that carry a company field and therefore need tenant isolation hooks.
 #: Child tables are excluded - they are reached through their parent, which is guarded.
-#: A3 Sola Settings is excluded because a Single has no company.
+#: A3 Sola Settings is excluded because a Single has no company. DISCOM and DISCOM Section
+#: are excluded because they are shared: every company works with the same board and offices.
 PERMISSION_DOCTYPES = [
-	"DISCOM",
-	"DISCOM Section",
 	"Roof Type",
 	"Subsidy Scheme",
 	"Electricity Tariff",
@@ -84,6 +83,9 @@ PERMISSION_DOCTYPES = [
 ]
 
 DOC_EVENTS = {
+	# Every doctype: a site default (tariff, fee schedule, subsidy scheme) that is another
+	# company's record becomes the record's own company's one (api/company_defaults).
+	"*": {"before_validate": ["a3_sola.api.company_defaults.localise_defaults"]},
 	"Lead": {
 		"before_insert": ["a3_sola.api.partner_scope.stamp_dealer"],
 		"validate": ["a3_sola.overrides.lead.validate"],

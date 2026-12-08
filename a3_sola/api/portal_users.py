@@ -320,7 +320,8 @@ def _save_employee(user, data, company):
 @frappe.whitelist()
 def options():
 	require_admin()
-	contractors = frappe.get_all("Solar Contractor", filters={"is_active": 1},
+	# get_list: the admin's own company's contractors only, never another tenant's (api/permissions).
+	contractors = frappe.get_list("Solar Contractor", filters={"is_active": 1}, limit_page_length=0,
 		fields=["name", "contractor_name", "contractor_type", "user", "mobile_no", "email_id"], order_by="contractor_name asc")
 	from a3_sola.api.portal_share import _outgoing_account
 

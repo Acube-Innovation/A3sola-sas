@@ -14,7 +14,8 @@ import frappe
 from frappe.utils import cint, flt
 
 from a3_sola.api import calculations
-from a3_sola.api.settings import get_float, get_value
+from a3_sola.api.company_defaults import company_default
+from a3_sola.api.settings import get_float
 
 #: A KSEB bill covers two months; the tariff's slabs are per bill (solar_design_estimate).
 CYCLE_MONTHS = 2
@@ -208,8 +209,7 @@ def estimate(company, bill_amount, bill_months=CYCLE_MONTHS, interest="Home", pa
 	if bill <= 0:
 		return None
 	cycle_bill = bill * CYCLE_MONTHS / months
-	tariff = get_value("default_tariff")
-	tariff = tariff if tariff and frappe.db.exists("Electricity Tariff", tariff) else None
+	tariff = company_default("default_tariff", company)
 	units = units_for_bill(tariff, cycle_bill)
 	specific_yield = get_float("default_specific_yield", 1500.0) or 1500.0
 	need_kw = units * (12 / CYCLE_MONTHS) / specific_yield

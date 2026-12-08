@@ -55,8 +55,8 @@ class TestUncodedSection(FrappeTestCase):
 		if not (discom and district):
 			self.skipTest("No KSEB DISCOM or Kerala districts on this site.")
 		name = "Zzuncoded Test Office"
-		frappe.get_doc({"doctype": "DISCOM Section", "section_name": name, "discom": discom, "district": "Thrissur",
-			"company": frappe.db.get_value("DISCOM Section", {"discom": discom}, "company")}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "DISCOM Section", "section_name": name, "discom": discom,
+			"district": "Thrissur"}).insert(ignore_permissions=True)
 		parsed = {"section_code": "9991", "section_name": name, "consumer_number": "1", "name": "TEST",
 			"address": "SOME HOUSE, SOME ROAD P.O."}
 		with patch.object(kseb_bill, "extract_text", return_value=("", "pdf-text")), \

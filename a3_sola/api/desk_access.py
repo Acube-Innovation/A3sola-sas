@@ -52,7 +52,12 @@ def redirect_from_desk(context):
 	into a real redirect only while it is rendering a page.
 	"""
 	request = getattr(frappe.local, "request", None)
-	if not request or not is_desk_path(request.path):
+	if not request:
+		return
+	# "/" renders the desk too when Website Settings' home page is "app": the URL says
+	# "/" but the page drawn is "app", so check the page as well as the URL.
+	rendered = "/" + (context.get("path") or "").lstrip("/")
+	if not (is_desk_path(request.path) or is_desk_path(rendered)):
 		return
 	if not portal_only(frappe.session.user):
 		return

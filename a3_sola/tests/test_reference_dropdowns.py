@@ -74,9 +74,16 @@ class TestReferenceDropdowns(FrappeTestCase):
 
 	def test_a_company_list_is_held_to_the_users_companies(self):
 		frappe.set_user(self.staff)
+		with _no_read("Roof Type"), patch("a3_sola.api.permissions.get_permitted_companies", return_value=["No Such Company"]):
+			values = [c["value"] for c in link_choices("Roof Type")]
+		companies = {frappe.db.get_value("Roof Type", v, "company") for v in values}
+		self.assertTrue(companies <= {None, "", "No Such Company"}, companies)
+		with _no_read("Roof Type"), patch("a3_sola.api.permissions.get_permitted_companies", return_value=[]):
+			self.assertEqual(link_choices("Roof Type"), [])
+
+	def test_the_discom_is_shared_by_every_company(self):
+		"""Every company is offered the same DISCOMs, whichever companies the user is on."""
+		frappe.set_user(self.staff)
 		with _no_read("DISCOM"), patch("a3_sola.api.permissions.get_permitted_companies", return_value=["No Such Company"]):
 			values = [c["value"] for c in link_choices("DISCOM")]
-		companies = {frappe.db.get_value("DISCOM", v, "company") for v in values}
-		self.assertTrue(companies <= {None, "", "No Such Company"}, companies)
-		with _no_read("DISCOM"), patch("a3_sola.api.permissions.get_permitted_companies", return_value=[]):
-			self.assertEqual(link_choices("DISCOM"), [])
+		self.assertIn(frappe.db.get_single_value("A3 Sola Settings", "default_discom"), values)

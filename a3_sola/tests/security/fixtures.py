@@ -12,6 +12,7 @@ import frappe
 from frappe.utils import add_days, cint, today
 
 from a3_sola.api.entitlements import TENANT_FIELD
+from a3_sola.api.kseb_bill import kseb_discom
 
 PREFIX = "sec"
 
@@ -245,7 +246,7 @@ def _consumer(company, tag):
 	doc = frappe.get_doc({
 		"doctype": "Solar Consumer", "company": company, "consumer_name": name,
 		"consumer_category": "Residential",
-		"discom": _master("DISCOM", "discom_name", "KSEB", company),
+		"discom": kseb_discom(),
 		"consumer_number": f"11565{index_of(tag)}0000001",
 		"connection_type": "Single Phase", "sanctioned_load_kw": 5,
 		"avg_consumption_units": 320, "billing_frequency": "Bimonthly",

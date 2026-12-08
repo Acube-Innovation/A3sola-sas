@@ -19,6 +19,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from a3_sola.api.expenses import EXPENSE_GROUPS
+from a3_sola.api.company_defaults import company_default
 from a3_sola.api.settings import get_value
 from a3_sola.api.portal_fields import link_choices, link_title
 from a3_sola.solar_crm.doctype.balance_of_system_package.balance_of_system_package import MAKE_TYPE
@@ -460,7 +461,8 @@ def detail_columns(doc=None, prefill=None):
 			if fieldname == "subsidy_scheme":
 				spec["show_when"] = "subsidy_option=With Subsidy"
 				# The scheme a subsidised estimate takes unless another is chosen (PM Surya Ghar).
-				spec["default_value"] = get_value("default_subsidy_scheme") or ""
+				spec["default_value"] = company_default(
+					"default_subsidy_scheme", doc.get("company") if doc else None) or ""
 				if not doc and not spec["value"]:
 					spec["value"] = spec["default_value"]
 			fields.append(spec)
