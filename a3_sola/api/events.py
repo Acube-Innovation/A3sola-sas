@@ -87,7 +87,9 @@ def form_options():
 
 	staff = frappe.get_all("User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]},
 		fields=["name", "full_name"], order_by="full_name asc")
-	staff = [u for u in staff if not partner_scope.partner_kinds(u.name)]
+	from a3_sola.api.company_people import only
+
+	staff = [u for u in only(staff) if not partner_scope.partner_kinds(u.name)]
 	companies = get_permitted_companies(frappe.session.user) or frappe.get_all("Company", pluck="name")
 	packages = frappe.get_list("Solar Package", filters={"is_active": 1, "status": "Active", "company": ["in", companies or [""]]},
 		fields=["name", "package_name", "capacity_kw", "connection_type", "company"], order_by="capacity_kw asc, package_name asc",

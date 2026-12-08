@@ -50,7 +50,9 @@ def surveyors():
 	users = set(frappe.get_all("Has Role", filters={"parenttype": "User", "role": SURVEYOR_ROLE}, pluck="parent"))
 	rows = frappe.get_all("User", filters={"name": ["in", list(users - {"Administrator", "Guest"}) or [""]], "enabled": 1,
 		"user_type": "System User"}, fields=["name", "full_name"], order_by="full_name asc")
-	return [{"value": r.name, "label": r.full_name or r.name} for r in rows]
+	from a3_sola.api.company_people import only
+
+	return [{"value": r.name, "label": r.full_name or r.name} for r in only(rows)]
 
 
 def state(doc):

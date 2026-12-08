@@ -1019,11 +1019,14 @@ def reimbursement_account(company):
 	return frappe.db.get_value("Account", {"company": company, "account_name": REIMBURSEMENT_ACCOUNT, "is_group": 0}, "name")
 
 
-def claimants():
-	"""Who may have paid it: the enabled staff, by name - the person signed in first."""
+def claimants(company=None):
+	"""Who may have paid it: the company's enabled staff, by name - the person signed in first."""
+	from a3_sola.api.company_people import only
+
 	me = frappe.session.user
 	users = frappe.get_all("User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Guest"]]},
 		fields=["name", "full_name"], order_by="full_name asc")
+	users = only(users, company)
 	users.sort(key=lambda u: u.name != me)
 	return [{"user": u.name, "name": u.full_name or u.name} for u in users]
 
@@ -1044,7 +1047,7 @@ def payment_choices(company):
 	default = modes[0] if modes else None
 	accounts = [a.name for a in accounts if a.name != reimbursement_account(company)]
 	return {"modes": modes, "accounts": accounts, "default_mode": default["name"] if default else None,
-		"reimbursement": bool(reimbursement_account(company)), "claimants": claimants(), "me": frappe.session.user}
+		"reimbursement": bool(reimbursement_account(company)), "claimants": claimants(company), "me": frappe.session.user}
 
 
 def _proof():

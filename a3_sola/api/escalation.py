@@ -58,7 +58,10 @@ def _todo_exists(reference_type, reference_name, marker):
 
 def _raise_todo(owner, reference_type, reference_name, description, priority="Medium"):
 	if not owner:
-		owner = get_value("escalation_role") and _role_holder(get_value("escalation_role"))
+		from a3_sola.api.company_people import company_of
+
+		owner = get_value("escalation_role") and _role_holder(get_value("escalation_role"),
+			company_of(reference_type, reference_name))
 	if not owner:
 		return None
 	return frappe.get_doc(
@@ -74,10 +77,13 @@ def _raise_todo(owner, reference_type, reference_name, description, priority="Me
 	).insert(ignore_permissions=True).name
 
 
-def _role_holder(role):
-	holders = frappe.get_all(
-		"Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent", limit=1
-	)
+def _role_holder(role, company=None):
+	"""One enabled holder of `role` in the record's company - never another company's."""
+	from a3_sola.api.company_people import only
+
+	holders = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
+	holders = [u for u in only(holders, company, session=False) if u not in ("Administrator", "Guest")
+		and frappe.db.get_value("User", u, "enabled")]
 	return holders[0] if holders else None
 
 
@@ -105,7 +111,7 @@ def _escalate_stage_breaches(company):
 			marker = f"[SLA:{doc.name}:{row.stage_code}]"
 			if _todo_exists("Solar Installation", doc.name, marker):
 				continue
-			owner = doc.project_manager or _role_holder(row.responsible_role)
+			owner = doc.project_manager or _role_holder(row.responsible_role, doc.company)
 			chase = _chase_target(doc, row)
 			_raise_todo(
 				owner,

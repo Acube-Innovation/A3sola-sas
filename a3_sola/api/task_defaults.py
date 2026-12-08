@@ -59,11 +59,13 @@ def triggers():
 
 
 def people():
-	"""The office's enabled people a task can be named to."""
-	return frappe.get_all(
+	"""The company's enabled people a task can be named to - this company's only."""
+	from a3_sola.api.company_people import only
+
+	return only(frappe.get_all(
 		"User", filters={"enabled": 1, "user_type": "System User", "name": ["not in", ("Administrator", "Guest")]},
 		fields=["name", "full_name"], order_by="full_name asc",
-	)
+	))
 
 
 def _partners(role):
@@ -72,8 +74,10 @@ def _partners(role):
 	users = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
 	if not users:
 		return []
-	return frappe.get_all("User", filters={"name": ["in", users], "enabled": 1}, fields=["name", "full_name"],
-		order_by="full_name asc")
+	from a3_sola.api.company_people import only
+
+	return only(frappe.get_all("User", filters={"name": ["in", users], "enabled": 1}, fields=["name", "full_name"],
+		order_by="full_name asc"))
 
 
 def position_people(staff=None):
