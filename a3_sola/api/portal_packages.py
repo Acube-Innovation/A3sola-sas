@@ -10,7 +10,8 @@ rules (solar_package.py validate) decide what is right: item categories, one def
 panels each inverter is built with, the computed KSEB, mounting and installation rows. The
 price, subsidy and net rate are worked out from the inverter options (solar_package.price_for).
 
-A package an estimate, project or quotation names cannot go: it is set to Draft instead, so
+A package an estimate, project or quotation names cannot go: the page lists those records
+(api/catalog_delete) so they can be cleared first, or the package is set to Draft instead, so
 it is no longer offered and the records made from it keep it.
 """
 

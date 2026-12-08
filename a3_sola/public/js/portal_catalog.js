@@ -65,6 +65,10 @@
 		return '<button type="button" class="a3s-icon-btn a3s-icon-btn--framed" data-act="' + act + '" title="' + title +
 			'" aria-label="' + title + " " + esc(label) + '">' + icon(ic) + "</button>";
 	}
+	function delBtn(label) {
+		return '<button type="button" class="a3s-icon-btn a3s-icon-btn--danger" data-act="delete" title="Delete" aria-label="Delete ' +
+			esc(label) + '">' + icon("trash") + "</button>";
+	}
 	function badge(text, tone) { return '<span class="a3s-badge a3s-badge--' + tone + '">' + esc(text) + "</span>"; }
 
 	/* ------------------------------------------------------------------ each list's rows */
@@ -92,7 +96,7 @@
 					'<td data-label="Papers">' + papers + "</td>" +
 					'<td data-label="Status" class="a3s-table__status">' + (r.disabled ? badge("Disabled", "lost-quotation") : badge("Active", "converted")) + "</td>" +
 					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.item_name) + copyBtn(r.name, r.item_name) +
-					(r.disabled ? actBtn("enable", "Enable", "check", r.item_name) : actBtn("disable", "Disable", "power", r.item_name)) + "</div></td>";
+					(r.disabled ? actBtn("enable", "Enable", "check", r.item_name) : actBtn("disable", "Disable", "power", r.item_name)) + delBtn(r.item_name || r.name) + "</div></td>";
 			}
 		},
 		bundles: {
@@ -109,7 +113,7 @@
 					'<td data-label="Items in it">' + (shown || '<span class="a3s-table__muted">—</span>') + more + "</td>" +
 					'<td data-label="Status" class="a3s-table__status">' + (r.disabled ? badge("Disabled", "lost-quotation") : badge("Active", "converted")) + "</td>" +
 					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.label) + copyBtn(r.name, r.label) +
-					(r.disabled ? actBtn("enable", "Enable", "check", r.label) : actBtn("disable", "Disable", "power", r.label)) + "</div></td>";
+					(r.disabled ? actBtn("enable", "Enable", "check", r.label) : actBtn("disable", "Disable", "power", r.label)) + delBtn(r.label) + "</div></td>";
 			}
 		},
 		boms: {
@@ -137,7 +141,7 @@
 					'<td><div class="a3s-users__actions">' + editBtn(r.name, r.name) + copyBtn(r.name, r.name) +
 					(on && !r.is_default ? actBtn("default", "Make default", "star", r.name) : "") +
 					(r.docstatus === 1 ? (on ? actBtn("off", "Switch off", "power", r.name) : actBtn("on", "Switch on", "check", r.name)) : "") +
-					"</div></td>";
+					delBtn(r.name) + "</div></td>";
 			}
 		}
 	};
@@ -193,10 +197,20 @@
 			on: function (r) { return call("set_bom_state", { name: r.name, action: "on" }).then(function () { return r.name + " is switched on."; }); }
 		}
 	};
+	/* Delete: what uses it is listed first, each on its own page (portal_delete_links.js). */
+	var NOUNS = { items: ["item", "item"], bundles: ["bundle", "bundle"], boms: ["bom", "BOM"] };
+	function confirmDelete(r) {
+		var label = r.item_name || r.label || r.name;
+		window.a3sDeleteDialog({
+			kind: NOUNS[kind][0], name: r.name, label: label, noun: NOUNS[kind][1],
+			done: function () { reload().then(function () { setStatus(pageStatus, "Deleted " + label + ".", "ok"); }); }
+		});
+	}
 	rows.addEventListener("click", function (e) {
 		var btn = e.target.closest("button[data-act]");
 		if (!btn) return;
 		var r = find(btn.closest("tr").dataset.key);
+		if (r && btn.dataset.act === "delete") return confirmDelete(r);
 		var act = r && ACTIONS[kind][btn.dataset.act];
 		if (!act) return;
 		btn.disabled = true;

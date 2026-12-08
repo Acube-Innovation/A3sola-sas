@@ -73,7 +73,7 @@
 		</thead>
 		<tbody data-taskdef-rows>
 			{%- for t in tasks %}
-			<tr data-row="{{ t.name | e }}" data-find="{{ (t.stage_code ~ ' ' ~ t.stage_name) | lower | e }}">
+			<tr data-row="{{ t.name | e }}" data-code="{{ t.stage_code | e }}" data-find="{{ (t.stage_code ~ ' ' ~ t.stage_name) | lower | e }}">
 				<td data-label="#">{{ loop.index }}</td>
 				<th scope="row">
 					<span class="a3s-taskdef__code">{{ t.stage_code | e }}</span>
@@ -119,16 +119,17 @@
 		</tbody>
 		<tfoot>
 			<tr>
-				<td colspan="5" class="a3s-taskdef__total">Total of the SLA days</td>
+				<td colspan="5" class="a3s-taskdef__total">Total SLA days (planned project length)</td>
 				<td class="a3s-taskdef__sla a3s-taskdef__total" data-taskdef-total></td>
 			</tr>
 		</tfoot>
 	</table>
 </div>
-<p class="a3s-taskdef__hint">The total adds every task's days. Many tasks run side by side, so a project usually takes less.</p>
+<p class="a3s-taskdef__hint" data-taskdef-hint>Tasks that start together run side by side, so they count once: the longest of them. "In order" tasks follow one another from the project start; first-payment tasks start together; 50% payment tasks start together when the longest first-payment task ends; a task after another starts when that one ends. The payments are taken as on time.</p>
 {% endif %}
 {% endblock %}
 
 {% block portal_scripts %}
+<script type="application/json" data-taskdef-positions>{{ position_people | tojson }}</script>
 <script src="/assets/a3_sola/js/portal_task_defaults.js?v={{ a3s_asset_version('js/portal_task_defaults.js') }}"></script>
 {% endblock %}

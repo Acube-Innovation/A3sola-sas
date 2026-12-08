@@ -66,6 +66,59 @@ def people():
 	)
 
 
+def _partners(role):
+	"""Enabled logins holding a partner role, as {name, full_name}: they may be portal (Website)
+	users, so they are not among people()."""
+	users = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
+	if not users:
+		return []
+	return frappe.get_all("User", filters={"name": ["in", users], "enabled": 1}, fields=["name", "full_name"],
+		order_by="full_name asc")
+
+
+def position_people(staff=None):
+	"""{position: [user, ...]}: who may be named to a task of each position - the people who fill
+	it on a project (task_assignees.resolve). Lead Owner can be anyone on the staff."""
+	from a3_sola.api import partner_scope
+	from a3_sola.api import task_assignees as ta
+
+	staff = staff if staff is not None else people()
+	names = [u.name for u in staff]
+
+	def holders(role):
+		held = set(ta.role_holders(role))
+		return [u for u in names if u in held]
+
+	engineers = holders("Solar Site Engineer")
+	contractors = frappe.get_all("Solar Contractor", filters={"user": ["is", "set"]}, pluck="user")
+	contractors = [u.name for u in _partners(partner_scope.CONTRACTOR) if u.name in set(contractors)]
+	dealers = [u.name for u in _partners(partner_scope.DEALER) if "dealer" in partner_scope.partner_kinds(u.name)]
+	return {
+		ta.PROJECT_ENGINEER: engineers,
+		ta.PROJECT_MANAGER: holders("Solar Project Manager"),
+		ta.SALES_COORDINATOR: holders("Solar Sales Coordinator"),
+		ta.LEAD_OWNER: names,
+		ta.DEALER: dealers,
+		ta.ACCOUNTS: holders(ta.ACCOUNTS_ROLE),
+		# The contractor's own login; one without a login leaves it to the Project Engineer.
+		ta.CONTRACTOR: contractors + [u for u in engineers if u not in contractors],
+	}
+
+
+def pickable(staff=None):
+	"""Everyone a task can be named to: the staff and the partners who fill a position."""
+	from a3_sola.api import partner_scope
+
+	staff = list(staff if staff is not None else people())
+	known = {u.name for u in staff}
+	for role in (partner_scope.DEALER, partner_scope.CONTRACTOR):
+		for u in _partners(role):
+			if u.name not in known:
+				staff.append(u)
+				known.add(u.name)
+	return staff
+
+
 def tasks(name=None):
 	"""The template's tasks in their order, each with its position, person and SLA."""
 	name = name or template_name()
@@ -83,13 +136,15 @@ def tasks(name=None):
 
 def page_data():
 	name = template_name()
+	staff = people()
 	return {
 		"task_template": name,
 		"template_title": frappe.db.get_value(TEMPLATE, name, "template_name") if name else "",
 		"tasks": tasks(name),
 		"positions": positions(),
 		"triggers": triggers(),
-		"people": people(),
+		"people": pickable(staff),
+		"position_people": position_people(staff),
 		"projects": frappe.db.count("Solar Installation", {"docstatus": ["<", 2], "stage_template": name}) if name else 0,
 	}
 
@@ -105,7 +160,9 @@ def save(rows):
 	rows = frappe.parse_json(rows) if isinstance(rows, str) else rows
 	wanted = {r.get("name"): r for r in rows or [] if r.get("name")}
 	valid_positions = set(positions())
-	enabled = {u.name for u in people()}
+	staff = people()
+	enabled = {u.name for u in pickable(staff)}
+	allowed = position_people(staff)
 
 	from a3_sola.api.stages import AFTER_TASK
 
@@ -124,6 +181,9 @@ def save(rows):
 			frappe.throw(_("{0}: {1} is not a position.").format(row.stage_name, position), title=_("Unknown Position"))
 		if user and user not in enabled:
 			frappe.throw(_("{0}: {1} is not an active user.").format(row.stage_name, user), title=_("Unknown Person"))
+		if user and position in allowed and user not in allowed[position] \
+				and (position != (row.default_assignee or "") or user != (row.default_user or "")):
+			frappe.throw(_("{0}: {1} is not a {2}.").format(row.stage_name, user, position), title=_("Wrong Person"))
 		if sla < 0 or sla > 365:
 			frappe.throw(_("{0}: SLA days must be between 0 and 365.").format(row.stage_name), title=_("SLA Days"))
 		trigger = (values.get("start_trigger") or row.start_trigger or "").strip()

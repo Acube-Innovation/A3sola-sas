@@ -5722,3 +5722,14 @@ html:fullscreen .a3s-aid__tour { max-width: 84rem; }
 .a3s-focus .a3s-main { margin-left: auto; margin-right: auto; max-width: 76rem; padding-top: 2.5rem; }
 @media (max-width: 1024px) { .a3s-focus .a3s-main { padding: 1.5rem 1.25rem; } }
 .a3s-onb__later { margin: 0; text-align: center; font-size: 0.75rem; line-height: 1.5; color: var(--color-text-muted); }
+
+/* Delete dialog of Packages, Items, Bundles and BOMs: what still uses the record (portal_delete_links.js). */
+.a3s-dellinks__in-use { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
+.a3s-dellinks__list { list-style: none; margin: 0 0 0.75rem; padding: 0; max-height: 16rem; overflow-y: auto;
+	border: 1px solid var(--color-border); border-radius: 0.75rem; }
+.a3s-dellinks__list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; padding: 0.55rem 0.8rem;
+	font-size: 0.875rem; border-top: 1px solid var(--color-border); }
+.a3s-dellinks__list li:first-child { border-top: 0; }
+.a3s-dellinks__list a { font-weight: 700; color: var(--color-accent-hover); }
+.a3s-dellinks__kind { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text); }
+.a3s-dellinks__meta { font-size: 0.8125rem; color: var(--color-text-muted); }
