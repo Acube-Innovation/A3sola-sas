@@ -7,12 +7,12 @@ Items: the details a person needs - name, group, unit, the specification fields 
 inverter or meter, the selling rate - and, for a panel, an inverter or a meter, its papers: the
 data sheet, the BIS/IEC test certificate, the warranty card (the Attachments card, filed under
 the types portal_attachments.OFFERED["Item"] gives). Form 2 and Form 3 read the panel's and the
-inverter's papers from here (api/portal_tasks.component_files). An Item is disabled, never
-deleted: quotations, orders and stock still name it.
+inverter's papers from here (api/portal_tasks.component_files). An Item is disabled to stop
+offering it; it is deleted only once nothing names it (api/catalog_delete lists what does).
 
 Bundles: a Product Bundle - one Item sold as a set of others. A new bundle makes its own Item
-(not kept in stock, as ERPNext asks) unless one of that name exists. A bundle is disabled, not
-deleted: packages and quotations name it.
+(not kept in stock, as ERPNext asks) unless one of that name exists. A bundle is disabled to
+stop offering it, and deleted only once no package or quotation names it (api/catalog_delete).
 
 BOMs: what an Item is built from. A BOM in use cannot change, so saving changed lines makes a
 new BOM - the Item's default from then on - and switches the old one off, as the Packages page

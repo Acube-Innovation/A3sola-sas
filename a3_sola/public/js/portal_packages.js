@@ -108,33 +108,23 @@
 	document.querySelector("[data-package-search]").addEventListener("input", function (e) { state.q = e.target.value.trim(); render(); });
 
 	/* ------------------------------------------------------------------ delete */
+	/* What uses it is listed first (portal_delete_links.js): a package in use can instead be set
+	 * to Draft, so it is no longer offered and those records keep it. */
 	function confirmDelete(p) {
-		var back = document.createElement("div");
-		back.className = "a3s-modal";
-		back.innerHTML = '<div class="a3s-modal__panel a3s-users__danger" role="dialog" aria-modal="true" aria-label="Delete package">' +
-			'<div class="a3s-users__modalhead"><h3 class="a3s-modal__title">Delete ' + esc(p.package_name) + "?</h3>" +
-			'<button type="button" class="a3s-icon-btn" data-close aria-label="Close">&times;</button></div>' +
-			'<p class="a3s-users__sub">If no estimate, project or quotation uses it, the package is deleted with its own Item and BOM. ' +
-			"If one does, it is set to Draft instead: it is no longer offered, and those records keep it.</p>" +
-			'<div class="a3s-form__actions"><button type="button" class="a3s-btn a3s-users__btn-danger" data-yes><span>Delete package</span></button>' +
-			'<button type="button" class="a3s-btn a3s-btn--ghost" data-close>Cancel</button></div>' +
-			'<p class="a3s-attach__status" data-status role="status" aria-live="polite" hidden></p></div>';
-		function close() { back.remove(); document.removeEventListener("keydown", onKey); }
-		function onKey(e) { if (e.key === "Escape") close(); }
-		document.addEventListener("keydown", onKey);
-		back.addEventListener("click", function (e) { if (e.target === back || e.target.closest("[data-close]")) close(); });
-		back.querySelector("[data-yes]").addEventListener("click", function () {
-			var btn = this;
-			btn.disabled = true;
-			call("delete_package", { name: p.name }).then(function (r) {
-				close();
-				return reload().then(function () {
-					setStatus(pageStatus, r.deleted ? "Deleted " + p.package_name + "." + (r.kept && r.kept.length ? " Kept " + r.kept.join(", ") + ", which other records use." : "") : r.message, r.deleted ? "ok" : "");
+		window.a3sDeleteDialog({
+			kind: "package", name: p.name, label: p.package_name, noun: "package",
+			note: "It is deleted with its own Item and BOM, where nothing else uses them.",
+			extra: [{ text: "Set to Draft instead", run: function () {
+				return call("delete_package", { name: p.name }).then(function (r) {
+					return reload().then(function () { setStatus(pageStatus, r.deleted ? "Deleted " + p.package_name + "." : r.message, r.deleted ? "ok" : ""); });
 				});
-			}).catch(function (err) { btn.disabled = false; setStatus(back.querySelector("[data-status]"), err.message, "error"); });
+			} }],
+			done: function (r) {
+				reload().then(function () {
+					setStatus(pageStatus, "Deleted " + p.package_name + "." + (r.kept && r.kept.length ? " Kept " + r.kept.join(", ") + ", which other records use." : ""), "ok");
+				});
+			}
 		});
-		document.body.appendChild(back);
-		back.querySelector("[data-yes]").focus();
 	}
 
 	rows.addEventListener("click", function (e) {
