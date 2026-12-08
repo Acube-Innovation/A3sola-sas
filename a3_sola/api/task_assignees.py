@@ -45,6 +45,7 @@ ACCOUNTS_ROLE = "Solar Accounts Executive"
 ROLE_DESIGNATIONS = {
 	"Solar Site Engineer": ("Project Engineer",),
 	"Solar Sales Coordinator": ("Sales Coordinator",),
+	"Solar Project Manager": ("Project Manager",),
 	ACCOUNTS_ROLE: ("Accountant", "Finance Manager"),
 }
 CLOSED = ("Completed", "Skipped")
