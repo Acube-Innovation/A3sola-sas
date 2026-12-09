@@ -213,22 +213,32 @@ def apply_outreach_state(doc):
 	elif doc.outreach_stage == "Completed: Proposal Sent":
 		doc.next_followup_date = add_days(getdate(last.contact_datetime), 3)
 
-	apply_proposal(doc, getdate(last.contact_datetime))
+	apply_proposal(doc, getdate(last.contact_datetime), sent=last.outreach_step == SENT_STEP)
 	compute_followup_status(doc)
 
 
 #: Where a proposal for the lead puts it on the cadence.
 PROPOSAL_STEP = "Step 2: 24hr Nudge"
+#: The step sending the proposal logs (solar_proposal.record_dispatch).
+SENT_STEP = "Completed: Proposal Sent"
 
 
-def apply_proposal(doc, last_contact):
+def apply_proposal(doc, last_contact, sent=False):
 	"""A Solar Proposal for the lead is an outreach event of its own (note_proposal): made, the
 	lead goes to the 24-hour nudge; made or edited, it is followed up the next day - while no
-	contact has been logged since, which then moves the lead on as usual."""
+	contact has been logged since, which then moves the lead on as usual.
+
+	`sent`: the last contact logged is the proposal going out. A proposal is sent after it is
+	made, so one made or edited the same day does not undo it (the dates carry no time); only
+	one made or edited on a later day does."""
 	created, updated = doc.get("proposal_created_on"), doc.get("proposal_updated_on")
-	if created and (not last_contact or getdate(created) >= last_contact):
+
+	def since(day):
+		return day and (not last_contact or (getdate(day) > last_contact if sent else getdate(day) >= last_contact))
+
+	if since(created):
 		doc.outreach_stage = PROPOSAL_STEP
-	if updated and (not last_contact or getdate(updated) >= last_contact):
+	if since(updated):
 		doc.next_followup_date = add_days(getdate(updated), 1)
 
 

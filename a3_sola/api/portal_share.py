@@ -352,6 +352,22 @@ def send_email(doctype, name, recipients, subject, message, cc=None, part=None):
 	return {"sent_to": recipients}
 
 
+@frappe.whitelist(methods=["POST"])
+def note_shared(doctype, name, via="WhatsApp"):
+	"""A proposal shared from its page (the WhatsApp button, or the share sheet) is recorded as
+	sent on its current version, as an email is (send_email): that moves its lead to
+	"Completed: Proposal Sent". A version already recorded as sent is left as it is."""
+	if doctype != "Solar Proposal" or via not in ("WhatsApp", "Email"):
+		return
+	from a3_sola.solar_crm.doctype.solar_proposal import solar_proposal
+
+	doc = frappe.get_doc(doctype, name)
+	doc.check_permission("read")
+	current = doc.versions[-1] if doc.versions else None
+	if current and not current.sent_on:
+		solar_proposal.record_dispatch(name, via)
+
+
 # ------------------------------------------------------------------ the buttons
 def _sender():
 	"""The signature: the person sharing, from their profile, else the default sender."""

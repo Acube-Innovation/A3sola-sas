@@ -14,7 +14,7 @@
 	<p class="a3s-share__hint">{{ share.locked_note | e }}</p>
 </div>
 {%- else %}
-<div class="a3s-share" data-share data-pdf="{{ share.view | e }}" data-download="{{ share.download | e }}" data-file="{{ share.file_name | e }}"
+<div class="a3s-share" data-share data-doctype="{{ share.doctype | e }}" data-name="{{ share.name | e }}" data-pdf="{{ share.view | e }}" data-download="{{ share.download | e }}" data-file="{{ share.file_name | e }}"
      data-title="{{ share.subject | e }}" data-text="{{ share.message | e }}">
 	<a class="a3s-square-btn" href="{{ share.view | e }}" target="_blank" rel="noopener" title="View PDF" aria-label="View PDF">
 		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-eye"></use></svg>
