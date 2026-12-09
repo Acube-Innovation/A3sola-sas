@@ -107,6 +107,7 @@ NAV_GROUPS = [
 			{"title": "Items", "sub": "Panels, inverters, meters, papers", "ic": "box", "route": "/a3solaportal/items"},
 			{"title": "Bundles", "sub": "Items sold as a set", "ic": "stack", "route": "/a3solaportal/bundles"},
 			{"title": "BOMs", "sub": "What an item is built from", "ic": "ledger", "route": "/a3solaportal/boms"},
+			{"title": "Global Catalogue", "sub": "Import ready-made items and packages", "ic": "globe", "route": "/a3solaportal/global-catalogue"},
 			{"title": "Task Assignees", "sub": "Who, when, SLA days", "ic": "clipboard", "route": "/a3solaportal/task-assignees"},
 			{"title": "Event Packages", "sub": "Bill and answers to package", "ic": "ticket", "route": "/a3solaportal/event-packages"},
 			{"title": "Menu", "sub": "What the menu shows", "ic": "checklist", "route": "/a3solaportal/menu"},
@@ -117,7 +118,7 @@ NAV_GROUPS = [
 ]
 
 #: Menu items for admins alone: the page refuses anyone else too.
-ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/page-layout"}
+ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue"}
 #: Menu items for our own platform staff alone ("Log in as" across every company).
 PLATFORM_NAV = {"/a3solaportal/support"}
 
