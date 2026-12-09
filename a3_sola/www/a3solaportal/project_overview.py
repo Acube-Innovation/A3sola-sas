@@ -293,7 +293,9 @@ def _task_columns(doc):
 		# A dealer is shown as "Dealer", not by name.
 		people.setdefault(a.stage_code, []).append({"user": a.user,
 			"name": shown_name(a.user, a.full_name or names.get(a.user) or a.user)})
-	from a3_sola.api.tasks import may_complete
+	from a3_sola.api.tasks import ACCOUNTS_TASK_DOCTYPES, may_complete, may_reopen
+
+	reopener = may_reopen()
 
 	from a3_sola.api import stages
 	HALF_PAID_TASKS = stages.half_paid_tasks(doc)
@@ -311,6 +313,9 @@ def _task_columns(doc):
 		# Completed straight from the board, with a remark, by its assignee or a manager.
 		task["can_complete"] = (not task["locked"] and row.status not in ("Completed", "Skipped")
 			and may_complete(doc, row.stage_code))
+		# A completed task put back to In Progress, to be changed: the admin's or a manager's.
+		# Not one completed by an accounts document (a sales order): the accounts team cancels that.
+		task["can_reopen"] = reopener and row.status == "Completed" and row.task_doctype not in ACCOUNTS_TASK_DOCTYPES
 		# A task the template has not scoped yet is the company's own until it says otherwise.
 		columns[index.get(row.activity_scope, 0)]["tasks"].append(task)
 	for column in columns:

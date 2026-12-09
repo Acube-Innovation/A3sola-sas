@@ -1545,6 +1545,10 @@ def detail_context(context, slug, name):
 	context.collection = {**cfg, "slug": slug}
 	context.record = doc
 	context.title = title
+	# A task's submitted document, its task completed: an admin or manager may reopen it.
+	from a3_sola.api.tasks import reopen_offer
+
+	context.reopen = reopen_offer(doc=doc)
 	context.status = doc.get("status") if doc.meta.get_field("status") else None
 	context.status_slug = (context.status or "").lower().replace(" ", "-")
 	context.groups = groups

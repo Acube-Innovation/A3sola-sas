@@ -1,0 +1,10 @@
+{#- A completed task's Reopen to edit (api/tasks.reopen_offer, reopen_completed): for an admin or
+    a manager. `reopen` is {installation, code, name}; portal_task_reopen.js asks why. -#}
+{%- if reopen %}
+<button type="button" class="a3s-btn a3s-btn--secondary" data-task-reopen
+        data-installation="{{ reopen.installation | e }}" data-code="{{ reopen.code | e }}" data-name="{{ reopen.name | e }}">
+	<svg class="a3s-ic" aria-hidden="true"><use href="#ic-undo"></use></svg>
+	<span>Reopen to edit</span>
+</button>
+<script src="/assets/a3_sola/js/portal_task_reopen.js?v={{ a3s_asset_version('js/portal_task_reopen.js') }}" defer></script>
+{%- endif %}

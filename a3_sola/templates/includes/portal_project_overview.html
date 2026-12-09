@@ -146,7 +146,7 @@
 						{%- if t.menu %}<button type="button" class="a3s-proj__task-open" aria-expanded="false"
 						        data-code="{{ t.code | e }}" data-name="{{ t.name | e }}" data-status="{{ t.status | e }}"
 						        data-url="{{ t.url | e }}" data-assignees="{{ t.assignees | map(attribute='user') | join(',') | e }}"
-						        data-assignee-names="{{ t.assignees | map(attribute='name') | join(', ') | e }}" data-can-complete="{{ 1 if t.can_complete else 0 }}"
+						        data-assignee-names="{{ t.assignees | map(attribute='name') | join(', ') | e }}" data-can-complete="{{ 1 if t.can_complete else 0 }}" data-can-reopen="{{ 1 if t.can_reopen else 0 }}"
 						        data-locked="{{ 1 if t.locked else 0 }}" data-lock-reason="{{ t.reason | e if t.locked else '' }}"><span class="a3s-sr">{{ t.name | e }}: actions</span></button>{% endif %}
 					</li>
 					{%- endfor %}

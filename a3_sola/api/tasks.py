@@ -954,6 +954,99 @@ def reopen_task(installation, task_code=None, reason=None):
 	return doc.current_stage
 
 
+#: Task documents with stock and accounts behind them (ERPNext's): a completed task on one is not
+#: reopened by cancelling it here - the accounts team cancels it, and the task follows.
+ACCOUNTS_TASK_DOCTYPES = ("Sales Order", "Purchase Order", "Delivery Note")
+
+
+def may_reopen(user=None):
+	"""Whether this user may reopen a completed task: the company's admin, or a manager."""
+	from a3_sola.api.portal_users import is_user_admin
+
+	user = user or frappe.session.user
+	return bool(is_user_admin(user) or set(frappe.get_roles(user)) & set(MANAGER_ROLES))
+
+
+def reopen_offer(installation=None, task_code=None, doc=None):
+	"""What a page needs for its Reopen to edit button - {installation, code, name} - or None:
+	for a task on its own page (installation and task_code), or for a task's submitted document
+	(doc). Only a completed task, only for whoever may reopen it, never an accounts document."""
+	if doc is not None:
+		rule = TASK_DOCTYPES.get(doc.doctype)
+		if not rule or doc.doctype in ACCOUNTS_TASK_DOCTYPES or cint(doc.get("docstatus")) != 1:
+			return None
+		installation = doc.get(rule.get("installation_field", "solar_installation"))
+		codes = rule["codes"](doc)
+	else:
+		codes = [task_code] if task_code else []
+	if not (installation and codes and may_reopen()):
+		return None
+	for row in frappe.get_all("Installation Stage Log", filters={"parent": installation, "parenttype": "Solar Installation",
+			"stage_code": ["in", codes], "status": "Completed"}, fields=["stage_code", "stage_name", "task_document"]):
+		if doc is None or row.task_document == doc.name:
+			return {"installation": installation, "code": row.stage_code, "name": row.stage_name}
+	return None
+
+
+@frappe.whitelist(methods=["POST"])
+def reopen_completed(installation, task_code=None, reason=None):
+	"""Put a completed task back to In Progress so it can be changed - the admin's or a manager's
+	call, with a reason.
+
+	A task completed by submitting its document (an Installation Task, a work order, a document
+	pack...) has that document cancelled and amended: the amendment is a draft with everything
+	the original held, its attachments too, and it now holds the task - its page opens with
+	Edit, and submitting it completes the task again. A task done on its own page (the design
+	freeze, a payment) or ticked Complete on the board has no document: it simply reopens.
+	Returns where to go next: the task.
+	"""
+	if not may_reopen():
+		frappe.throw(_("Only an admin or a manager can reopen a completed task."), frappe.PermissionError)
+	if not task_code:
+		frappe.throw(_("Which task?"))
+	reason = (reason or "").strip()
+	if not reason:
+		frappe.throw(_("Say why the task is being reopened."))
+	inst = frappe.get_doc("Solar Installation", installation)
+	if not inst.has_permission("read"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	row = _get_stage(inst, task_code)
+	if row.status != "Completed":
+		frappe.throw(_("Task {0} is not completed.").format(row.stage_name))
+
+	amended = None
+	doctype, name = row.task_doctype, row.task_document
+	if doctype and name and frappe.db.exists(doctype, name) and cint(frappe.db.get_value(doctype, name, "docstatus")) == 1:
+		if doctype in ACCOUNTS_TASK_DOCTYPES:
+			frappe.throw(_("Task {0} was completed by {1} {2}, which carries stock and accounts. Ask your accounts team to cancel it; the task reopens when they do.").format(
+				row.stage_name, _(doctype), name), title=_("Cancelled in Accounts"))
+		original = frappe.get_doc(doctype, name)
+		original.flags.ignore_permissions = True
+		original.cancel()  # gives the row back (sync_from_document)
+		amended = frappe.copy_doc(original)
+		amended.amended_from = original.name
+		amended.docstatus = 0
+		amended.flags.ignore_permissions = True
+		amended.insert()  # claims the row again, its attachments copied over
+		original.add_comment("Comment", _("Cancelled to reopen task {0}: {1}. Amended as {2}.").format(
+			row.stage_name, reason, amended.name))
+
+	doc = frappe.get_doc("Solar Installation", installation, for_update=True)
+	row = _get_stage(doc, task_code)
+	row.status = "In Progress"
+	if amended is not None:
+		row.task_doctype, row.task_document = amended.doctype, amended.name
+	row.actual_completion_date = None
+	row.completed_by = None
+	row.blocked_reason = None
+	row.skip_reason = None
+	row.is_sla_breached = 0
+	row.actual_start_date = row.actual_start_date or getdate(today())
+	_save(doc, _("Task {0} reopened by {1}: {2}").format(row.stage_name, frappe.session.user, reason))
+	return {"url": "/a3solaportal/projects/{0}/tasks/{1}".format(frappe.utils.quote(installation), frappe.utils.quote(task_code)),
+		"amended": amended.name if amended is not None else None}
+
+
 @frappe.whitelist()
 def assign_task(installation, task_code=None, user=None, due_date=None):
 	if not task_code or not user:
