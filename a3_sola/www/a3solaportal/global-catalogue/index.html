@@ -1,0 +1,109 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- Administration > Global Catalogue (api/global_catalogue): the global items, bundles, BOMs and
+    packages, each with whether the company has it yet. Import all, or the ticked ones, into the
+    company's catalogue. Driven by portal_global_catalogue.js. -#}
+<style>
+	.a3s-gcat__bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin: 0 0 1rem; }
+	.a3s-gcat__tools { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0 0 0.85rem; }
+	.a3s-gcat__tools .a3s-toolbar__search { flex: 1 1 16rem; max-width: 24rem; }
+	.a3s-gcat__tools select { padding: 0.5rem 0.7rem; font-size: 0.875rem; border: 1px solid var(--color-border); border-radius: 0.65rem; background: var(--color-surface, #fff); font-family: inherit; }
+	.a3s-gcat__count { font-size: 0.8125rem; color: var(--color-text-muted); margin-right: auto; }
+	.a3s-gcat .a3s-table th, .a3s-gcat .a3s-table td { padding: 0.6rem 0.85rem; vertical-align: middle; }
+	.a3s-gcat__pick { width: 2.5rem; }
+	.a3s-gcat__pick input { width: 1.05rem; height: 1.05rem; accent-color: var(--color-accent); cursor: pointer; }
+	.a3s-gcat__name { font-weight: 700; }
+	.a3s-gcat__sub { display: block; font-size: 0.75rem; color: var(--color-text-muted); margin-top: 0.1rem; }
+	.a3s-gcat tr.is-have td { color: var(--color-text-muted); }
+	.a3s-gcat tbody tr:not(.is-have) { cursor: pointer; }
+	.a3s-gcat tbody tr.is-picked td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
+	.a3s-gcat__run { margin: 0 0 1rem; padding: 0.9rem 1rem; }
+	.a3s-gcat__run[hidden] { display: none; }
+	.a3s-gcat__run p { margin: 0; font-size: 0.875rem; font-weight: 600; }
+	.a3s-gcat__run .a3s-progress { margin-top: 0.6rem; }
+	.a3s-gcat__how { margin: 0 0 1rem; padding-left: 1.1rem; font-size: 0.8125rem; color: var(--color-text-muted); }
+	.a3s-gcat__how li { margin: 0.15rem 0; }
+	@media (max-width: 767px) { .a3s-gcat__tools .a3s-toolbar__search { max-width: none; } .a3s-gcat__hide-sm { display: none; } }
+</style>
+
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Global Catalogue</h2>
+		<p class="a3s-main__sub">Ready-made items, bundles, BOMs and packages shared with every company. Import the ones you need into your own catalogue.</p>
+	</div>
+	{%- if not shared %}
+	<button type="button" class="a3s-btn a3s-btn--ghost" data-gcat-all-kinds>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-download"></use></svg>
+		<span>Import everything</span>
+	</button>
+	{%- endif %}
+</div>
+
+{%- if shared %}
+<p class="a3s-notice">Your company uses the shared catalogue, so every global item, bundle, BOM and package is already in it. There is nothing to import.</p>
+{%- else %}
+<ul class="a3s-gcat__how">
+	<li>Each import is your own copy: change it, price it or switch it off without touching anyone else's.</li>
+	<li>A bundle, BOM or package brings the items it is made of with it.</li>
+	<li>Packages arrive as drafts with no prices. Add your prices, then make each one Active.</li>
+</ul>
+
+<div class="a3s-card a3s-gcat__run" data-gcat-run hidden>
+	<p data-gcat-run-text role="status" aria-live="polite">Importing…</p>
+	<div class="a3s-progress"><span class="a3s-progress__fill" data-gcat-run-fill></span></div>
+</div>
+<p class="a3s-attach__status" data-gcat-status role="status" aria-live="polite" hidden></p>
+
+<div class="a3s-gcat__bar">
+	<div class="a3s-ce-tabs" role="tablist" aria-label="Global catalogue" data-gcat-tabs>
+		{%- for key, label, icon in tabs %}
+		<button type="button" role="tab" data-tab="{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">
+			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-{{ icon }}"></use></svg>
+			<span>{{ label }}</span><span class="a3s-ce-tabs__n" data-count="{{ key }}">0</span>
+		</button>
+		{%- endfor %}
+	</div>
+</div>
+
+<div class="a3s-gcat__tools">
+	<input class="a3s-toolbar__search" type="search" placeholder="Search by name" aria-label="Search the global catalogue" data-gcat-search>
+	<select data-gcat-show aria-label="Show">
+		<option value="new">Not in my catalogue</option>
+		<option value="have">In my catalogue</option>
+		<option value="">All</option>
+	</select>
+	<span class="a3s-gcat__count" data-gcat-count></span>
+	<button type="button" class="a3s-btn a3s-btn--ghost" data-gcat-import-all>
+		<span data-gcat-all-label>Import all</span>
+	</button>
+	<button type="button" class="a3s-btn a3s-btn--primary" data-gcat-import disabled>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-download"></use></svg>
+		<span data-gcat-import-label>Import selected</span>
+	</button>
+</div>
+
+<div class="a3s-card a3s-tablewrap a3s-gcat">
+	<table class="a3s-table">
+		<thead><tr>
+			<th class="a3s-gcat__pick"><input type="checkbox" data-gcat-pick-all aria-label="Tick every one shown"></th>
+			<th>Name</th><th class="a3s-gcat__hide-sm">Code</th><th>In your catalogue</th>
+		</tr></thead>
+		<tbody data-gcat-rows></tbody>
+	</table>
+	<div class="a3s-empty" data-gcat-empty hidden>
+		<span class="a3s-empty__icon"><svg class="a3s-ic a3s-ic--lg" aria-hidden="true"><use href="#ic-globe"></use></svg></span>
+		<h3 class="a3s-empty__title" data-gcat-empty-title>No match.</h3>
+		<p class="a3s-empty__text" data-gcat-empty-text></p>
+	</div>
+</div>
+
+<script type="application/json" id="a3s-gcat-data">{{ data | tojson }}</script>
+{%- endif %}
+{% endblock %}
+
+{% block portal_scripts %}
+{%- if not shared %}
+<script src="/assets/a3_sola/js/portal_global_catalogue.js?v={{ a3s_asset_version('js/portal_global_catalogue.js') }}"></script>
+{%- endif %}
+{% endblock %}
