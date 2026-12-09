@@ -432,7 +432,7 @@
    "fieldtype": "Section Break"
   },
   {
-   "description": "The materials the mounting structure is built from. A row naming roof types or capacities (kW) is needed only with those; a blank one with every one. Create BOM / Update BOM adds the rows of the package's own roof type and capacity. Upload Excel fills the table from a sheet: Item Name, Category, UOM, Quantity, Rate, Amount, Depends on Roof Type, Panel Capacity (kW).",
+   "description": "The materials the mounting structure is built from, for a roof type with no structure BOM of its own. Where the design's roof type has one for its size (Administration > Roof Types), that BOM's items are the design's Structure rows instead. Upload Excel fills the table from a sheet: Item Name, Item Description, Category, UOM, Quantity, Rate, Amount, Depends On.",
    "fieldname": "structure_boms",
    "fieldtype": "Table",
    "label": "Structure BOMs",
@@ -555,7 +555,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-11 18:50:07.849864",
+ "modified": "2026-12-09 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solar CRM",
  "name": "Solar Package",

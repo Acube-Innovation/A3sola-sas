@@ -39,8 +39,9 @@ FORMS = (
 )
 #: The task codes whose pages carry the banner: the forms themselves and their fees.
 FORM_TASKS = ("FRM1", "F1PAY", "FRM2", "F2PAY", "KFORMS")
-#: Who sees the dashboard card. A dealer sees only his own jobs (api/partner_scope).
-CARD_ROLES = ("Sales Co-ordinator", "Project Manager", "Dealer", "Solar CRM Manager", "System Manager")
+#: Who sees the dashboard card: sales co-ordinators, project managers and dealers, and the
+#: managers above them. A dealer sees only his own jobs (api/partner_scope).
+CARD_ROLES = ("Solar Sales Coordinator", "Solar Project Manager", "Solar Dealer", "Solar CRM Manager", "System Manager")
 #: Fewer days left than this, or lapsed, and the warning is red rather than amber.
 URGENT_DAYS = 7
 OPEN = ["not in", ["Closed", "Cancelled"]]

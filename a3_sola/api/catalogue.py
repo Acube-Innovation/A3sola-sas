@@ -134,14 +134,12 @@ def others_own():
 
 def item_filter(user=None):
 	"""A name filter for Item lists: ["in", the catalogue] for a company with its own, ["not in",
-	other companies' own Items] for the rest, None for a login that sees every company."""
+	other companies' own Items] for the rest - a login that sees every company (Administrator)
+	too: a company's own catalogue is its own, and is opened by logging in as one of its people.
+	None when no company keeps its own."""
 	company = scoped_company(user)
 	if company:
 		return ["in", list(items_of(company)) or [""]]
-	from a3_sola.api.permissions import get_permitted_companies
-
-	if get_permitted_companies(user) is None and not frappe.flags.get("a3s_pricing_company"):
-		return None
 	hidden = others_own()
 	return ["not in", list(hidden)] if hidden else None
 
@@ -182,14 +180,11 @@ def allowed_items(user=None):
 
 
 def bom_filter(user=None):
-	"""A company filter for BOM lists: a company with its own catalogue sees its own BOMs."""
+	"""A company filter for BOM lists: a company with its own catalogue sees its own BOMs; the
+	rest - Administrator too - every BOM but those companies' own (item_filter)."""
 	company = scoped_company(user)
 	if company:
 		return company
-	from a3_sola.api.permissions import get_permitted_companies
-
-	if get_permitted_companies(user) is None:
-		return None
 	scoped = frappe.get_all("Company", filters={OWN: 1}, pluck="name") if _has(OWN) else []
 	return ["not in", scoped] if scoped else None
 
@@ -783,9 +778,22 @@ def item_label(code, item_name):
 	return "{0} ({1})".format(name, code)
 
 
+def bom_usable(bom_company, company):
+	"""Whether a BOM of `bom_company` is one `company` may use: its own, for a company with its own
+	catalogue; else any but another company's own catalogue's."""
+	if owns_catalogue(company):
+		return bom_company == company
+	others = frappe.get_all("Company", filters={OWN: 1}, pluck="name") if _has(OWN) else []
+	return bom_company not in others
+
+
 def check_bom(bom, user=None):
+	"""Refuse a BOM outside this user's company's catalogue: another company's, for a company with
+	its own; a company's own catalogue's, for the rest (bom_filter)."""
 	company = scoped_company(user)
-	if company and frappe.db.get_value("BOM", bom, "company") != company:
+	owner = frappe.db.get_value("BOM", bom, "company")
+	others = [] if company else (frappe.get_all("Company", filters={OWN: 1}, pluck="name") if _has(OWN) else [])
+	if (company and owner != company) or (not company and owner in others):
 		raise frappe.PermissionError(_("BOM {0} is not your company's.").format(bom))
 
 
