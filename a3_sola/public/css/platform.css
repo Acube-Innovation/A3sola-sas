@@ -3111,6 +3111,9 @@ img.a3s-avatar--sm { width: 1.75rem; height: 1.75rem; }
 .a3s-de-extra__head { display: flex; flex-direction: column; gap: 0.1rem; }
 .a3s-de-extra__kicker { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
 .a3s-de-extra__meta { margin: 0; font-size: 0.8125rem; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.a3s-de-extra-form { display: grid; gap: 1.1rem; }
+.a3s-de-extra-form .a3s-field { margin: 0; }
+.a3s-de-extra-form > .a3s-field__hint { margin: 0; }
 .a3s-de-com__totals dt { color: var(--color-text-muted); }
 .a3s-de-com__proposal { margin-top: 1.25rem; justify-content: center; }
 .a3s-de-com__proposal + .a3s-edit__hint { margin: 0.5rem 0 0; text-align: center; }

@@ -851,7 +851,7 @@
 				(x.by ? " - " + x.by + (x.on ? ", " + x.on : "") : "") }));
 		}
 		var can = state.saved && state.editable && !busy;
-		var btn = el("button", { type: "button", class: "a3s-btn a3s-btn--ghost a3s-btn--sm", disabled: can ? null : "disabled" },
+		var btn = el("button", { type: "button", class: "a3s-btn a3s-btn--secondary a3s-btn--sm", disabled: can ? null : "disabled" },
 			[el("span", { text: amount ? "Change extra amount" : "Add extra amount" })]);
 		btn.addEventListener("click", openExtra);
 		extraBox.appendChild(btn);
