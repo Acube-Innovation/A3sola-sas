@@ -24,6 +24,49 @@ SLUG = "consumers"
 LIMIT = 100
 
 STATUSES = ("New", "Surveyed", "Designed", "Proposed", "Quoted", "Converted", "Dropped")
+#: The list's tabs, by whose the customer is: the company's own, or a dealer's (Dealer).
+SCOPES = {"ours": {"dealer": ["is", "not set"]}, "dealers": {"dealer": ["is", "set"]}}
+
+
+def _count(filters, or_filters):
+	"""How many customers the user may see under these filters."""
+	rows = frappe.get_list("Solar Consumer", fields=["count(name) as n"], filters=filters, or_filters=or_filters,
+		limit_page_length=0)
+	return rows[0].n if rows else 0
+
+
+def _with_leads(filters, lead_filters):
+	"""These filters, narrowed to the customers whose lead matches `lead_filters` - the event and
+	the follow-up stage are the lead's. A copy; the user's own permissions still decide the rows."""
+	if not lead_filters:
+		return filters
+	leads = frappe.get_all("Lead", filters=lead_filters, pluck="name", limit_page_length=0)
+	return {**filters, "lead": ["in", leads or [""]]}
+
+
+def _dealer_options(filters):
+	"""The dealers with customers the user may see, by name, each with how many."""
+	rows = frappe.get_list("Solar Consumer", fields=["dealer", "count(name) as n"],
+		filters={**filters, "dealer": ["is", "set"]}, group_by="dealer", limit_page_length=0)
+	names = _titles("User", {r.dealer for r in rows}, "full_name")
+	return sorted(({"value": r.dealer, "label": names.get(r.dealer) or r.dealer, "count": r.n} for r in rows),
+		key=lambda d: d["label"].lower())
+
+
+def _event_options():
+	"""The events whose leads became customers the user may see, newest first, with how many."""
+	leads = frappe.get_list("Solar Consumer", filters={"lead": ["is", "set"]}, pluck="lead", limit_page_length=0)
+	if not leads:
+		return []
+	rows = frappe.get_all("Lead", filters={"name": ["in", leads], "a3s_event": ["is", "set"]},
+		fields=["a3s_event", "count(name) as n"], group_by="a3s_event")
+	if not rows:
+		return []
+	events = {e.name: e for e in frappe.get_all("Solar Event", filters={"name": ["in", [r.a3s_event for r in rows]]},
+		fields=["name", "event_name", "start_date"])}
+	out = [{"value": r.a3s_event, "label": events[r.a3s_event].event_name if r.a3s_event in events else r.a3s_event,
+		"count": r.n, "start": str(events[r.a3s_event].start_date or "") if r.a3s_event in events else ""} for r in rows]
+	return sorted(out, key=lambda e: e["start"], reverse=True)
 
 
 def _titles(doctype, ids, field):
@@ -46,8 +89,13 @@ def get_context(context):
 		crumbs=[{"label": "Home", "href": "/a3solaportal/dashboard"}, {"label": cfg["title"]}],
 	)
 
+	from a3_sola.api.partner_scope import is_partner
+	from a3_sola.www.a3solaportal.leads.index import STAGE_KEYS
+
 	q = (frappe.form_dict.get("q") or "").strip()
 	status = (frappe.form_dict.get("status") or "").strip()
+	# Follow Up ticked: each row shows its lead's outreach stage and next follow-up, as on Leads.
+	followup = (frappe.form_dict.get("followup") or "") == "1"
 
 	filters = {}
 	if status in STATUSES:
@@ -61,13 +109,49 @@ def get_context(context):
 			["mobile_no", "like", like], ["email_id", "like", like], ["name", "like", like],
 		]
 
+	# One event's customers (their lead came from it).
+	context.event_options = _event_options()
+	event = (frappe.form_dict.get("event") or "").strip()
+	context.event_filter = event if any(e["value"] == event for e in context.event_options) else ""
+	lead_filters = {"a3s_event": context.event_filter} if context.event_filter else {}
+
+	# Whose customers: all, the company's own, or the dealers'. A dealer sees only his own, so no tabs.
+	context.show_scope = not is_partner()
+	scope = (frappe.form_dict.get("scope") or "").strip()
+	scope = scope if context.show_scope and scope in SCOPES else ""
+	context.scope = scope
+	if context.show_scope:
+		base = _with_leads(filters, lead_filters)
+		context.scope_counts = {key: _count({**base, **cond}, or_filters) for key, cond in SCOPES.items()}
+		context.scope_counts[""] = _count(base, or_filters)
+		filters.update(SCOPES.get(scope, {}))
+	context.dealer_options, context.dealer_filter = [], ""
+	if scope == "dealers":
+		context.dealer_options = _dealer_options(_with_leads(filters, lead_filters))
+		dealer = (frappe.form_dict.get("dealer") or "").strip()
+		if any(d["value"] == dealer for d in context.dealer_options):
+			context.dealer_filter = dealer
+			filters["dealer"] = dealer
+
+	# The follow-up legend filters by the lead's stage; its counts are taken before the stage is applied.
+	context.stage_filter, context.stage_legend = "", []
+	if followup:
+		stage = (frappe.form_dict.get("stage") or "").strip()
+		context.stage_filter = stage if stage in STAGE_KEYS else ""
+		context.stage_legend = [{"label": label, "key": key,
+			"count": _count(_with_leads(filters, {**lead_filters, "outreach_stage": label}), or_filters)}
+			for label, key in STAGE_KEYS.items()]
+		if context.stage_filter:
+			lead_filters["outreach_stage"] = context.stage_filter
+	filters = _with_leads(filters, lead_filters)
+
 	rows = frappe.get_list(
 		"Solar Consumer",
 		fields=[
 			"name", "consumer_name", "consumer_photo", "consumer_number",
 			"customer", "email_id", "mobile_no",
 			"lead", "consumer_category", "roof_type",
-			"discom", "discom_section", "status",
+			"discom", "discom_section", "status", "dealer",
 		],
 		filters=filters, or_filters=or_filters,
 		order_by="modified desc", limit_page_length=LIMIT,
@@ -81,7 +165,8 @@ def get_context(context):
 		leads = {
 			l["name"]: l for l in frappe.get_all(
 				"Lead", filters={"name": ("in", list(lead_ids))},
-				fields=["name", "subsidy_scheme"], limit_page_length=0,
+				fields=["name", "subsidy_scheme", "outreach_stage", "next_followup_date", "followup_status"],
+				limit_page_length=0,
 			)
 		}
 	schemes = _titles("Subsidy Scheme", {l.get("subsidy_scheme") for l in leads.values()}, "scheme_name")
@@ -100,7 +185,7 @@ def get_context(context):
 		order_by="creation asc", limit_page_length=0, ignore_permissions=True,
 	)
 	latest = {t.reference_name: t for t in todos}
-	people = _titles("User", {t.allocated_to for t in latest.values()}, "full_name")
+	people = _titles("User", {t.allocated_to for t in latest.values()} | {r.dealer for r in rows}, "full_name")
 
 	for r in rows:
 		r["route"] = record_route(SLUG, r.name)
@@ -113,6 +198,13 @@ def get_context(context):
 		r["discom_name"] = discoms.get(r.discom) or ""
 		r["section_name"] = sections.get(r.discom_section) or ""
 		r["status_slug"] = (r.status or "").lower().replace(" ", "-")
+		r["dealer_name"] = (people.get(r.dealer) or r.dealer) if r.dealer else ""
+		# The follow-up view: where the lead is on the cadence, and when it is next followed up.
+		r["outreach_stage"] = lead.get("outreach_stage") or ""
+		r["stage_key"] = STAGE_KEYS.get(r["outreach_stage"], "")
+		r["next_followup"] = frappe.utils.format_date(lead.get("next_followup_date"), "medium") \
+			if lead.get("next_followup_date") else ""
+		r["followup_due"] = lead.get("followup_status") == "FOLLOW UP DUE"
 		todo = latest.get(r.name)
 		r["assigned_to"] = (people.get(todo.allocated_to) or todo.allocated_to) if todo else ""
 		r["assigned_todo"] = todo.name if todo else ""
@@ -126,6 +218,7 @@ def get_context(context):
 	context.q = q
 	context.status = status
 	context.statuses = STATUSES
+	context.followup_view = followup
 	context.csrf_token = frappe.sessions.get_csrf_token()
 	# A list runs the full width of the page.
 	context.main_wide = True
