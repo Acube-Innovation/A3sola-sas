@@ -272,8 +272,10 @@ def _exists(doctype, filters):
 	and their first site survey has nothing to choose from. The seeding then reports
 	success, because from its point of view the record does exist.
 
-	The one exception is the DISCOM and its sections, which are shared by every company and
-	carry no company: there a check without one is the right check.
+	The exceptions are the masters a regulator or the government sets - the DISCOM and its
+	sections, the tariff, the statutory fee schedule, the subsidy schemes and the grid
+	regulation rules. Those are shared by every company and carry no company: there a check
+	without one is the right check.
 	"""
 	return frappe.db.exists(doctype, filters)
 
@@ -390,9 +392,11 @@ def seed_roof_types(company):
 		)
 
 
-def seed_subsidy_schemes(company):
+def seed_subsidy_schemes(company=None):
+	"""The subsidy schemes, shared by every company: the government sets them, not the
+	installer. The first company seeds them; `company` is accepted for older callers and ignored."""
 	created = []
-	name = _exists("Subsidy Scheme", {"scheme_name": "PM Surya Ghar: Muft Bijli Yojana", "company": company})
+	name = _exists("Subsidy Scheme", {"scheme_name": "PM Surya Ghar: Muft Bijli Yojana"})
 	if not name:
 		doc = _insert(
 			{
@@ -403,7 +407,6 @@ def seed_subsidy_schemes(company):
 				"requires_dcr_modules": 1,
 				"max_eligible_capacity_kw": 10,
 				"is_active": 1,
-				"company": company,
 				"slabs": [
 					{
 						"capacity_from_kw": low,
@@ -419,7 +422,10 @@ def seed_subsidy_schemes(company):
 		name = doc.name
 	created.append(name)
 
-	if not _exists("Subsidy Scheme", {"scheme_name": "No Subsidy (Commercial)", "company": company}):
+	commercial = _exists("Subsidy Scheme", {"scheme_name": "No Subsidy (Commercial)"})
+	if commercial:
+		created.append(commercial)
+	else:
 		created.append(
 			_insert(
 				{
@@ -428,7 +434,6 @@ def seed_subsidy_schemes(company):
 					"issuing_authority": "-",
 					"consumer_category": "Commercial",
 					"is_active": 1,
-					"company": company,
 				}
 			).name
 		)
@@ -436,7 +441,9 @@ def seed_subsidy_schemes(company):
 
 
 def seed_tariff(company, discom):
-	name = _exists("Electricity Tariff", {"tariff_name": "KSEB Domestic Bimonthly", "company": company})
+	"""KSEB's domestic tariff, shared by every company: the regulator sets it. `company` is
+	accepted for older callers and ignored."""
+	name = _exists("Electricity Tariff", {"tariff_name": "KSEB Domestic Bimonthly"})
 	if name:
 		return name
 	return _insert(
@@ -448,7 +455,6 @@ def seed_tariff(company, discom):
 			"billing_frequency": "Bimonthly",
 			"effective_from": "2026-04-01",
 			"is_active": 1,
-			"company": company,
 			"slabs": [
 				{
 					"units_from": low,
@@ -464,7 +470,9 @@ def seed_tariff(company, discom):
 
 
 def seed_fee_schedule(company, discom):
-	name = _exists("Statutory Fee Schedule", {"schedule_name": "KSEB 2026-27", "company": company})
+	"""KSEB's statutory fees, shared by every company: the DISCOM sets them. `company` is
+	accepted for older callers and ignored."""
+	name = _exists("Statutory Fee Schedule", {"schedule_name": "KSEB 2026-27"})
 	if name:
 		return name
 	return _insert(
@@ -474,7 +482,6 @@ def seed_fee_schedule(company, discom):
 			"discom": discom,
 			"effective_from": "2026-04-01",
 			"is_active": 1,
-			"company": company,
 			# SOURCE: the client's 3 kW proposal, the only template whose arithmetic is
 			# internally consistent - Rs 1,000/kW + 18% GST = Rs 3,540, with 80% of the
 			# Rs 3,000 base = Rs 2,400 refundable.
@@ -523,7 +530,8 @@ def seed_fee_schedule(company, discom):
 
 
 def seed_regulation_rules(company, discom):
-	if _exists("Grid Regulation Rule", {"rule_code": "KSERC-3PH-ABOVE-3KW", "company": company}):
+	"""KSERC's rules, shared by every company. `company` is accepted for older callers and ignored."""
+	if _exists("Grid Regulation Rule", {"rule_code": "KSERC-3PH-ABOVE-3KW"}):
 		return
 	_insert(
 		{
@@ -541,7 +549,6 @@ def seed_regulation_rules(company, discom):
 			"stay_authority": "High Court of Kerala",
 			"stayed_from": "2025-11-06",
 			"stayed_until": "2026-05-22",
-			"company": company,
 			# SOURCE: the sentence the client's proposals already print.
 			"customer_facing_clause": (
 				"<p>As per new KSERC regulations, solar plants above 5 kW shall be three-phase. However, the "

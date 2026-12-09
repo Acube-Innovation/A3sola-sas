@@ -715,9 +715,10 @@ TASK_FORM_FIELDS = {
 	# Buying the stamp paper: bought or not, what it cost, whether it is claimed back - the
 	# rest of the agreement comes later.
 	"STMP": ("stamp_paper_status", "stamp_paper_value", "claim_reimbursement", "stamp_paper_remarks"),
-	# Paying the Form 1 application fee: paid or not, who paid it (TASK_FORM_CHOICES), a
-	# remark - the amount is the fee schedule's, and the receipt goes on the task's Documents.
-	"F1PAY": ("payment_completed", "paid_by", "remarks"),
+	# Paying the Form 1 application fee: paid or not, the day it was paid, who paid it
+	# (TASK_FORM_CHOICES), a remark - the amount is the fee schedule's, and the receipt goes on
+	# the task's Documents.
+	"F1PAY": ("payment_completed", "payment_date", "paid_by", "remarks"),
 }
 
 #: Fields a task's create form asks as one choice that sets several fields, by task code:
@@ -746,7 +747,7 @@ REIMBURSEMENT_FIELDS = {"claim_reimbursement"}
 TASK_FORM_SHOW_WHEN = {
 	# Claimed back only once it is bought.
 	"STMP": {"claim_reimbursement": "stamp_paper_status"},
-	"F1PAY": {"paid_by": "payment_completed"},
+	"F1PAY": {"payment_date": "payment_completed", "paid_by": "payment_completed"},
 }
 
 
@@ -965,7 +966,7 @@ def job_card(installation, task_code=None, order=None):
 def task_form_groups(slug, values, first_label=None):
 	"""The task's create form: the doctype's whole form, as its edit form lays it out, for a
 	new document holding `values`, less the fixed fields - or only the task's own fields
-	(TASK_FORM_FIELDS). A section that applies to other tasks only (an Installation Task's,
+	(TASK_FORM_FIELDS), in the order listed there. A section that applies to other tasks only (an Installation Task's,
 	by code) is hidden by its rule in the browser. The first section is `first_label` (the
 	task's name), else the collection's title."""
 	doc = frappe.new_doc(get_collection(slug)["doctype"])
@@ -979,6 +980,10 @@ def task_form_groups(slug, values, first_label=None):
 				if f["fieldname"] not in TASK_FIXED and (only is None or f["fieldname"] in only)
 			]} for s in g["sections"]
 		]
+		if only:
+			# The task's own order: Form 1 Payment's date sits under "Payment completed".
+			for s in sections:
+				s["fields"].sort(key=lambda f: only.index(f["fieldname"]))
 		sections = [s for s in sections if s["fields"]]
 		if sections:
 			groups.append({**g, "sections": sections})
@@ -1121,6 +1126,9 @@ def new_context(context, slug):
 		if context.source_task not in CLAIM_IN_FORM:
 			context.claim = task_claim(source_doc.name, context.source_task)
 		context.task_people = task_people(source_doc.name, context.source_task)
+		from a3_sola.api import form_validity
+
+		context.form_validity = form_validity.banners(source_doc.name, context.source_task)
 		context.job_card = job_card(source_doc, context.source_task, context.record)
 		from a3_sola.api import structure_bom
 
@@ -1621,6 +1629,7 @@ def detail_context(context, slug, name):
 	elif doc.doctype == "Subsidy Eligibility Check":
 		# The rules the check ran and what each found, warnings first in the reader's eye.
 		context.extra_template = "templates/includes/portal_eligibility_rules.html"
+	context.form_validity = form_validity_banners(doc)
 	return context
 
 
@@ -1794,9 +1803,21 @@ def edit_context(context, slug, name):
 		row = frappe.db.get_value("Installation Stage Log", {"parent": doc.solar_installation,
 			"parenttype": "Solar Installation", "stage_code": tasks_code_for(doc)}, "status")
 		context.complete_task = row not in ("Completed", "Skipped")
+	context.form_validity = form_validity_banners(doc)
 	# The POST is an unsafe method on an authenticated session, so it needs a CSRF token.
 	context.csrf_token = frappe.sessions.get_csrf_token()
 	return context
+
+
+def form_validity_banners(doc):
+	"""How long the job's Form 1 or Form 2 has left (api/form_validity): every running form
+	on the job's own page, the task's own form on a Form 1, Form 2 or Form 3 task's page."""
+	from a3_sola.api import form_validity
+
+	if doc.doctype == "Solar Installation":
+		return form_validity.banners(doc.name)
+	code = tasks_code_for(doc) if doc.get("solar_installation") else None
+	return form_validity.banners(doc.solar_installation, code) if code else []
 
 
 def pending_card(doc, can_tick=True):

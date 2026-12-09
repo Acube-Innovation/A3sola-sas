@@ -470,13 +470,17 @@ def notify_task_completed(installation, task_code):
 		pass
 
 
-def _start_form2_window(installation, task_code):
-	"""Paying the Form 1 fee starts the thirty days for Form 2. The KFORMS row's due date
-	follows from `recompute`; the installation carries the date for reports and reminders."""
-	row = _row(installation, task_code)
-	days = cint(get_value("form2_window_days")) or 30
-	due = add_days(getdate(row.actual_completion_date or today()), days)
-	installation.db_set("form2_due_on", due, update_modified=False)
+def _form_validity(installation, task_code):
+	"""Form 1 is valid a month from its submission, Form 2 six months from its own: a form
+	task moving moves those dates (api/form_validity)."""
+	from a3_sola.api import form_validity
+
+	form_validity.refresh(installation if isinstance(installation, str) else installation.name)
+
+
+def _form1_done(installation, task_code):
+	_form_validity(installation, task_code)
+	_ask_for_advance(installation, task_code)
 
 
 def _start_next(installation, task_code):
@@ -511,7 +515,7 @@ def _ask_for_advance(installation, task_code):
 	payment_followup.on_form1_completed(installation, task_code)
 
 
-AFTER_COMPLETE = {"F1PAY": _start_form2_window, "ORD": _start_form1_early, "FRM1": _ask_for_advance}
+AFTER_COMPLETE = {"ORD": _start_form1_early, "FRM1": _form1_done, "FRM2": _form_validity, "KFORMS": _form_validity}
 
 
 # ------------------------------------------------------------------ the Task button

@@ -129,7 +129,11 @@ DOC_EVENTS["Purchase Order"]["on_submit"] = DOC_EVENTS["Purchase Order"]["on_sub
 ]
 
 SCHEDULER_EVENTS = {
-	"daily": ["a3_sola.api.escalation.daily_escalation", "a3_sola.api.payment_followup.daily_chase"],
+	"daily": [
+		"a3_sola.api.escalation.daily_escalation", "a3_sola.api.payment_followup.daily_chase",
+		# Form 1 and Form 2 lapse dates, and the daily warning before either lapses.
+		"a3_sola.api.form_validity.daily_alerts",
+	],
 }
 
 FIXTURES = [

@@ -48,6 +48,11 @@ def get_context(context):
 		{"label": "No date", "value": counts["undated"], "note": "open, not yet dated", "ic": "inbox", "tone": "green"},
 	]
 	context.action_cards = ACTION_CARDS
+	# Jobs whose Form 1 or Form 2 is about to lapse: for sales co-ordinators, project managers
+	# and dealers (a dealer's own jobs only). None hides the card from everyone else.
+	from a3_sola.api import form_validity
+
+	context.expiring = form_validity.expiring(user)
 	return context
 
 

@@ -15,6 +15,12 @@ from frappe.utils import flt, getdate, today
 from a3_sola.api.lookup import resolve
 
 
+def _per_company():
+	"""Rules are shared by every company (the regulator makes them): False once the
+	company field is gone, so `company` no longer narrows them."""
+	return frappe.get_meta("Grid Regulation Rule").has_field("company")
+
+
 def _in_force(rule, on_date):
 	"""A rule is in force when it has commenced and no stay covers the date."""
 	if rule.effective_from and getdate(rule.effective_from) > on_date:
@@ -36,7 +42,7 @@ def get_active_rules(discom=None, on_date=None, company=None):
 	on_date = getdate(on_date or today())
 	discom = resolve("DISCOM", discom) or discom
 	filters = {}
-	if company:
+	if company and _per_company():
 		filters["company"] = company
 
 	names = frappe.get_all("Grid Regulation Rule", filters=filters, pluck="name")
@@ -64,7 +70,7 @@ def check_connection_type(capacity_kw, connection_type, discom=None, on_date=Non
 	result = {"compliant": True, "required_type": None, "rule": None, "message": "", "stayed": False}
 
 	filters = {"rule_type": "Phase Requirement"}
-	if company:
+	if company and _per_company():
 		filters["company"] = company
 	names = frappe.get_all("Grid Regulation Rule", filters=filters, pluck="name")
 

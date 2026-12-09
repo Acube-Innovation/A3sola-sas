@@ -384,3 +384,5 @@ a3_sola.patches.v1_3.campaign_letter_head_company
 a3_sola.patches.v1_3.company_catalogue
 # DISCOMs and their sections are shared by every company: per-company copies are merged into one.
 a3_sola.patches.v1_3.shared_discom
+# Tariffs, statutory fee schedules, subsidy schemes and grid regulation rules are shared by every company: per-company copies are merged into one.
+a3_sola.patches.v1_3.shared_regulatory_masters

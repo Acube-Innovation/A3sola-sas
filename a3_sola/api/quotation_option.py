@@ -239,8 +239,15 @@ def apply_option(doc, method=None):
 	doc.solar_package = package
 	discount = special_discount(est)
 	if discount and not flt(doc.discount_amount) and not flt(doc.additional_discount_percentage):
-		doc.apply_discount_on = "Net Total"
+		# Off what the customer pays, GST included - as the sales order takes it, which carries
+		# no GST rows (overrides/sales_order.no_gst_on_solar_orders). Off the Net Total, the GST
+		# on the discount came off too: a Rs 1,000 discount lowered the quotation by Rs 1,089
+		# and its total no longer matched the order's.
+		doc.apply_discount_on = "Grand Total"
 		doc.discount_amount = discount
+	elif discount and doc.apply_discount_on == "Net Total" and flt(doc.discount_amount) == flt(discount):
+		# One priced before this rule, still a draft: the same discount, taken the same way.
+		doc.apply_discount_on = "Grand Total"
 	doc.run_method("calculate_taxes_and_totals")
 
 

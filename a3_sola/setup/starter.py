@@ -1055,11 +1055,12 @@ def _eligibility(company, consumer, estimate=None):
 	scheme = frappe.db.get_value("Solar Design Estimate", estimate, "subsidy_scheme") if estimate else None
 	if not scheme:
 		category = frappe.db.get_value("Solar Consumer", consumer, "consumer_category")
+		# Schemes are shared by every company.
 		scheme = frappe.db.get_value(
-			"Subsidy Scheme", {"company": company, "consumer_category": category}, "name"
+			"Subsidy Scheme", {"is_active": 1, "consumer_category": category}, "name"
 		) or frappe.db.get_value(
-			"Subsidy Scheme", {"company": company, "consumer_category": ["in", ["", None]]}, "name"
-		) or frappe.db.get_value("Subsidy Scheme", {"company": company}, "name")
+			"Subsidy Scheme", {"is_active": 1, "consumer_category": ["in", ["", None]]}, "name"
+		) or frappe.db.get_value("Subsidy Scheme", {"is_active": 1}, "name")
 	doc = frappe.get_doc(
 		{
 			"doctype": "Subsidy Eligibility Check",

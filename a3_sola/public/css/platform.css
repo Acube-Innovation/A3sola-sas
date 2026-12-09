@@ -4715,6 +4715,11 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 .a3s-badge--paused { background: rgba(247, 144, 9, 0.12); color: #93370d; }
 .a3s-notice--warn { background: rgba(247, 144, 9, 0.12); border: 0; border-left: 3px solid #f79009; color: #93370d; max-width: none; }
 .a3s-notice--warn a { color: inherit; font-weight: 700; }
+/* Form validity (portal_form_validity.html): sky while there is time, amber inside the
+   warning window (.a3s-notice--warn), red in its last week or lapsed. */
+.a3s-validity { display: grid; gap: 0.5rem; margin-bottom: 1.25rem; }
+.a3s-validity .a3s-notice { margin: 0; max-width: none; }
+.a3s-notice--danger { background: rgba(217, 45, 32, 0.08); border: 0; border-left: 4px solid #d92d20; color: #b42318; max-width: none; }
 
 /* ---- "Log in as": the banner over the top bar, on every page (api/impersonation) ---- */
 :root { --a3s-viewas-h: 2.75rem; }
@@ -5734,3 +5739,15 @@ html:fullscreen .a3s-aid__tour { max-width: 84rem; }
 .a3s-dellinks__list a { font-weight: 700; color: var(--color-accent-hover); }
 .a3s-dellinks__kind { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text); }
 .a3s-dellinks__meta { font-size: 0.8125rem; color: var(--color-text-muted); }
+
+/* ---- dashboard: Forms expiring (api/form_validity.expiring) ---- */
+.a3s-expiring { padding: 1.4rem 1.6rem; margin-bottom: 1.75rem; border-top: 4px solid #f79009; }
+.a3s-expiring__head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.a3s-expiring__head > div { flex: 1; min-width: 0; }
+.a3s-expiring__title { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.a3s-expiring__note { margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--color-text-muted); }
+.a3s-expiring__count { background: var(--color-accent-soft); color: var(--color-accent-hover); }
+.a3s-expiring__job { display: block; font-size: 0.75rem; color: var(--color-text-muted); }
+.a3s-expiring__days { font-weight: 700; color: #93370d; }
+.a3s-expiring__days.is-urgent { color: #b42318; }
+.a3s-expiring .a3s-table-wrap { overflow-x: auto; }

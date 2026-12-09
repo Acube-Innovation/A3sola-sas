@@ -60,14 +60,12 @@ DOCTYPES = [
 
 #: Doctypes that carry a company field and therefore need tenant isolation hooks.
 #: Child tables are excluded - they are reached through their parent, which is guarded.
-#: A3 Sola Settings is excluded because a Single has no company. DISCOM and DISCOM Section
-#: are excluded because they are shared: every company works with the same board and offices.
+#: A3 Sola Settings is excluded because a Single has no company. DISCOM and DISCOM Section,
+#: and the masters a regulator or the government sets - Subsidy Scheme, Electricity Tariff,
+#: Statutory Fee Schedule and Grid Regulation Rule - are excluded because they are shared:
+#: every company works with the same board, offices, tariffs, fees, schemes and rules.
 PERMISSION_DOCTYPES = [
 	"Roof Type",
-	"Subsidy Scheme",
-	"Electricity Tariff",
-	"Statutory Fee Schedule",
-	"Grid Regulation Rule",
 	"Component Make",
 	"Outreach Message Template",
 	"Solar Package",

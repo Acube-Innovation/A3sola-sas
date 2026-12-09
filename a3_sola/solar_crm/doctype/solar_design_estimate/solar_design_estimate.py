@@ -430,7 +430,10 @@ class SolarDesignEstimate(Document):
 				self.site_survey = surveys[0].name
 
 	def tariff_for_subject(self):
-		"""The electricity tariff to size savings against, or None to leave it unset."""
+		"""The electricity tariff to size savings against, or None to leave it unset.
+
+		Tariffs are shared by every company (the regulator sets them, not the installer), so
+		the DISCOM's active one is the right one whoever is quoting."""
 		discom = None
 		if self.solar_consumer:
 			discom = frappe.db.get_value("Solar Consumer", self.solar_consumer, "discom")
@@ -1316,7 +1319,7 @@ class SolarDesignEstimate(Document):
 
 			package = package_for_component(
 				row.component_make, make.component_type, self.solar_package,
-				self.capacity_for_package(), self.connection_type,
+				self.capacity_for_package(), self.connection_type, self.company,
 			)
 			if package:
 				row.solar_package = package
@@ -2283,13 +2286,14 @@ def package_inverter_alternatives(package, phase=None):
 	]
 
 
-def package_for_component(component_make, component_type, current_package, capacity_kw, connection_type):
+def package_for_component(component_make, component_type, current_package, capacity_kw, connection_type, company=None):
 	"""The package to price this component against.
 
 	The estimate's own package when it already carries this make, because that is the
 	system being quoted. Otherwise a package of the same size and phase that does carry
 	it - a microinverter option is a different package from a string one, and choosing
-	the make is how a person picks between them.
+	the make is how a person picks between them. Only the estimate's own company's packages
+	are candidates: another company's would be refused as a cross-company link.
 	"""
 	if current_package and _package_has_make(current_package, component_make):
 		return current_package
@@ -2299,6 +2303,8 @@ def package_for_component(component_make, component_type, current_package, capac
 		filters["capacity_kw"] = capacity_kw
 	if connection_type:
 		filters["connection_type"] = connection_type
+	if company:
+		filters["company"] = company
 	candidates = frappe.get_all("Solar Package", filters=filters, pluck="name",
 	                            order_by="modified desc", limit_page_length=0)
 	for name in candidates:

@@ -193,6 +193,7 @@
   "net_meter_charge",
   "statutory_total",
   "form2_due_on",
+  "form3_due_on",
   "registration_fee_paid_on",
   "refund_status",
   "refund_received_amount",
@@ -1428,10 +1429,18 @@
   },
   {
    "allow_on_submit": 1,
-   "description": "Thirty days from the Form 1 fee. Set when F1PAY completes.",
+   "description": "Form 1 lapses on this day: a month from the section's feasibility report (Feasibility Received On, on the Form 1 task; A3 Sola Settings). Form 2 must be submitted before then.",
    "fieldname": "form2_due_on",
    "fieldtype": "Date",
-   "label": "Form 2 Due On",
+   "label": "Form 1 Valid Until (Form 2 Due)",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Form 2 lapses on this day: six months from its submission (A3 Sola Settings). Form 3 must be submitted before then.",
+   "fieldname": "form3_due_on",
+   "fieldtype": "Date",
+   "label": "Form 2 Valid Until (Form 3 Due)",
    "read_only": 1
   },
   {

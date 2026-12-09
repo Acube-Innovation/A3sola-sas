@@ -132,12 +132,12 @@ NOT_REFERENCE = {
 	"Address", "Employee", "Lead", "Opportunity", "Solar Consumer", "Sales Partner", "Bank Account",
 	"Payment Terms Template", "Letter Head", "Print Format", "Coupon Code", "Auto Repeat",
 }
-#: Reference lists a company keeps for itself - its tariffs, roof types, subsidy schemes,
-#: makes and the packages it sells. Offered like the shared ones, but only its own company's
-#: (api/permissions), never another tenant's. DISCOMs and their sections are not here: every
-#: company shares them, and with no company field they are open references already.
+#: Reference lists a company keeps for itself - its roof types, makes and the packages it
+#: sells. Offered like the shared ones, but only its own company's (api/permissions), never
+#: another tenant's. DISCOMs and their sections, tariffs and subsidy schemes are not here:
+#: every company shares them, and with no company field they are open references already.
 COMPANY_REFERENCE = {
-	"Electricity Tariff", "KSEB Tariff Category", "Roof Type", "Subsidy Scheme",
+	"KSEB Tariff Category", "Roof Type",
 	"Component Make", "Solar Package", "Balance of System Package",
 }
 
@@ -183,9 +183,31 @@ def _own_company_lister(doctype):
 		return None
 
 	def lister(dt, **kwargs):
-		return frappe.get_all(dt, or_filters=[["company", "in", companies], ["company", "is", "not set"]], **kwargs)
+		# A narrower company scope (link_choices: the company being worked in) wins.
+		kwargs.setdefault("or_filters", [["company", "in", companies], ["company", "is", "not set"]])
+		return frappe.get_all(dt, **kwargs)
 
 	return lister
+
+
+def _working_company_lister(lister, doctype):
+	"""`lister`, held to the company the user is working in (the one the portal's header
+	names) where the doctype has a company. Permissions alone do not do it for Administrator
+	or staff permitted on every company: they were offered every tenant's packages, makes
+	and roof types, and a record saved with another company's was refused as a
+	cross-company link."""
+	if not frappe.get_meta(doctype).has_field("company"):
+		return lister
+	from a3_sola.api.company_defaults import current_company
+
+	company = current_company()
+	if not company:
+		return lister
+
+	def scoped(dt, **kwargs):
+		return lister(dt, or_filters=[["company", "=", company], ["company", "is", "not set"]], **kwargs)
+
+	return scoped
 
 
 def link_choices(doctype, filters=None, limit=None):
@@ -222,6 +244,7 @@ def link_choices(doctype, filters=None, limit=None):
 			return []
 	else:
 		return []
+	lister = _working_company_lister(lister, doctype)
 	if doctype == "Solar Package":
 		# Only packages ready to sell: switched on and Active. A Draft package is still being
 		# checked and is offered nowhere; one already on a record still shows (the callers

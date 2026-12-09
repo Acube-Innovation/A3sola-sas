@@ -2,15 +2,14 @@
 # For license information, please see license.txt
 """Settings defaults that name a company's own master, read for the company at hand.
 
-A3 Sola Settings is one record for the site, but the tariff, the statutory fee schedule and
-the subsidy scheme it names as defaults are each one company's record (every company is
-seeded its own "KSEB Domestic Bimonthly", "KSEB 2026-27" and "PM Surya Ghar"). Read as they
-are, the defaults hand the first company's records to every other one, whose records then
-fail as cross-company links (api/permissions.assert_same_company).
+A3 Sola Settings is one record for the site. The tariff, the statutory fee schedule and the
+subsidy scheme it names are shared by every company now (patches/v1_3/shared_regulatory_masters),
+so for them the settings' record is every company's and is returned as it is. The warehouses
+are still each one company's.
 
-So a default is read for a company: the record the settings name where it is that company's
-(or no company's), otherwise that company's own record of the same name. A company without
-one gets None rather than another company's.
+Where the doctype still carries a company, a default is read for a company: the record the
+settings name where it is that company's (or no company's), otherwise that company's own
+record of the same name. A company without one gets None rather than another company's.
 """
 
 import frappe
@@ -52,6 +51,9 @@ def current_company():
 def for_company(doctype, name, company):
 	"""`name`, or the record of the same title in `company` where `name` is another company's."""
 	if not name or not company:
+		return name
+	if not frappe.get_meta(doctype).has_field("company"):
+		# Shared by every company: the one record is everyone's.
 		return name
 	title_field = TITLE_FIELDS.get(doctype)
 	row = frappe.db.get_value(doctype, name, ["company", title_field], as_dict=True) if title_field else None

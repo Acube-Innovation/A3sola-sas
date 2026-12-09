@@ -164,6 +164,10 @@ class InstallationTask(Document):
 	def on_update(self):
 		self.sync_dispatch()
 		self.share_jan_samarth_id()
+		# Form 1's submission date starts its month of validity (api/form_validity).
+		from a3_sola.api.form_validity import refresh_from_task
+
+		refresh_from_task(self)
 
 	def on_cancel(self):
 		self.sync_dispatch()

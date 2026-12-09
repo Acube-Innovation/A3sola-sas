@@ -361,12 +361,21 @@ function banners(frm) {
 	if (frm.doc.is_sla_breached) {
 		frm.dashboard.add_indicator(__("Overdue task · {0}", [frm.doc.blocking_party || ""]), "red");
 	}
-	if (frm.doc.form2_due_on && !rows(frm).some((r) => r.stage_code === "FRM2" && ["Completed", "Skipped"].includes(r.status))) {
+	// Form 1 lapses a month after submission, Form 2 six months after (api/form_validity).
+	[
+		["form2_due_on", "FRM2", "Form 1"],
+		["form3_due_on", "KFORMS", "Form 2"],
+	].forEach(([field, next, label]) => {
+		const due = frm.doc[field];
+		if (!due || rows(frm).some((r) => r.stage_code === next && ["Completed", "Skipped"].includes(r.status))) return;
+		const days = frappe.datetime.get_diff(due, frappe.datetime.get_today());
 		frm.dashboard.add_indicator(
-			__("Form 2 due {0}", [frappe.datetime.str_to_user(frm.doc.form2_due_on)]),
-			frappe.datetime.get_diff(frm.doc.form2_due_on, frappe.datetime.get_today()) < 7 ? "red" : "blue"
+			days >= 0
+				? __("{0} valid {1} more day(s), until {2}", [label, days, frappe.datetime.str_to_user(due)])
+				: __("{0} lapsed on {1}", [label, frappe.datetime.str_to_user(due)]),
+			days <= 7 ? "red" : days <= 30 ? "orange" : "blue"
 		);
-	}
+	});
 	if (frm.doc.critical_snag_count > 0) {
 		frm.dashboard.add_comment(
 			__("{0} critical snag(s) open. The subsidy claim is blocked until they are resolved.", [
