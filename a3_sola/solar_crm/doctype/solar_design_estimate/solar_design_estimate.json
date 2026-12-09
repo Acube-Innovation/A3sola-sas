@@ -100,6 +100,10 @@
   "sb_12",
   "gross_system_cost",
   "additional_civil_cost",
+  "extra_amount",
+  "extra_amount_reason",
+  "extra_amount_by",
+  "extra_amount_on",
   "total_project_cost",
   "cb_13",
   "applicable_subsidy_amount",
@@ -746,6 +750,42 @@
    "description": "Civil work quoted on top of the system, entered by hand."
   },
   {
+   "description": "Added into this customer's system price - never a line of its own, on no document the customer sees. Set from the portal's commercials by an admin or a sales manager.",
+   "fieldname": "extra_amount",
+   "fieldtype": "Currency",
+   "hidden": 1,
+   "label": "Extra Amount (internal)",
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "extra_amount_reason",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Reason for the Extra Amount",
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "extra_amount_by",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Extra Amount Set By",
+   "no_copy": 1,
+   "options": "User",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "extra_amount_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Extra Amount Set On",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "total_project_cost",
    "fieldtype": "Currency",
    "label": "Total Project Cost",
@@ -914,7 +954,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-18 13:20:00.000000",
+ "modified": "2026-12-09 19:30:00.000000",
  "modified_by": "Administrator",
  "module": "Solar CRM",
  "name": "Solar Design Estimate",

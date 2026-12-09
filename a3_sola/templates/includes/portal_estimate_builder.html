@@ -62,6 +62,9 @@
 			<h3 class="a3s-de-card__title" id="de-com-title">Commercials</h3>
 			<ul class="a3s-de-com__lines" id="de-com-lines"></ul>
 			<dl class="a3s-de-com__totals" id="de-com-totals"></dl>
+			{#- The Extra Amount (internal): only for an admin or a sales manager, and never on
+			    anything the customer sees - it is inside the system price above. -#}
+			<div class="a3s-de-extra" id="de-com-extra" hidden></div>
 			{#- The next step under the commercials: Create Proposal, which opens the Proposal tab,
 			    where the proposal of every option is made. -#}
 			<div class="a3s-de-com__print" id="de-com-print"></div>
@@ -102,6 +105,33 @@
 				<button type="submit" class="a3s-btn a3s-btn--primary" id="de-submit">Add row</button>
 				<button type="button" class="a3s-btn a3s-btn--ghost" id="de-cancel">Cancel</button>
 				<p class="a3s-form__status" id="de-status" role="status" aria-live="polite"></p>
+			</div>
+		</form>
+	</div>
+</div>
+
+{#- The Extra Amount (internal), set on this option or on every saved option (set_extra_amount). -#}
+<div class="a3s-modal" id="de-extra" hidden role="dialog" aria-modal="true" aria-labelledby="de-extra-title">
+	<div class="a3s-modal__panel a3s-users__panel">
+		<div class="a3s-users__modalhead">
+			<h3 class="a3s-modal__title" id="de-extra-title">Extra amount (internal)</h3>
+			<button type="button" class="a3s-icon-btn" data-extra-close aria-label="Close">&times;</button>
+		</div>
+		<form class="a3s-modal__form" id="de-extra-form" novalidate>
+			<p class="a3s-field__hint">Added into this customer&rsquo;s system price, with GST. The customer sees only the price: the extra is never a line of its own on the proposal, the quotation or any PDF.</p>
+			<div class="a3s-field">
+				<label for="de-extra-amount">Extra amount (&#8377;)</label>
+				<input type="number" id="de-extra-amount" min="0" step="1" inputmode="decimal">
+			</div>
+			<div class="a3s-field a3s-field--wide">
+				<label for="de-extra-reason">Reason <span class="a3s-req">*</span></label>
+				<textarea id="de-extra-reason" rows="2" placeholder="Why this customer is priced higher - seen only by admins and sales managers"></textarea>
+			</div>
+			<label class="a3s-check"><input type="checkbox" id="de-extra-all"><span>Apply to every saved option</span></label>
+			<div class="a3s-form__actions">
+				<button type="submit" class="a3s-btn a3s-btn--primary">Save</button>
+				<button type="button" class="a3s-btn a3s-btn--ghost" data-extra-close>Cancel</button>
+				<p class="a3s-form__status" id="de-extra-status" role="status" aria-live="polite"></p>
 			</div>
 		</form>
 	</div>

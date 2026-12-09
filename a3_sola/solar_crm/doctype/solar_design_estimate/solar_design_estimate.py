@@ -117,6 +117,7 @@ class SolarDesignEstimate(Document):
 		self.open_kits()
 		self.compute_boms()
 		self.price_equipment()
+		self.validate_extra_amount()
 		self.compute_options()
 		self.compute_generation_and_savings()
 		self.compute_statutory()
@@ -1251,6 +1252,15 @@ class SolarDesignEstimate(Document):
 			{"key": key, "label": doctype, "amount": self.linked_charge(doctype) * sign or 0.0}
 			for key, doctype, sign in LINKED_CHARGES
 		]
+		# The Extra Amount is in the system's price, not a line of its own (extra_amount_value).
+		extra = self.extra_amount_value()
+		if extra:
+			into = next((line for line in lines if line["key"] == "package"), None) \
+				or next((line for line in lines if line["key"] != "kseb_expenses"), None)
+			if into:
+				into["amount"] = flt(flt(into["amount"]) + extra, 2)
+			else:
+				lines.insert(0, {"key": "package", "label": _("Solar Power System"), "amount": flt(extra, 2)})
 		# The KSEB fees are paid besides the total: taken out of the lines, kept on their own.
 		kseb_amount = flt(sum(line["amount"] for line in lines if line["key"] == "kseb_expenses"), 2)
 		lines = [line for line in lines if line["key"] != "kseb_expenses"]
@@ -1295,7 +1305,7 @@ class SolarDesignEstimate(Document):
 		self.resolve_option_components()
 		self.number_options()
 		for row in self.options:
-			row.total_option_cost = flt(row.system_cost) + flt(row.additional_structure_cost)
+			row.total_option_cost = flt(row.system_cost) + flt(row.additional_structure_cost) + self.extra_amount_value()
 			if row.inverter_make:
 				row.inverter_warranty_years = self.inverter_warranty_years(row.inverter_make, row.solar_package)
 
@@ -1745,6 +1755,39 @@ class SolarDesignEstimate(Document):
 		self.flags.submitting = True
 		self.check_regulation()
 
+	# -------------------------------------------------------------- extra amount
+	def extra_amount_value(self):
+		"""The Extra Amount (internal): added into the system's price for this customer - the
+		package line of the commercials, the total, each option's total - and never shown as
+		a line of its own. Set from the portal (api/portal_estimate.set_extra_amount)."""
+		return max(flt(self.get("extra_amount")), 0.0)
+
+	def validate_extra_amount(self):
+		"""Not below zero, with its reason; set only by those who may (may_set_extra_amount).
+		Someone else saving keeps what is there - a new option keeps its estimate's."""
+		from a3_sola.api.portal_estimate import may_set_extra_amount
+
+		if flt(self.get("extra_amount")) < 0:
+			frappe.throw(_("The Extra Amount cannot be below zero."), title=_("Extra Amount"))
+		# What is held: the saved estimate's - a new option's, the estimate it is an option of.
+		fields = ["extra_amount", "extra_amount_reason", "extra_amount_by", "extra_amount_on"]
+		source = self.get("parent_estimate") if self.is_new() else self.name
+		held = frappe.db.get_value(self.doctype, source, fields, as_dict=True) \
+			if source and frappe.db.exists(self.doctype, source) else None
+		changed = flt(self.get("extra_amount")) != flt(held.get("extra_amount") if held else 0) \
+			or (self.get("extra_amount_reason") or "") != ((held.get("extra_amount_reason") if held else "") or "")
+		if changed and not may_set_extra_amount():
+			for field in ("extra_amount", "extra_amount_reason", "extra_amount_by", "extra_amount_on"):
+				self.set(field, held.get(field) if held else None)
+			return
+		if flt(self.get("extra_amount")) and not (self.get("extra_amount_reason") or "").strip():
+			frappe.throw(_("Give the reason for the Extra Amount."), title=_("Extra Amount"))
+		if changed:
+			self.extra_amount_by = frappe.session.user if flt(self.get("extra_amount")) else None
+			self.extra_amount_on = frappe.utils.now_datetime() if flt(self.get("extra_amount")) else None
+		if not flt(self.get("extra_amount")):
+			self.extra_amount_reason = None
+
 	# -------------------------------------------------------------- commercials
 	def compute_commercials(self):
 		row = self.recommended_row()
@@ -1760,7 +1803,8 @@ class SolarDesignEstimate(Document):
 			self.additional_civil_cost = flt(self.survey.additional_civil_cost)
 
 		option_extra = flt(row.additional_structure_cost) if row else 0.0
-		self.total_project_cost = flt(self.gross_system_cost) + flt(self.additional_civil_cost) + option_extra
+		self.total_project_cost = flt(self.gross_system_cost) + flt(self.additional_civil_cost) + option_extra \
+			+ self.extra_amount_value()
 
 		subsidy = calculations.get_subsidy_amount(
 			self.subsidy_scheme, self.final_capacity_kw, self.consumer_category
