@@ -25,6 +25,15 @@
 	.dc .rec { color: #b42318; margin-top: 2pt; }
 	.dc .docs th, .dc .docs td { border: 1px solid #000; padding: 3pt 6pt; text-align: left; }
 	.dc .docs th { background: #f0f0f0; }
+	.dc .an th, .dc .an td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; }
+	.dc .an th { background: #f0f0f0; }
+	.dc .an td.k { width: 20%; font-weight: bold; }
+	.dc .an td.s { width: 13%; text-align: center; font-weight: bold; }
+	.dc .an tr.bad td.s { color: #b42318; } .dc .an tr.bad td { background: #fef3f2; }
+	.dc .an tr.warn td.s { color: #b54708; } .dc .an tr.warn td { background: #fffaeb; }
+	.dc .an tr.ok td.s { color: #1a7a2b; }
+	.dc .an tr.unknown td.s { color: #555; }
+	.dc .an .adv { margin-top: 2pt; font-weight: bold; }
 	.dc .foot { margin-top: 10pt; font-size: 8.5pt; color: #444; }
 </style>
 <div class="dc">
@@ -36,6 +45,22 @@
 	{%- if consumer_number %}<tr><td class="k">Consumer Number</td><td>{{ consumer_number | e }}</td></tr>{% endif %}
 	{%- if scheme %}<tr><td class="k">Subsidy Scheme</td><td>{{ scheme | e }}</td></tr>{% endif %}
 </table>
+
+{%- if analysis %}
+<h3>Analysis</h3>
+<table class="an">
+	<thead><tr><th>Check</th><th>What the documents and record say</th><th>Status</th></tr></thead>
+	<tbody>
+	{%- for a in analysis %}
+	<tr class="{{ a.status }}">
+		<td class="k">{{ a.point | e }}</td>
+		<td>{{ a.value | e }}{% if a.advice %}<div class="adv">{{ a.advice | e }}</div>{% endif %}</td>
+		<td class="s">{{ {"ok": "OK", "warn": "Act on it", "bad": "Problem", "unknown": "Not known"}[a.status] }}</td>
+	</tr>
+	{%- endfor %}
+	</tbody>
+</table>
+{%- endif %}
 
 {%- if conflicts %}
 <div class="note{% if confirmed %} confirmed{% endif %}">
