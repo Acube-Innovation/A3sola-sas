@@ -1,0 +1,78 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- Administration > Roof Types (api/roof_types): each roof type's rates per kW and its structure
+    BOMs by panel capacity. Edited in a pop-up; driven by portal_roof_types.js. -#}
+<style>
+	.a3s-roofs .a3s-table th, .a3s-roofs .a3s-table td { padding: 0.75rem 1rem; vertical-align: middle; }
+	.a3s-roofs tbody tr { cursor: pointer; }
+	.a3s-roofs__name { font-weight: 700; }
+	.a3s-roofs__boms { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+	.a3s-roofs__how { margin: 0 0 1rem; padding-left: 1.1rem; font-size: 0.8125rem; color: var(--color-text-muted); }
+	.a3s-roofs__how li { margin: 0.15rem 0; }
+	.a3s-roofed .a3s-field > label { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+	.a3s-roofed .a3s-field input, .a3s-roofed .a3s-field select, .a3s-roofed .a3s-field textarea { padding: 0.62rem 0.85rem; border-radius: 0.7rem; }
+	.a3s-roofed .a3s-form__grid { display: grid; gap: 0.9rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.a3s-roofed .a3s-field--wide { grid-column: 1 / -1; }
+	.a3s-roofed textarea { min-height: 4.2rem; resize: vertical; }
+	.a3s-roofed__part { margin: 1.5rem 0 0.75rem; padding-top: 1rem; border-top: 1px solid var(--color-border); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
+	.a3s-roofed__rows { display: grid; gap: 0.5rem; }
+	.a3s-roofed__row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 9rem 1.9rem; gap: 0.5rem; align-items: center; }
+	.a3s-roofed__row--head { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+	.a3s-roofed__row input, .a3s-roofed__row select { font: inherit; font-size: 0.875rem; padding: 0.5rem 0.65rem; border: 1px solid var(--color-border); border-radius: 0.6rem; background: var(--color-bg); width: 100%; }
+	.a3s-roofed__row .a3s-combo { gap: 0; min-width: 0; }
+	.a3s-roofed__rows + .a3s-textlink { margin-top: 0.6rem; }
+	.a3s-roofed .a3s-field__hint { margin: 0 0 0.75rem; }
+	.a3s-roofed__none { margin: 0; font-size: 0.8125rem; color: var(--color-text-muted); }
+	.a3s-roofed__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.4rem; }
+	.a3s-roofed__actions .a3s-form__status { flex: 1 1 100%; }
+	.a3s-roofed__delete { margin-left: auto; color: #c0392b; }
+	@media (max-width: 640px) {
+		.a3s-roofed .a3s-form__grid { grid-template-columns: 1fr; }
+		.a3s-roofed__row { grid-template-columns: 5rem minmax(0, 1fr) 1.9rem; }
+		.a3s-roofed__row > :nth-child(3) { display: none; }
+		.a3s-roofs__hide-sm { display: none; }
+	}
+</style>
+
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Roof Types</h2>
+		<p class="a3s-main__sub">What each roof costs to mount and install on, and the structure BOM it is built from.</p>
+	</div>
+	<button type="button" class="a3s-btn a3s-btn--primary" data-roof-new>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-roof"></use></svg>
+		<span>New roof type</span>
+	</button>
+</div>
+
+<ul class="a3s-roofs__how">
+	<li>The mounting and installation rates per kW price those lines on every design estimate for this roof.</li>
+	<li>Add a structure BOM for each system size you build. A project takes the one for its size, else the next larger, else the largest.</li>
+	<li>That BOM's items become the design estimate's Structure rows and the project's structure material list.</li>
+</ul>
+
+<p class="a3s-attach__status" data-roof-status role="status" aria-live="polite" hidden></p>
+
+<div class="a3s-card a3s-tablewrap a3s-roofs">
+	<table class="a3s-table">
+		<thead><tr>
+			<th>Roof type</th><th class="a3s-num">Mounting / kW</th><th class="a3s-num">Installation / kW</th>
+			<th>Structure BOMs</th><th class="a3s-roofs__hide-sm">In use</th>
+		</tr></thead>
+		<tbody data-roof-rows></tbody>
+	</table>
+	<div class="a3s-empty" data-roof-empty hidden>
+		<span class="a3s-empty__icon"><svg class="a3s-ic a3s-ic--lg" aria-hidden="true"><use href="#ic-roof"></use></svg></span>
+		<h3 class="a3s-empty__title">No roof types yet</h3>
+		<p class="a3s-empty__text">Create the first one and it will appear here.</p>
+	</div>
+</div>
+
+<script type="application/json" id="a3s-roof-data">{{ data | tojson }}</script>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_combo.js?v={{ a3s_asset_version('js/portal_combo.js') }}"></script>
+<script src="/assets/a3_sola/js/portal_roof_types.js?v={{ a3s_asset_version('js/portal_roof_types.js') }}"></script>
+{% endblock %}

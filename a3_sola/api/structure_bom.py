@@ -3,11 +3,14 @@
 """A project's structure bill of materials - the pipes, consumables, bolts and caps the
 mounting structure is built from.
 
-A3 Sola Settings lists structure BOMs (ERPNext BOMs) by roof type and panel capacity (Panel
-Capacity Structure BOM). A project takes the one for its own roof type at its capacity, else the
-next larger one - a structure built for more panels carries fewer - else the largest there is.
-A BOM frozen for the project in its Design Freeze task (Solar Installation.structure_bom,
-.material_bom) comes first, for the structure and for the system alike.
+Each company's Roof Type lists its structure BOMs (ERPNext BOMs) by panel capacity (Roof Type
+Structure BOM, set on Administration > Roof Types). A project takes the one of its own roof type
+at its capacity, else the next larger one - a structure built for more panels carries fewer -
+else the largest there is. A roof type with none falls back to A3 Sola Settings' older list by
+roof type and capacity (Panel Capacity Structure BOM). A BOM frozen for the project in its Design
+Freeze task (Solar Installation.structure_bom, .material_bom) comes first, for the structure and
+for the system alike. The design estimate takes the same BOM's lines as its Structure rows
+(Solar Design Estimate.fill_boms_from_package).
 
 A Solar Package's own Structure BOMs table lists Items, not BOMs: they go into the package's BOM
 (api/package_bom_tables), not a project's.
@@ -29,11 +32,41 @@ def bom_for(installation):
 	inst = frappe.get_doc("Solar Installation", installation) if isinstance(installation, str) else installation
 	if inst.get("structure_bom"):
 		return inst.structure_bom
-	if not inst.get("roof_type"):
-		return None
-	return pick(frappe.get_all(
-		"Panel Capacity Structure BOM", filters={"parenttype": SETTINGS, "roof_type": inst.roof_type},
-		fields=["panel_capacity_kw", "bom"]), flt(inst.get("capacity_kw")))
+	return roof_bom(inst.get("roof_type"), flt(inst.get("capacity_kw")))
+
+
+def estimate_rows(bom):
+	"""A structure BOM's lines as a design estimate's Structure rows: each Item at its quantity
+	for one structure and its selling price, saying which BOM it came from (api/package_kits)."""
+	from a3_sola.api.package_bom_tables import item_text
+	from a3_sola.api.package_kits import parts, selling_rate
+
+	key = frappe.generate_hash(length=10)
+	rows = []
+	for item, qty, uom in parts("BOM", bom):
+		rate = selling_rate(item, uom)
+		rows.append({"item": item, "description": item_text(item), "uom": uom, "qty": qty, "rate": rate,
+			"amount": flt(qty * rate, 2), "bundle_type": "BOM", "bundle_ref": bom, "bundle_qty": 1, "bundle_key": key})
+	return rows
+
+
+#: The roof type's own structure BOMs, by panel capacity.
+ROOF_TABLE = "Roof Type Structure BOM"
+
+
+def roof_rows(roof_type):
+	"""A roof type's structure BOMs, [{panel_capacity_kw, bom}]: its own, else those A3 Sola
+	Settings lists for it."""
+	if not roof_type:
+		return []
+	return frappe.get_all(ROOF_TABLE, filters={"parenttype": "Roof Type", "parent": roof_type},
+		fields=["panel_capacity_kw", "bom"]) or frappe.get_all("Panel Capacity Structure BOM",
+		filters={"parenttype": SETTINGS, "roof_type": roof_type}, fields=["panel_capacity_kw", "bom"])
+
+
+def roof_bom(roof_type, capacity):
+	"""The structure BOM of a roof type for a panel capacity in kW, or None."""
+	return pick(roof_rows(roof_type), flt(capacity))
 
 
 def material_bom_for(installation):
@@ -138,8 +171,9 @@ def panel_rate(make, wp, dcr=True, technology=None, company=None):
 
 
 def structure_boms():
-	"""Every BOM A3 Sola Settings lists by panel capacity as a structure BOM."""
-	return set(frappe.get_all("Panel Capacity Structure BOM", filters={"parenttype": SETTINGS}, pluck="bom"))
+	"""Every BOM a roof type, or A3 Sola Settings, lists by panel capacity as a structure BOM."""
+	return set(frappe.get_all("Panel Capacity Structure BOM", filters={"parenttype": SETTINGS}, pluck="bom")) \
+		| set(frappe.get_all(ROOF_TABLE, filters={"parenttype": "Roof Type"}, pluck="bom"))
 
 
 def job_boms():
@@ -212,16 +246,36 @@ def bom_items(bom, installation=None):
 	}
 
 
+def _doc_company(doc):
+	"""The company a task, a Design Freeze or a project is for."""
+	if not doc:
+		return None
+	if doc.get("company"):
+		return doc.company
+	inst = doc.get("solar_installation") if doc.doctype != "Solar Installation" else doc.name
+	return frappe.db.get_value("Solar Installation", inst, "company") if inst else None
+
+
 def choices_for(doc):
-	"""The structure BOMs a task can choose from: those A3 Sola Settings lists by panel capacity,
-	labelled by roof type and capacity - whoever may read ERPNext's BOMs."""
-	rows = frappe.get_all("Panel Capacity Structure BOM", filters={"parenttype": SETTINGS},
-		fields=["roof_type", "panel_capacity_kw", "bom"], order_by="roof_type asc, panel_capacity_kw asc")
-	roofs = dict(frappe.get_all("Roof Type", fields=["name", "roof_type"], as_list=True))
-	return [{
-		"value": r.bom,
-		"label": "{0} · {1:g} kW · {2}".format(roofs.get(r.roof_type) or r.roof_type, flt(r.panel_capacity_kw), r.bom),
-	} for r in rows if r.bom]
+	"""The structure BOMs a task can choose from: those its company's roof types list by panel
+	capacity (else A3 Sola Settings does), labelled by roof type and capacity - whoever may read
+	ERPNext's BOMs. Never another company's."""
+	company = _doc_company(doc)
+	roofs = dict(frappe.get_all("Roof Type", filters={"company": company} if company else {},
+		fields=["name", "roof_type"], as_list=True))
+	rows = frappe.get_all(ROOF_TABLE, filters={"parenttype": "Roof Type", "parent": ["in", list(roofs) or [""]]},
+		fields=["parent as roof_type", "panel_capacity_kw", "bom"])
+	own = {r.roof_type for r in rows}
+	rows += [r for r in frappe.get_all("Panel Capacity Structure BOM", filters={"parenttype": SETTINGS},
+		fields=["roof_type", "panel_capacity_kw", "bom"]) if r.roof_type in roofs and r.roof_type not in own]
+	rows.sort(key=lambda r: (roofs.get(r.roof_type) or "", flt(r.panel_capacity_kw)))
+	seen, out = set(), []
+	for r in rows:
+		if r.bom and r.bom not in seen:
+			seen.add(r.bom)
+			out.append({"value": r.bom, "label": "{0} · {1:g} kW · {2}".format(
+				roofs.get(r.roof_type) or r.roof_type, flt(r.panel_capacity_kw), r.bom)})
+	return out
 
 
 #: The material list each procurement task keeps, and the BOM field it is filled from.
@@ -268,11 +322,15 @@ def material_choices_for(doc):
 
 
 def structure_choices_for(doc):
-	"""The structure BOMs the Design Freeze can choose: those A3 Sola Settings lists by roof and
-	capacity, with the project's own always offered."""
+	"""The structure BOMs the Design Freeze can choose: those its company's roof types (or A3 Sola
+	Settings) list by roof and capacity, then the company's other structure BOMs, with the
+	project's own always offered."""
 	choices = choices_for(doc)
 	have = {c["value"] for c in choices}
-	choices += [{"value": b, "label": _label(b)} for b in sorted(structure_boms()) if b and b not in have]
+	company = _doc_company(doc)
+	mine = set(frappe.get_all("BOM", filters={"name": ["in", list(structure_boms()) or [""]], "company": company},
+		pluck="name")) if company else structure_boms()
+	choices += [{"value": b, "label": _label(b)} for b in sorted(mine) if b and b not in have]
 	inst = (doc.get("solar_installation") if doc.doctype != "Solar Installation" else doc.name) if doc else None
 	return _with(choices, frappe.db.get_value("Solar Installation", inst, "structure_bom") if inst else None,
 		doc.get("structure_bom") if doc else None)

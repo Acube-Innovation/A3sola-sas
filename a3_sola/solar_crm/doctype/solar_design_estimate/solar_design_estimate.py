@@ -658,16 +658,30 @@ class SolarDesignEstimate(Document):
 		estimate uses (api/package_bom_tables.applies). Copied again only when the package, or
 		which of those Items the estimate uses, changes, so rows changed by hand stay as left -
 		as the balance of system is. A package with none of these rows copies nothing and leaves
-		the basis open, so the rows it is given later still reach the estimate."""
-		if not self.solar_package or not frappe.db.exists("Solar Package", self.solar_package):
+		the basis open, so the rows it is given later still reach the estimate.
+
+		Where the estimate's roof type has a structure BOM for its panel capacity (Roof Type >
+		Structure BOMs, api/structure_bom), that BOM's lines are the Structure rows instead of the
+		package's: the roof decides what the structure is built from. A change of roof type, or of
+		size into another BOM's range, copies them again."""
+		from a3_sola.api import structure_bom
+
+		package = frappe.get_cached_doc("Solar Package", self.solar_package) \
+			if self.solar_package and frappe.db.exists("Solar Package", self.solar_package) else None
+		roof_bom = structure_bom.roof_bom(self.roof_type, self.panel_capacity_kwp() or flt(self.final_capacity_kw)) \
+			if self.roof_type else None
+		if not (package or roof_bom):
 			return
-		package = frappe.get_cached_doc("Solar Package", self.solar_package)
-		used = self.bom_used_items(package)
+		used = self.bom_used_items(package) if package else set()
 		# A switch between a string and a micro inverter copies them again: a micro one has no DCDB.
-		basis = self.bom_basis_for(package, used) + self.micro_basis()
+		basis = (self.bom_basis_for(package, used) if package else "") + self.micro_basis() \
+			+ ("|roof:{0}".format(roof_bom) if roof_bom else "")
 		if basis == self.get("bom_basis"):
 			return
-		rows = without_dcdb(package_bom_rows(package, used), self)
+		rows = package_bom_rows(package, used) if package else {field: [] for field, _source, _label in ESTIMATE_BOMS}
+		if roof_bom:
+			rows["structure_bom"] = structure_bom.estimate_rows(roof_bom)
+		rows = without_dcdb(rows, self)
 		if not any(rows.values()):
 			if self.get("bom_basis"):
 				# Moved to a package (or to Items) with none: what was copied goes.
