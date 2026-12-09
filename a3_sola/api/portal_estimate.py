@@ -268,6 +268,64 @@ ADMIN_EDIT = ("panels", "inverters", "bos_items", "kseb_expenses", "mounting_exp
 ADMIN_ROLES = ("Solar CRM Manager", "System Manager")
 
 
+#: The Extra Amount (internal) on an estimate (solar_design_estimate.extra_amount_value).
+EXTRA_FIELDS = ("extra_amount", "extra_amount_reason", "extra_amount_by", "extra_amount_on")
+#: Who may see and set it, besides an admin of the estimates (is_admin).
+EXTRA_ROLES = ("Solar Sales Manager",)
+
+
+def may_set_extra_amount():
+	"""An admin of the estimates or a sales manager: no one else sees the Extra Amount."""
+	return is_admin() or bool(set(EXTRA_ROLES) & set(frappe.get_roles()))
+
+
+def _extra_state(doc):
+	"""The Extra Amount for the commercials panel - only for those who may set it."""
+	if not may_set_extra_amount():
+		return None
+	by = doc.get("extra_amount_by")
+	return {"amount": flt(doc.get("extra_amount")), "reason": doc.get("extra_amount_reason") or "",
+		"by": (frappe.db.get_value("User", by, "full_name") or by) if by else "",
+		"on": frappe.utils.format_datetime(doc.get("extra_amount_on"), "d MMM yyyy, h:mm a") if doc.get("extra_amount_on") else ""}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_extra_amount(name, amount=0, reason=None, option=None, all_options=0, ops=None):
+	"""Set the Extra Amount (internal) on a saved option's estimate - or on every saved option
+	of the estimate - and return the tab. It goes into the system's price; the customer sees
+	only the price. A proposal made already shows it once it is made again."""
+	if not may_set_extra_amount():
+		frappe.throw(_("Only an admin or a sales manager can set the Extra Amount."), frappe.PermissionError)
+	amount = flt(amount)
+	if amount < 0:
+		frappe.throw(_("The Extra Amount cannot be below zero."))
+	reason = (reason or "").strip()
+	if amount and not reason:
+		frappe.throw(_("Give the reason for the Extra Amount."))
+	root = _load(name, "read")
+	if cint(all_options):
+		targets = [root.name] + [r.design_estimate for r in root.get("sizing_options") or []
+			if r.design_estimate and r.design_estimate != root.name and frappe.db.exists(DOCTYPE, r.design_estimate)]
+	else:
+		_row, estimate = _tab_target(root, option)
+		if not estimate:
+			frappe.throw(_("Save this option first: the Extra Amount is kept on the saved estimate."))
+		targets = [estimate]
+	skipped = []
+	for target in dict.fromkeys(targets):
+		doc = _load(target)
+		if cint(doc.docstatus) != 0:
+			skipped.append(doc.name)
+			continue
+		doc.extra_amount, doc.extra_amount_reason = amount, reason or None
+		doc.save()
+	if skipped and len(skipped) == len(targets):
+		frappe.throw(_("{0} is submitted: its price cannot change.").format(", ".join(skipped)))
+	root = frappe.get_doc(DOCTYPE, root.name)
+	doc, editable = _tab_doc(root, option, _changes(ops))
+	return _payload(root, option, doc, editable)
+
+
 def is_admin():
 	"""An admin of the estimates: one of the admin roles, or the portal's Admin login."""
 	from a3_sola.api.portal_users import is_user_admin
@@ -964,8 +1022,10 @@ def builder_state(doc, editable=None):
 			{"label": _("System type"), "value": doc.system_type or ""},
 			{"label": _("Subsidy"), "value": doc.subsidy_option or ""},
 			{"label": _("Package"), "value": link_title("Solar Package", doc.solar_package) if doc.solar_package else "—"},
-			{"label": _("System price"), "value": frappe.utils.fmt_money(doc.package_price(), currency="INR") if doc.solar_package else "—"},
+			{"label": _("System price"), "value": frappe.utils.fmt_money(doc.package_price() + doc.extra_amount_value(),
+				currency="INR") if doc.solar_package else "—"},
 		],
+		"extra": _extra_state(doc),
 		"sections": _sections(doc),
 		# The panels, inverter, balance of system, KSEB, mounting and installation are an admin's (ADMIN_EDIT).
 		"is_admin": is_admin(),
@@ -1065,6 +1125,9 @@ def _new_option_estimate(root, row):
 	doc = frappe.copy_doc(root)
 	doc.parent_estimate = root.name
 	doc.source_option = row.name
+	# The Extra Amount is not copied with a duplicate (no_copy), but an option keeps its estimate's.
+	for field in EXTRA_FIELDS:
+		doc.set(field, root.get(field))
 	values = {field: row.get(field) for field in SIZING_FIELDS}
 	values.update({c["fieldname"]: row.get(c["fieldname"]) for c in COMPONENT_FIELDS})
 	values["pricing_option"] = row.get("pricing_option")

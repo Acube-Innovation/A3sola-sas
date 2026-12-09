@@ -14,7 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import format_date, today
 
-from a3_sola.api import document_evidence, documents
+from a3_sola.api import document_evidence, documents, eligibility_analysis
 
 CHECK = "Subsidy Eligibility Check"
 
@@ -45,6 +45,7 @@ def context(doc):
 		"conflicts": found["conflicts"],
 		"record_differs": found["record_differs"],
 		"load": found["load"],
+		"analysis": eligibility_analysis.analysis(doc, found),
 		"confirmed": confirmed,
 		"confirmed_by": (frappe.db.get_value("User", by, "full_name") or by) if confirmed and by else "",
 		"confirmed_on": format_date(doc.get("documents_confirmed_on"), "dd-MM-yyyy") if confirmed else "",

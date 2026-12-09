@@ -811,6 +811,8 @@
 			totals.appendChild(el("p", { class: "a3s-field__hint", text: "KSEB fees are paid over and above the total." }));
 		}
 
+		paintExtra();
+
 		/* The saved option's own print, under its figures: read in the browser, or saved. */
 		/* The next step under the figures: the proposal, made on the Proposal tab, where its
 		   PDF is. */
@@ -829,6 +831,63 @@
 			print.appendChild(el("p", { class: "a3s-edit__hint", text: state.saved ? "Save the changes to make the proposal." : "Save this option to make the proposal." }));
 		}
 	}
+
+	/* -------------------------------------------------- extra amount (internal) */
+	/* Only an admin or a sales manager is sent it (state.extra); it is inside the system price
+	   above, so the box says so, and who set it and why. */
+	var extraModal = $("de-extra");
+	function paintExtra() {
+		var x = state.extra, extraBox = $("de-com-extra");
+		extraBox.hidden = !x;
+		if (!x) return;
+		extraBox.innerHTML = "";
+		var amount = Number(x.amount) || 0;
+		extraBox.appendChild(el("div", { class: "a3s-de-extra__head" }, [
+			el("span", { class: "a3s-de-extra__kicker", text: "Internal - not shown to the customer" }),
+			el("strong", { text: amount ? "Extra " + money.format(amount) : "No extra amount" })
+		]));
+		if (amount) {
+			extraBox.appendChild(el("p", { class: "a3s-de-extra__meta", text: "In the system price above. " + x.reason +
+				(x.by ? " - " + x.by + (x.on ? ", " + x.on : "") : "") }));
+		}
+		var can = state.saved && state.editable && !busy;
+		var btn = el("button", { type: "button", class: "a3s-btn a3s-btn--secondary a3s-btn--sm", disabled: can ? null : "disabled" },
+			[el("span", { text: amount ? "Change extra amount" : "Add extra amount" })]);
+		btn.addEventListener("click", openExtra);
+		extraBox.appendChild(btn);
+		if (!state.saved) extraBox.appendChild(el("p", { class: "a3s-field__hint", text: "Save this option first." }));
+	}
+	function openExtra() {
+		var x = state.extra || {};
+		$("de-extra-amount").value = Number(x.amount) ? x.amount : "";
+		$("de-extra-reason").value = x.reason || "";
+		$("de-extra-all").checked = false;
+		setStatus("", null, $("de-extra-status"));
+		extraModal.hidden = false;
+		$("de-extra-amount").focus();
+	}
+	function closeExtra() { extraModal.hidden = true; }
+	Array.prototype.forEach.call(document.querySelectorAll("[data-extra-close]"), function (b) { b.addEventListener("click", closeExtra); });
+	extraModal.addEventListener("click", function (event) { if (event.target === extraModal) closeExtra(); });
+	$("de-extra-form").addEventListener("submit", function (event) {
+		event.preventDefault();
+		var amount = Number($("de-extra-amount").value) || 0, reason = $("de-extra-reason").value.trim();
+		var out = $("de-extra-status");
+		if (amount < 0) { setStatus("The extra amount cannot be below zero.", "error", out); return; }
+		if (amount && !reason) { setStatus("Give the reason for the extra amount.", "error", out); return; }
+		var key = option;
+		setStatus("Saving…", null, out);
+		call("set_extra_amount", { name: page.root, option: key, amount: amount, reason: reason,
+			all_options: $("de-extra-all").checked ? 1 : 0, ops: changes(key) })
+			.then(function (payload) {
+				closeExtra();
+				/* Every option's figures change with it: worked out again as each tab opens. */
+				if ($("de-extra-all").checked) Object.keys(cache).forEach(function (k) { if (k !== key) delete cache[k]; });
+				apply(payload, key, amount ? "Extra amount saved: it is in the system price. Make the proposal again to show it."
+					: "Extra amount removed. Make the proposal again to show it.");
+			})
+			.catch(function (error) { setStatus(error.message, "error", out); });
+	});
 
 	/* ------------------------------------------------------------ proposal */
 	/* The options still to be saved before the proposal can be made: those never saved as an

@@ -386,3 +386,7 @@ a3_sola.patches.v1_3.company_catalogue
 a3_sola.patches.v1_3.shared_discom
 # Tariffs, statutory fee schedules, subsidy schemes and grid regulation rules are shared by every company: per-company copies are merged into one.
 a3_sola.patches.v1_3.shared_regulatory_masters
+# Leads sent their proposal the day it was made move from Step 2 to Completed: Proposal Sent.
+a3_sola.patches.v1_3.proposal_sent_stage
+# Customer documents never read are read in the background, for the eligibility check.
+a3_sola.patches.v1_3.read_customer_documents

@@ -53,6 +53,18 @@
 		return pdfPromise;
 	}
 
+	/* A proposal shared is a proposal sent: recorded on its current version, which moves its
+	   lead to "Completed: Proposal Sent" (portal_share.note_shared). Quietly: the share is
+	   what matters to the person tapping. */
+	function noteShared() {
+		if (share.dataset.doctype !== "Solar Proposal") return;
+		var meta = document.querySelector('meta[name="csrf-token"]');
+		var body = new URLSearchParams({ doctype: share.dataset.doctype, name: share.dataset.name, via: "WhatsApp" });
+		fetch("/api/method/a3_sola.api.portal_share.note_shared", { method: "POST", credentials: "same-origin", body: body,
+			headers: { "X-Frappe-CSRF-Token": meta ? meta.getAttribute("content") : "", "Accept": "application/json" } })
+			.catch(function () { /* the share went; the record can be made by hand */ });
+	}
+
 	function shareFile(button, text) {
 		button.classList.add("is-busy");
 		button.setAttribute("aria-disabled", "true");
@@ -62,6 +74,7 @@
 			.then(function (file) {
 				return navigator.share({ files: [file], title: share.dataset.title, text: text });
 			})
+			.then(noteShared)
 			.catch(function (e) {
 				// Closing the share sheet is not an error worth saying.
 				if (e && e.name === "AbortError") return;
@@ -104,6 +117,7 @@
 					return;
 				}
 				// Not prevented: the link still opens WhatsApp or the mail app, as a click does.
+				if (isWhatsApp) noteShared();
 				var save = document.createElement("a");
 				save.href = share.dataset.download;
 				save.download = share.dataset.file || "";
