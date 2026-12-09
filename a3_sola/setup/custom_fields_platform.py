@@ -157,19 +157,20 @@ PLATFORM_CUSTOM_FIELDS = {
 			"description": "The company that prints on this letter head. Set when a company makes it its default.",
 		}
 	],
-	# Global: offered to every new client to copy into its own catalogue (api/catalogue). Set in
-	# the desk by the platform team, on the first company's records only.
+	# Global: offered to every client to copy into its own catalogue (api/catalogue,
+	# Administration > Global Catalogue). Set in the desk by the platform team, on any company's
+	# records; the copies are never Global themselves.
 	**{
 		doctype: [{
 			"fieldname": "a3s_global",
-			"label": "Global (offered to new clients)",
+			"label": "Global (offered to every company)",
 			"fieldtype": "Check",
 			"insert_after": after,
 			"no_copy": 1,
 			"allow_on_submit": 1 if doctype == "BOM" else 0,
 			"description": (
-				"New clients may copy this into their own catalogue when they set it up. Ticking a "
-				"bundle, BOM or package ticks the items it is made of too."
+				"Every company can import its own copy from Administration > Global Catalogue, whichever "
+				"company this belongs to. Ticking a bundle, BOM or package ticks the items it is made of too."
 			),
 		}]
 		for doctype, after in (("Item", "disabled"), ("Product Bundle", "disabled"), ("BOM", "is_default"),

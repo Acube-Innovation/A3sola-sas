@@ -82,7 +82,7 @@
 		return (lists[kind] || []).filter(function (r) {
 			if (show === "new" && r.have) return false;
 			if (show === "have" && !r.have) return false;
-			return !q || (r.title + " " + r.name + " " + (r.sub || "")).toLowerCase().indexOf(q) !== -1;
+			return !q || (r.title + " " + r.name + " " + (r.sub || "") + " " + (r.owner || "")).toLowerCase().indexOf(q) !== -1;
 		});
 	}
 
@@ -104,6 +104,7 @@
 				'<td class="a3s-gcat__pick">' + (r.have ? "" : '<input type="checkbox" aria-label="Tick ' + esc(r.title) + '"' + (on ? " checked" : "") + ">") + "</td>" +
 				'<td><span class="a3s-gcat__name">' + esc(r.title) + "</span>" + (r.sub ? '<span class="a3s-gcat__sub">' + esc(r.sub) + "</span>" : "") + "</td>" +
 				'<td class="a3s-gcat__hide-sm">' + (r.name === r.title ? "—" : esc(r.name)) + "</td>" +
+				'<td class="a3s-gcat__hide-sm">' + (r.owner ? esc(r.owner) : "—") + "</td>" +
 				"<td>" + (r.have ? '<span class="a3s-pill a3s-pill--green">Imported</span>' : '<span class="a3s-pill a3s-pill--muted">Not yet</span>') + "</td></tr>";
 		}).join("");
 		var total = (lists[kind] || []).length;
@@ -145,7 +146,7 @@
 		Array.prototype.forEach.call(tabs.querySelectorAll("[role=tab]"), function (b) {
 			b.setAttribute("aria-selected", b.dataset.tab === k ? "true" : "false");
 		});
-		searchEl.placeholder = "Search " + noun(k, 2);
+		searchEl.placeholder = "Search " + noun(k, 2) + " or owner";
 		render();
 	}
 
