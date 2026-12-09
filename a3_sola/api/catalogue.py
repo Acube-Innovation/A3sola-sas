@@ -273,11 +273,12 @@ def _global(doctype):
 
 
 def ready_made_items():
-	"""The global Items: ticked Global, enabled, not a package's own Item or a system Item."""
+	"""The global Items: ticked Global, enabled, not a package's own Item or a system Item. The
+	platform's own, or a client's that the platform team shared."""
 	if not _global("Item"):
 		return set()
 	return set(frappe.get_all("Item", filters={GLOBAL: 1, "disabled": 0, "item_group": ["!=", _package_group()]},
-		pluck="name")) - others_own() - system_items()
+		pluck="name")) - system_items()
 
 
 def ready_made_bundles():
@@ -316,12 +317,10 @@ def ready_made_boms():
 
 
 def ready_made_packages():
-	"""The global Solar Packages of a company without its own catalogue."""
+	"""The global Solar Packages: the platform's own, or a client's that the platform team shared."""
 	if not _global("Solar Package"):
 		return []
-	scoped = frappe.get_all("Company", filters={OWN: 1}, pluck="name") if _has(OWN) else []
-	return frappe.get_all("Solar Package", filters={GLOBAL: 1, "company": ["not in", scoped or [""]]},
-		pluck="name", order_by="capacity_kw asc, name asc")
+	return frappe.get_all("Solar Package", filters={GLOBAL: 1}, pluck="name", order_by="capacity_kw asc, name asc")
 
 
 def preview():
@@ -370,35 +369,25 @@ def _mark_global(items):
 			+ (" …" if len(marked) > 20 else "")), alert=True)
 
 
-def _first_company_only(doc, company=None):
-	"""Only the platform's own records are global: never a client's copy."""
-	if not doc.get(GLOBAL):
-		return False
-	if company and owns_catalogue(company):
-		frappe.throw(_("Only the platform's own records can be Global, not a client's."), title=_("Not Global"))
-	return True
-
-
+# Any company's record may be Global - the platform's own or a client's - and every other
+# company may then import its own copy (Copier). A copy is never Global itself.
 def global_item(doc, method=None):
-	if doc.get(GLOBAL) and doc.name in others_own():
-		frappe.throw(_("Only the platform's own items can be Global, not a client's."), title=_("Not Global"))
+	"""Nothing to check: any Item may be Global."""
 
 
 def global_bundle(doc, method=None):
-	if doc.get(GLOBAL) and (doc.new_item_code in others_own()):
-		frappe.throw(_("Only the platform's own bundles can be Global, not a client's."), title=_("Not Global"))
 	if doc.get(GLOBAL):
 		_mark_global([doc.new_item_code] + [r.item_code for r in doc.get("items") or []])
 
 
 def global_bom(doc, method=None):
-	if _first_company_only(doc, doc.get("company")):
+	if doc.get(GLOBAL):
 		_mark_global([doc.item] + [r.item_code for r in doc.get("items") or []])
 
 
 def global_package(doc, method=None):
 	"""A global package's Items and BOMs are global too."""
-	if not _first_company_only(doc, doc.get("company")):
+	if not doc.get(GLOBAL):
 		return
 	items, boms = [], []
 	for table in doc.meta.get_table_fields():
@@ -458,6 +447,8 @@ class Copier:
 		self.abbr = frappe.db.get_value("Company", company, "abbr")
 		self.system = system_items()
 		self.copied = 0
+		self._owners = {}
+		self._scoped = frappe.get_all("Company", filters={OWN: 1}, pluck="name") if _has(OWN) else []
 		self._makes = {}
 		self._taxes = {}
 		self.warehouse = frappe.db.get_value("Warehouse", {"company": company, "is_group": 0, "disabled": 0,
@@ -465,7 +456,24 @@ class Copier:
 			"is_group": 0, "disabled": 0}, "name", order_by="creation asc")
 
 	def code(self, original):
-		return original if original in self.system else "{0} - {1}".format(original, self.abbr)
+		"""The company's copy's code: "<code> - <abbr>". A client's Item already ends in its own
+		company's abbr, which is dropped first, so it reads "<code> - <abbr>" and not twice suffixed;
+		the company's own Item is its own copy."""
+		if original in self.system:
+			return original
+		base = original
+		owner = self._owner_abbr(original)
+		if owner and original.endswith(" - " + owner):
+			base = original[: -len(" - " + owner)]
+		return "{0} - {1}".format(base, self.abbr)
+
+	def _owner_abbr(self, item):
+		"""The abbr of the company with its own catalogue whose Item this is, if any."""
+		if item not in self._owners:
+			company = frappe.db.get_value("Company Item", {"item": item, "company": ["in", self._scoped]}, "company") \
+				if self._scoped else None
+			self._owners[item] = frappe.get_cached_value("Company", company, "abbr") if company else None
+		return self._owners[item]
 
 	def item(self, original):
 		"""The company's copy of an Item, made when missing. 1 when made now, else 0."""
@@ -717,6 +725,40 @@ def apply(items=0, bundles=0, boms=0, packages=0):
 	frappe.enqueue("a3_sola.api.catalogue.run_setup", queue="long", timeout=1800, company=company,
 		user=frappe.session.user, answers=answers, job_id=key, deduplicate=True, enqueue_after_commit=True)
 	return {"state": "running"}
+
+
+# ------------------------------------------------------------------ whose is it
+#: How a company came to have an Item, as the owner note says it.
+SOURCE_LABELS = {"Own": "made by them", "Ready-made": "imported from the Global Catalogue", "Package": "a package's own item"}
+
+
+def owners_of(items):
+	"""Whose each Item is: {item: [(company, source)]} from Company Item, for companies with
+	their own catalogue. An Item with none is the platform's (the shared catalogue's)."""
+	out = {}
+	if not items:
+		return out
+	for r in frappe.get_all("Company Item", filters={"item": ["in", list(items)]}, fields=["item", "company", "source"],
+			order_by="creation asc"):
+		out.setdefault(r.item, []).append((r.company, r.source))
+	return out
+
+
+def platform_company():
+	"""The company the site was set up for: it has no catalogue of its own and sees every Item."""
+	return frappe.db.get_single_value("Global Defaults", "default_company") or frappe.db.get_value(
+		"Company", {OWN: 0} if _has(OWN) else {}, "name", order_by="creation asc")
+
+
+@frappe.whitelist()
+def item_owner(item):
+	"""For the desk's Item and Product Bundle forms: whose Item this is, and whether it is Global."""
+	if not item or not frappe.has_permission("Item", "read", item):
+		return None
+	system = item in system_items()
+	return {"system": system, "platform": platform_company(),
+		"owners": [{"company": c, "source": SOURCE_LABELS.get(s, s or "")} for c, s in owners_of([item]).get(item, [])],
+		"global": bool(_global("Item") and frappe.db.get_value("Item", item, GLOBAL))}
 
 
 # ------------------------------------------------------------------ guards for the editors

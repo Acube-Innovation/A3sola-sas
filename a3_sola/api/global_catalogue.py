@@ -38,12 +38,25 @@ def _names(rows):
 
 # ------------------------------------------------------------------ what is on offer
 def listing(company):
-	"""Every global record by kind - {kind: [{name, title, sub, have}]} - `have` when the company
-	already has its own copy."""
+	"""Every global record by kind - {kind: [{name, title, sub, owner, have}]} - `owner` the
+	company whose record it is, `have` when the company already has its own copy."""
 	copier = catalogue.Copier(company)
 	mine = set(frappe.get_all("Company Item", filters={"company": company}, pluck="item"))
-	return {"items": _items(copier, mine), "bundles": _bundles(copier), "boms": _boms(copier),
+	platform = catalogue.platform_company()
+	out = {"items": _items(copier, mine), "bundles": _bundles(copier), "boms": _boms(copier),
 		"packages": _packages(company)}
+	heads = {r["name"]: r["item"] for r in out["items"] + out["bundles"]}
+	owners = catalogue.owners_of(set(heads.values()))
+	for rows in out.values():
+		for r in rows:
+			if "item" in r:
+				# An Item's owner: the company whose catalogue it is in (an imported copy is the
+				# importer's own Item); none is the platform's.
+				own = [c for c, _source in owners.get(r.pop("item"), [])]
+				r["owner"] = own[0] if own else platform
+			else:
+				r["owner"] = r.get("owner") or platform
+	return out
 
 
 def _items(copier, mine):
@@ -58,7 +71,7 @@ def _items(copier, mine):
 	for r in frappe.get_all("Item", filters={"name": ["in", _names(names)]}, fields=fields, order_by="item_name asc"):
 		kind = (_kind(r.item_group) or "").title()
 		sub = " · ".join(x for x in (kind or r.item_group, makes.get(r.get("make")) or r.get("make"), r.stock_uom) if x)
-		out.append({"name": r.name, "title": r.item_name or r.name, "sub": sub, "group": r.item_group or "",
+		out.append({"name": r.name, "item": r.name, "title": r.item_name or r.name, "sub": sub, "group": r.item_group or "",
 			"have": copier.code(r.name) in mine})
 	return out
 
@@ -68,7 +81,7 @@ def _bundles(copier):
 	for name, items in catalogue.ready_made_bundles().items():
 		head = items[0]
 		title = frappe.db.get_value("Item", head, "item_name") or head
-		out.append({"name": name, "title": title, "sub": _("{0} items").format(len(items) - 1),
+		out.append({"name": name, "item": head, "title": title, "sub": _("{0} items").format(len(items) - 1),
 			"have": bool(frappe.db.exists("Product Bundle", copier.code(head)))})
 	return sorted(out, key=lambda r: r["title"].lower())
 
@@ -76,9 +89,9 @@ def _bundles(copier):
 def _boms(copier):
 	out = []
 	for name in _ready("boms"):
-		item = frappe.db.get_value("BOM", name, "item")
+		item, owner = frappe.db.get_value("BOM", name, ["item", "company"])
 		lines = frappe.db.count("BOM Item", {"parent": name, "parenttype": "BOM"})
-		out.append({"name": name, "title": frappe.db.get_value("Item", item, "item_name") or item,
+		out.append({"name": name, "owner": owner, "title": frappe.db.get_value("Item", item, "item_name") or item,
 			"sub": _("{0} · {1} lines").format(name, lines),
 			"have": bool(frappe.db.exists("BOM", {"item": copier.code(item), "company": copier.company,
 				"docstatus": ["<", 2]}))})
@@ -90,10 +103,10 @@ def _packages(company):
 	have = set(frappe.get_all("Solar Package", filters={"company": company}, pluck="specification_code"))
 	out = []
 	for p in frappe.get_all("Solar Package", filters={"name": ["in", _names(names)]},
-		fields=["name", "package_name", "specification_code", "capacity_kw", "connection_type", "system_type", "tier"],
+		fields=["name", "package_name", "specification_code", "capacity_kw", "connection_type", "system_type", "tier", "company"],
 		order_by="capacity_kw asc, package_name asc"):
 		size = "{0:g} kW".format(flt(p.capacity_kw)) if p.capacity_kw else ""
-		out.append({"name": p.name, "title": p.package_name or p.name,
+		out.append({"name": p.name, "owner": p.company, "title": p.package_name or p.name,
 			"sub": " · ".join(x for x in (size, p.connection_type, p.system_type, p.tier) if x),
 			"have": bool(p.specification_code and p.specification_code in have)})
 	return out

@@ -23,7 +23,9 @@ required_apps = ["frappe/erpnext"]
 
 app_include_js = "a3_sola.bundle.js"
 # The Quotation form: one option of a proposal, shown as the proposal finalised it.
-doctype_js = {"Quotation": "public/js/quotation.js"}
+# Item and Product Bundle: whose Item it is (api/catalogue.item_owner).
+doctype_js = {"Quotation": "public/js/quotation.js", "Item": "public/js/desk/item_owner.js",
+	"Product Bundle": "public/js/desk/item_owner.js"}
 
 after_install = "a3_sola.setup.install.after_install"
 after_migrate = "a3_sola.setup.install.after_migrate"
