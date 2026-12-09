@@ -496,7 +496,21 @@ def upload(doctype, name, document_type=None):
 
 			portal_ack.fill_document(name, content, upload.filename)
 	_refresh_kyc(doctype, name)
+	# What each customer document says, kept for the eligibility check (api/document_evidence).
+	document_evidence.read_later(_customer_unread(doctype, name))
 	return _listing(doctype, name)
+
+
+def _customer_unread(doctype, name):
+	"""The customer's documents on this record (and on the customer a lead's are copied to) not
+	yet read."""
+	if doctype not in document_evidence.DOCTYPES:
+		return []
+	files = document_evidence.unread(doctype, name)
+	if doctype == LEAD:
+		for consumer in frappe.get_all(CONSUMER, filters={"lead": name}, pluck="name"):
+			files += document_evidence.unread(CONSUMER, consumer)
+	return files
 
 
 
@@ -523,6 +537,7 @@ def set_type(doctype, name, file, document_type=None):
 	task_files.on_attached(doctype, name, document_type, file_url)
 	_fill_field(doctype, name, document_type, file_url)
 	_refresh_kyc(doctype, name)
+	document_evidence.read_later(_customer_unread(doctype, name))
 	return _listing(doctype, name)
 
 

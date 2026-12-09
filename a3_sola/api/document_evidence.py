@@ -51,6 +51,48 @@ def store(file_name, fields):
 		READ_ON: now_datetime()}, update_modified=False)
 
 
+def read_later(files):
+	"""Read these files in the background (read_stored), once each: a document attached and never
+	read - uploaded on the lead or the customer, filed later, copied from the lead - is still
+	evidence for the eligibility check. Queued after the commit that attaches them."""
+	for name in files or []:
+		frappe.enqueue("a3_sola.api.document_evidence.read_stored", queue="long", timeout=600, file=name,
+			job_id="a3s-read-" + name, deduplicate=True, enqueue_after_commit=True)
+
+
+def read_stored(file):
+	"""Read one attached file of a readable type that has not been read (portal_attachments.READERS),
+	and keep what it said. A document that cannot be read this way - a PDF behind a password, a
+	picture too faint - is left for Read on its page."""
+	from a3_sola.api.portal_attachments import READERS
+
+	f = frappe.db.get_value("File", file, ["name", "file_name", "attached_to_doctype", "attached_to_name",
+		"a3s_document_type", READ_ON], as_dict=True)
+	if not f or f.get(READ_ON) or not f.attached_to_name:
+		return
+	reader = READERS.get((f.attached_to_doctype, f.a3s_document_type))
+	if not reader:
+		return
+	try:
+		out = reader(f.attached_to_doctype, f.attached_to_name, frappe.get_doc("File", f.name).get_content(), f.file_name, None)
+	except Exception:
+		frappe.clear_messages()
+		return
+	# Read, if to nothing: kept as read, so it is not read again on every view.
+	fields = (out or {}).get("fields") or {}
+	frappe.db.set_value("File", f.name, {READ_VALUES: json.dumps(fields, sort_keys=True, default=str),
+		READ_ON: now_datetime()}, update_modified=False)
+
+
+def unread(doctype, name):
+	"""The record's files of a readable type that have not been read."""
+	from a3_sola.api.portal_attachments import READERS
+
+	readable = [t for (dt, t) in READERS if dt == doctype]
+	return frappe.get_all("File", filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0,
+		"a3s_document_type": ["in", readable], READ_ON: ["is", "not set"]}, pluck="name") if readable else []
+
+
 def _read(file):
 	try:
 		value = json.loads(file.get(READ_VALUES) or "{}")
@@ -72,6 +114,8 @@ def _documents(check):
 	from a3_sola.api.portal_attachments import READERS
 
 	out = []
+	# Any not read yet is read now, in the background: the check shows it once it is.
+	read_later([f for doctype, name in records(check) for f in unread(doctype, name)])
 	for doctype, name in records(check):
 		readable = [t for (dt, t) in READERS if dt == doctype]
 		files = frappe.get_all("File", filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0,
