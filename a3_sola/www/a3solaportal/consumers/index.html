@@ -12,44 +12,95 @@
 	</a>
 </div>
 
-{#- One GET form, two rows, as on the Leads list: the status filters as soon as it is chosen;
-    Search opens the search box under the row on the first click and runs the search on the
-    next (or on Enter in the box). The box is hidden until then, shown when a search is on. -#}
-<form class="a3s-leads__filters" method="get" action="/a3solaportal/{{ collection.slug }}" role="search">
-	<div class="a3s-filterrow">
-		<select class="a3s-toolbar__select" name="status" aria-label="Status" onchange="this.form.submit()">
+{#- One GET form, as on the Leads list, so a filter is a shareable URL. Row one: whose customers
+    (staff only: All / Our customers / Dealer customers), Follow Up - each row shows its lead's
+    outreach stage and next follow-up - then status, dealer and event, each filtering as soon as it
+    is chosen, and Search, which opens the search box under the row on the first click. -#}
+{%- set slug_url = "/a3solaportal/" ~ collection.slug %}
+<form class="a3s-leads__filters" method="get" action="{{ slug_url }}" role="search">
+	{%- if scope %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+	{%- if stage_filter %}<input type="hidden" name="stage" value="{{ stage_filter | e }}">{% endif %}
+	<div class="a3s-leads__scoperow">
+		{%- if show_scope %}
+		{%- set keep = ("&q=" ~ (q | urlencode) if q else "") ~ ("&status=" ~ (status | urlencode) if status else "") ~ ("&followup=1" if followup_view else "") ~ ("&event=" ~ (event_filter | urlencode) if event_filter else "") ~ ("&stage=" ~ (stage_filter | urlencode) if stage_filter else "") %}
+		<nav class="a3s-ce-tabs a3s-leads__scope" aria-label="Whose customers">
+			{%- for key, label in (("", "All"), ("ours", "Our customers"), ("dealers", "Dealer customers")) %}
+			<a href="{{ slug_url }}?scope={{ key }}{{ keep }}"{% if key == scope %} aria-current="page"{% endif %}>
+				<span>{{ label }}</span><span class="a3s-ce-tabs__n">{{ scope_counts[key] }}</span>
+			</a>
+			{%- endfor %}
+		</nav>
+		{%- endif %}
+		<label class="a3s-check a3s-leads__view">
+			<input type="checkbox" name="followup" value="1"{% if followup_view %} checked{% endif %} onchange="this.form.submit()">
+			<span>Follow Up</span>
+		</label>
+		<select class="a3s-toolbar__select" name="status" aria-label="Filter by status" onchange="this.form.submit()">
 			<option value="">All statuses</option>
 			{%- for s in statuses %}
 			<option value="{{ s }}"{% if s == status %} selected{% endif %}>{{ s }}</option>
 			{%- endfor %}
 		</select>
+		{%- if dealer_options %}
+		<select class="a3s-toolbar__select" name="dealer" aria-label="Filter by dealer" onchange="this.form.submit()">
+			<option value="">All dealers</option>
+			{%- for d in dealer_options %}
+			<option value="{{ d.value | e }}"{% if d.value == dealer_filter %} selected{% endif %}>{{ d.label | e }} ({{ d.count }})</option>
+			{%- endfor %}
+		</select>
+		{%- endif %}
+		{%- if event_options %}
+		<select class="a3s-toolbar__select" name="event" aria-label="Filter by event" onchange="this.form.submit()">
+			<option value="">All events</option>
+			{%- for e in event_options %}
+			<option value="{{ e.value | e }}"{% if e.value == event_filter %} selected{% endif %}>{{ e.label | e }} ({{ e.count }})</option>
+			{%- endfor %}
+		</select>
+		{%- endif %}
 		<button type="submit" class="a3s-btn a3s-btn--filter" aria-controls="a3s-list-search" aria-expanded="{{ 'true' if q else 'false' }}"
 		        onclick="var row = document.getElementById('a3s-list-search'); if (row.hidden) { row.hidden = false; this.setAttribute('aria-expanded', 'true'); row.querySelector('input').focus(); return false; }">
 			<span class="a3s-btn--filter__ic"><svg class="a3s-ic" aria-hidden="true"><use href="#ic-filter"></use></svg></span><span class="a3s-btn--filter__label">Search</span>
 		</button>
-		{%- if q or status %}<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/{{ collection.slug }}">Clear</a>{% endif %}
+		{%- if q or status or dealer_filter or event_filter or stage_filter %}
+		<a class="a3s-btn a3s-btn--ghost" href="{{ slug_url }}?scope={{ scope }}{% if followup_view %}&followup=1{% endif %}">Clear</a>
+		{%- endif %}
 	</div>
+	{%- if show_scope and scope == "dealers" %}
+	<p class="a3s-leads__scope-note">Customers brought in by dealers. The dealer runs each one; help where they ask.</p>
+	{%- endif %}
 	<div class="a3s-toolbar" id="a3s-list-search"{% if not q %} hidden{% endif %}>
 		<input class="a3s-toolbar__search" type="search" name="q" value="{{ q }}"
-		       placeholder="Search customers" aria-label="Search customers">
+		       placeholder="Search name, consumer number, email or phone" aria-label="Search customers">
 	</div>
 </form>
 
+{%- if followup_view %}
+{#- The lead's outreach stages, in the cadence's order and the colours the rows take: one click
+    shows that stage's customers only, a second click (or All) shows every stage again. -#}
+{%- set base = slug_url ~ "?followup=1" ~ ("&scope=" ~ scope if scope else "") ~ ("&dealer=" ~ (dealer_filter | urlencode) if dealer_filter else "") ~ ("&event=" ~ (event_filter | urlencode) if event_filter else "") ~ ("&q=" ~ (q | urlencode) if q else "") ~ ("&status=" ~ (status | urlencode) if status else "") %}
+<nav class="a3s-leads__legend{% if stage_filter %} has-filter{% endif %}" aria-label="Filter by outreach stage">
+	<a class="a3s-badge a3s-badge--stage-all" href="{{ base }}"{% if not stage_filter %} aria-current="true"{% endif %}>All</a>
+	{%- for s in stage_legend %}
+	<a class="a3s-badge a3s-badge--stage-{{ s.key }}" href="{{ base if s.label == stage_filter else base ~ '&stage=' ~ (s.label | urlencode) }}"{% if s.label == stage_filter %} aria-current="true"{% endif %}>{{ s.label | e }}<span class="a3s-leads__legend-n">{{ s.count }}</span></a>
+	{%- endfor %}
+</nav>
+{%- endif %}
+
 {% if rows %}
 <div class="a3s-card a3s-tablewrap">
-	<table class="a3s-table">
+	<table class="a3s-table{% if followup_view %} a3s-table--stages{% endif %}">
 		<thead>
 			<tr>
 				<th>Name</th>
 				<th>Customer</th>
 				<th>Category</th>
-				<th>DISCOM</th>
+				<th>{{ "Follow-up" if followup_view else "DISCOM" }}</th>
 				<th class="a3s-table__status">Status</th>
 			</tr>
 		</thead>
 		<tbody>
 			{%- for r in rows %}
-			<tr>
+			<tr{% if followup_view and r.stage_key %} class="a3s-row--stage-{{ r.stage_key }}"{% endif %}>
 				{#- ---- 1. the consumer, with its picture and number ---------------- #}
 				<td>
 					<a class="a3s-table__record" href="{{ r.route }}">
@@ -61,6 +112,9 @@
 						<span class="a3s-table__record-text">
 							<span class="a3s-table__link">{{ r.consumer_name | e }}</span>
 							{%- if r.consumer_number %}<span class="a3s-table__sub">{{ r.consumer_number | e }}</span>{% endif %}
+							{%- if r.dealer_name %}
+							<span class="a3s-table__meta"><span class="a3s-badge a3s-badge--dealer">Dealer · {{ r.dealer_name | e }}</span></span>
+							{%- endif %}
 						</span>
 					</a>
 				</td>
@@ -102,14 +156,29 @@
 					</div>
 				</td>
 
-				{#- ---- 4. the licensee and the section that serves the roof -------- #}
+				{#- ---- 4. the licensee and the section that serves the roof - or, in the
+				     follow-up view, the lead's outreach stage and next follow-up ------ #}
 				<td>
+					{%- if followup_view %}
+					<div class="a3s-assigncell">
+						<span class="a3s-assigncell__line">
+							{%- if r.outreach_stage %}<span class="a3s-badge{% if r.stage_key %} a3s-badge--stage-{{ r.stage_key }}{% endif %}">{{ r.outreach_stage | e }}</span>
+							{%- else %}<span class="a3s-table__muted">No outreach stage</span>{% endif %}
+						</span>
+						<span class="a3s-assigncell__line">
+							{%- if r.next_followup %}Next follow-up <strong>{{ r.next_followup }}</strong>
+							{%- if r.followup_due %} <span class="a3s-pill--due">Due</span>{% endif %}
+							{%- else %}<span class="a3s-table__muted">No follow-up date</span>{% endif %}
+						</span>
+					</div>
+					{%- else %}
 					<div class="a3s-stack">
 						{%- if r.discom_name %}
 						<span>{{ r.discom_name | e }}</span>
 						{%- else %}<span class="a3s-table__muted">&mdash;</span>{% endif %}
 						{%- if r.section_name %}<span class="a3s-stack__line">{{ r.section_name | e }}</span>{% endif %}
 					</div>
+					{%- endif %}
 				</td>
 
 				{#- ---- 5. where it stands, and with whom -------------------------- #}
@@ -131,9 +200,9 @@
 {% else %}
 <div class="a3s-card a3s-empty">
 	<span class="a3s-empty__icon" aria-hidden="true"><svg class="a3s-ic a3s-ic--lg"><use href="#ic-{{ collection.icon }}"></use></svg></span>
-	{%- if q or status %}
-	<h3 class="a3s-empty__title">No matches</h3>
-	<p class="a3s-empty__text">Nothing matches that search. <a href="/a3solaportal/{{ collection.slug }}">Clear it</a> to see everything.</p>
+	{%- if q or status or scope or dealer_filter or event_filter or stage_filter %}
+	<h3 class="a3s-empty__title">No customers match</h3>
+	<p class="a3s-empty__text">Nothing matches those filters. <a href="/a3solaportal/{{ collection.slug }}{% if followup_view %}?followup=1{% endif %}">Clear the filters</a> to see every customer.</p>
 	{%- else %}
 	<h3 class="a3s-empty__title">No customers yet</h3>
 	<p class="a3s-empty__text">Create the first one and it will appear here.</p>
