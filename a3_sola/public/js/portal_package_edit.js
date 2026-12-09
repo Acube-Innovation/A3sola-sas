@@ -74,7 +74,8 @@
 		optional_add_ons: [["item_group", "item_code"], ["item"], ["rate", "qty", "amount"]],
 		material_bom: sheetRowLayout, structure_boms: sheetRowLayout, expenses: sheetRowLayout,
 		/* What the row is built from down the left, half the width; its price on the right. */
-		pricing_options: [["panel", "margin_type", "margin", "margin_percent"], ["battery", "cap_applicable", "cap_amount"], ["inverter", "cost"]]
+		pricing_options: [["panel", "margin_type", "margin", "margin_percent"], ["battery", "cap_applicable", "cap_amount"], ["inverter", "cost"],
+			["single_line_diagram"]]
 	};
 	/* A pricing row's lines: three fields at half, a quarter and a quarter; two at half each. */
 	var LINE_WIDTHS = { pricing_options: { 3: "a3s-pkg__line--half-quarters", 2: "a3s-pkg__line--halves" } };
@@ -453,6 +454,20 @@
 			return '<div class="a3s-field"><span class="a3s-pkg__rolabel">' + esc(col.label) + '</span><p class="a3s-pkg__ro" data-ro="' + esc(col.fieldname) + '">' +
 				(shown === "" || shown == null ? '<span class="a3s-table__muted">Not set</span>' : esc(shown)) + "</p>" + hint + "</div>";
 		}
+		/* A file (a pricing option's single line diagram): uploads as soon as it is chosen
+		   (uploadFile); the hidden input carries its URL, the link opens what is there. */
+		if (col.type === "Attach") {
+			var fileName = value ? decodeURIComponent(String(value).split("/").pop()) : "";
+			return '<div class="a3s-field a3s-field--wide" data-attach>' + label +
+				'<div class="a3s-pkg__file"><a href="' + esc(value || "#") + '" target="_blank" rel="noopener" data-attach-link' + (value ? "" : " hidden") + ">" +
+				icon("doc") + "<span>" + esc(fileName) + "</span></a>" +
+				'<span class="a3s-table__muted" data-attach-none' + (value ? " hidden" : "") + ">No file yet</span>" +
+				'<input type="hidden"' + name + ' value="' + esc(value || "") + '" data-attach-value>' +
+				'<label class="a3s-btn a3s-btn--secondary a3s-btn--sm">' + icon("upload") + "<span>" + (value ? "Replace" : "Upload") + "</span>" +
+				'<input type="file" accept="application/pdf,image/png,image/jpeg" hidden data-attach-file></label>' +
+				'<button type="button" class="a3s-btn a3s-btn--ghost a3s-btn--sm" data-attach-clear' + (value ? "" : " hidden") + ">Remove</button>" +
+				'<span class="a3s-field__hint" data-attach-status></span></div>' + hint + "</div>";
+		}
 		if (col.type === "Check") {
 			return '<label class="a3s-check"><input type="checkbox"' + name + (value ? " checked" : "") + "><span>" + esc(col.label) + "</span></label>";
 		}
@@ -478,6 +493,39 @@
 		}
 		var type = isNum(col.type) ? ' type="number" step="' + (col.type === "Int" ? "1" : "any") + '" inputmode="decimal"' : "";
 		return '<div class="a3s-field">' + label + "<input" + type + name + (opts.disabled ? " disabled" : "") + ' value="' + esc(value == null ? "" : value) + '">' + hint + "</div>";
+	}
+	/* A row's file field (input, Attach): the box shows the file the hidden input names. */
+	function showFile(box, url, name) {
+		var link = box.querySelector("[data-attach-link]");
+		box.querySelector("[data-attach-value]").value = url || "";
+		link.hidden = !url;
+		link.href = url || "#";
+		link.querySelector("span").textContent = name || (url ? decodeURIComponent(url.split("/").pop()) : "");
+		box.querySelector("[data-attach-none]").hidden = !!url;
+		box.querySelector("[data-attach-clear]").hidden = !url;
+		box.querySelector("[data-attach-file]").parentNode.querySelector("span").textContent = url ? "Replace" : "Upload";
+	}
+	function uploadFile(box, picker, draft) {
+		var chosen = picker.files && picker.files[0], status = box.querySelector("[data-attach-status]");
+		if (!chosen) return;
+		var field = box.querySelector("[data-attach-value]").name;
+		status.textContent = "Uploading…";
+		var body = new FormData();
+		body.append("file", chosen);
+		if (pkg.name) body.append("name", pkg.name);
+		fetch("/api/method/" + API + "upload_file", {
+			method: "POST", credentials: "same-origin", headers: { "X-Frappe-CSRF-Token": csrf, "Accept": "application/json" }, body: body
+		}).then(function (r) {
+			return r.json().catch(function () { return {}; }).then(function (b) {
+				if (!r.ok || !b.message) throw new Error(serverMessage(b) || "The upload did not go through. Try again.");
+				return b.message;
+			});
+		}).then(function (f) {
+			draft[field] = f.file_url;
+			showFile(box, f.file_url, f.file_name);
+			status.textContent = "";
+		}).catch(function (err) { status.textContent = err.message; })
+			.then(function () { picker.value = ""; });
 	}
 	function readValue(el, col) {
 		if (col.type === "Check") return el.checked ? 1 : 0;
@@ -833,8 +881,17 @@
 		var REPAINT = { inverter_make: 1, inverter_phase: 1, battery_variant: 1, system_type: 1, margin_type: 1, cap_applicable: 1 };
 		/* The fields an Item's make and capacity fill, by table. */
 		var ITEM_SPECS = { modules: ["module_make", "module_wattage"], inverters: ["inverter_make", "inverter_capacity_kw"] };
+		m.body.addEventListener("click", function (e) {
+			var clear = e.target.closest("[data-attach-clear]");
+			if (!clear) return;
+			var box = clear.closest("[data-attach]");
+			draft[box.querySelector("[data-attach-value]").name] = "";
+			showFile(box, "");
+		});
 		m.body.addEventListener("change", function (e) {
 			var el = e.target;
+			/* A file chosen for the row: uploaded now, its URL kept in the row. */
+			if (el.hasAttribute("data-attach-file")) { uploadFile(el.closest("[data-attach]"), el, draft); return; }
 			/* Item, Bundle or BOM: the Item's choices follow; one of the other kind is let go. */
 			if (el.name === "a3s-row-kind") {
 				kind = el.value;

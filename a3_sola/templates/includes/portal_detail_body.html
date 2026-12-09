@@ -9,6 +9,7 @@
 	<div class="a3s-detail__actions">
 		{%- if head_actions_template %}{% include head_actions_template %}{% endif %}
 		{%- include "templates/includes/portal_claim_button.html" %}
+		{%- include "templates/includes/portal_task_reopen.html" %}
 		{%- if pdf_route %}
 		{#- The same PDF, opened in the browser to read rather than saved. -#}
 		<a class="a3s-square-btn" href="{{ pdf_route }}&view=1" target="_blank" rel="noopener" title="View PDF" aria-label="View PDF">

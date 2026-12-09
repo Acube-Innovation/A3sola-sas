@@ -1,5 +1,14 @@
 {% extends "templates/portal_shell.html" %}
 {% block portal_content %}
+{%- if reopen %}
+{#- A completed task, for an admin or a manager: put it back to change it. -#}
+<div class="a3s-notice a3s-reopen-note">
+	<p><b>This task is completed.</b> Reopen it to make changes; complete it again when you are done.</p>
+	{%- include "templates/includes/portal_task_reopen.html" %}
+</div>
+<style>.a3s-reopen-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; max-width: none; }
+.a3s-reopen-note p { margin: 0; }</style>
+{%- endif %}
 {%- if payment %}
 {#- A payment task (api/payment_tasks): was the payment received, its receipt, then Accounts'
     confirmation. Drawn by portal_payment_task.js from the same state the server returns. -#}

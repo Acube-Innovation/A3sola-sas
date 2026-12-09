@@ -30,6 +30,8 @@ def get_context(context):
 	require_login(f"{project}/tasks/{code}")
 	if not partner_scope.may_open_task(name, code):
 		frappe.throw(frappe._("This task is not yours to open."), frappe.PermissionError)
+	# A completed task done on this page: an admin or manager may reopen it (api/tasks).
+	context.reopen = tasks.reopen_offer(name, code)
 	if payment_tasks.is_payment_task(code):
 		return _payment(context, name, code, project)
 	if design_freeze.is_design_task(code):

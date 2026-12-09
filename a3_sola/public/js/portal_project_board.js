@@ -81,6 +81,7 @@
 			code: button.dataset.code, name: button.dataset.name, status: button.dataset.status, url: button.dataset.url,
 			assignees: (button.dataset.assignees || "").split(",").filter(Boolean),
 			assigneeNames: button.dataset.assigneeNames || "", canComplete: button.dataset.canComplete === "1",
+			canReopen: button.dataset.canReopen === "1",
 			locked: button.dataset.locked === "1", lockReason: button.dataset.lockReason || "",
 		};
 		var items = [
@@ -96,6 +97,8 @@
 				: task.status === "Completed" ? action("skip", "skip", "Skip", { disabled: true, title: "A completed task is not skipped" })
 				: action("skip", "skip", "Skip"),
 		];
+		/* A completed task back to In Progress, to be changed: an admin's or a manager's. */
+		if (task.canReopen) items.push(action("reopen", "undo", "Reopen"));
 		var el = document.createElement("li");
 		el.className = "a3s-taskacts";
 		el.id = "a3s-taskacts-" + task.code;
@@ -115,6 +118,7 @@
 			else if (act.dataset.act === "complete") askComplete(task);
 			else if (act.dataset.act === "skip") askSkip(task);
 			else if (act.dataset.act === "unskip") askUnskip(task);
+			else if (act.dataset.act === "reopen") window.a3sReopenTask(installation, task.code, task.name);
 		});
 		var first = el.querySelector("a, button");
 		if (first) first.focus({ preventScroll: true });

@@ -16,7 +16,8 @@
   "cap_applicable",
   "cap_amount",
   "cost",
-  "is_default"
+  "is_default",
+  "single_line_diagram"
  ],
  "fields": [
   {
@@ -102,11 +103,17 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Default"
+  },
+  {
+   "description": "The single line diagram drawn for this option: a PDF or a picture. A project sold on this option uses it in its Design Freeze until one is uploaded there.",
+   "fieldname": "single_line_diagram",
+   "fieldtype": "Attach",
+   "label": "Single Line Diagram"
   }
  ],
  "istable": 1,
  "links": [],
- "modified": "2026-11-12 19:30:00.000000",
+ "modified": "2026-12-09 17:30:00.000000",
  "modified_by": "Administrator",
  "module": "Solar CRM",
  "name": "Solar Package Pricing Option",
