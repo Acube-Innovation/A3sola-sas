@@ -167,13 +167,18 @@ class StatutoryFeePayment(Document):
 	def stamp_task(self):
 		"""Which task this payment is, and the window it opens. Derived, not chosen."""
 		from a3_sola.api.tasks import FEE_TASKS
-		from a3_sola.api.settings import get_int
 
 		self.task_code = FEE_TASKS.get(self.fee_type)
 		if not self.assigned_by:
 			self.assigned_by = frappe.session.user
 		if self.fee_type == "Application Fee" and self.payment_date:
-			self.form2_due_date = frappe.utils.add_days(self.payment_date, get_int("form2_window_days") or 30)
+			# The day Form 1 lapses (api/form_validity): a month from the feasibility report, or
+			# from this payment where its date is not on file yet.
+			from a3_sola.api import form_validity
+
+			form = form_validity.FORMS[0]
+			start = form_validity.form1_starts_on(self.solar_installation) if self.get("solar_installation") else None
+			self.form2_due_date = frappe.utils.add_months(start or self.payment_date, form_validity.months_of(form))
 		else:
 			self.form2_due_date = None
 

@@ -17,14 +17,16 @@ class StatutoryFeeSchedule(Document):
 		self.validate_net_meter_rows()
 
 	def validate_no_overlap(self):
-		"""Two active schedules covering the same DISCOM and date would make the fee ambiguous."""
+		"""Two active schedules covering the same DISCOM and date would make the fee ambiguous.
+
+		Schedules are shared by every company (the DISCOM sets the fees), so this is checked
+		across the site."""
 		if not self.is_active:
 			return
 		others = frappe.get_all(
 			"Statutory Fee Schedule",
 			filters={
 				"discom": self.discom,
-				"company": self.company,
 				"is_active": 1,
 				"name": ["!=", self.name],
 			},

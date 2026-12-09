@@ -46,7 +46,9 @@
 			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-doc"></use></svg><span>Refresh PDF</span>
 		</button>
 		{%- endif %}
+		{%- if can_revise %}
 		<button type="button" class="a3s-btn a3s-btn--ghost" data-act="revise">Revise</button>
+		{%- endif %}
 		{%- else %}
 		<button type="button" class="a3s-btn a3s-btn--secondary" data-act="generate">
 			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-doc"></use></svg><span>Generate PDF now</span>

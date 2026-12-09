@@ -14,7 +14,6 @@
   "effective_from",
   "effective_to",
   "is_active",
-  "company",
   "sb_2",
   "requires_dcr_modules",
   "max_eligible_capacity_kw",
@@ -77,14 +76,6 @@
    "label": "Active",
    "default": "1",
    "in_list_view": 1,
-   "in_standard_filter": 1
-  },
-  {
-   "fieldname": "company",
-   "fieldtype": "Link",
-   "label": "Company",
-   "options": "Company",
-   "reqd": 1,
    "in_standard_filter": 1
   },
   {

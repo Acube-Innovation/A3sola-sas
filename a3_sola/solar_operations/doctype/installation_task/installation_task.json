@@ -41,6 +41,7 @@
   "form1_submitted_on",
   "cb_frm1",
   "feasibility_report",
+  "feasibility_received_on",
   "sb_dsgn",
   "bom",
   "design_verified_by",
@@ -381,6 +382,12 @@
    "fieldtype": "Attach",
    "label": "Feasibility Report",
    "description": "The section's feasibility report on the Form 1 application."
+  },
+  {
+   "fieldname": "feasibility_received_on",
+   "fieldtype": "Date",
+   "label": "Feasibility Received On",
+   "description": "The date on the section's feasibility report. KSEB holds Form 1 for a month from this day: Form 2 must be submitted before it lapses, and the job is warned daily from 20 days before."
   },
   {
    "depends_on": "eval:doc.task_code=='DSGN'",

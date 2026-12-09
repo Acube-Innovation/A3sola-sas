@@ -20,6 +20,40 @@
 	{%- endfor %}
 </section>
 
+{#- jobs whose Form 1 or Form 2 is about to lapse (api/form_validity.expiring) -#}
+{%- if expiring is not none %}
+<section class="a3s-card a3s-expiring" aria-label="Forms expiring">
+	<div class="a3s-expiring__head">
+		<span class="a3s-dash-stat__icon a3s-dash-stat__icon--amber" aria-hidden="true"><svg class="a3s-ic a3s-ic--lg"><use href="#ic-alert"></use></svg></span>
+		<div>
+			<h3 class="a3s-expiring__title">Forms expiring</h3>
+			<p class="a3s-expiring__note">Form 1 lasts a month from the feasibility report, Form 2 six months from its submission. Submit the next form before the date.</p>
+		</div>
+		<span class="a3s-badge a3s-expiring__count">{{ expiring | length }}</span>
+	</div>
+	{%- if expiring %}
+	<div class="a3s-table-wrap">
+	<table class="a3s-table a3s-expiring__table">
+		<thead><tr><th scope="col">Job</th><th scope="col">Form</th><th scope="col">Valid until</th><th scope="col">Days left</th><th scope="col">Next</th></tr></thead>
+		<tbody>
+		{%- for r in expiring %}
+		<tr>
+			<td><a href="{{ r.url | e }}">{{ r.customer | e }}</a><span class="a3s-expiring__job">{{ r.installation | e }}</span></td>
+			<td>{{ r.form }}</td>
+			<td>{{ frappe.utils.formatdate(r.due) }}</td>
+			<td><span class="a3s-expiring__days{% if r.urgent %} is-urgent{% endif %}">{{ r.days if r.days >= 0 else "Lapsed" }}</span></td>
+			<td>Submit {{ r.next }}</td>
+		</tr>
+		{%- endfor %}
+		</tbody>
+	</table>
+	</div>
+	{%- else %}
+	<p class="a3s-work__empty">No Form 1 or Form 2 is close to expiring.</p>
+	{%- endif %}
+</section>
+{%- endif %}
+
 {#- the work itself: Pending, Today, Upcoming (api/my_work.py) -#}
 <section class="a3s-work" aria-label="{{ 'Team work' if scope == 'team' else 'My work' }}">
 	<div class="a3s-work__head">

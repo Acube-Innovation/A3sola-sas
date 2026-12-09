@@ -31,9 +31,10 @@ class TestForm1Payment(FrappeTestCase):
 		_doc, groups = collections.task_form_groups("fee-payments", dict(target["route_options"]))
 		return {f["fieldname"]: f for g in groups for s in g["sections"] for f in s["fields"]}
 
-	def test_the_form_asks_only_paid_who_paid_and_remark(self):
+	def test_the_form_asks_only_paid_when_who_paid_and_remark(self):
 		fields = self.form()
-		self.assertEqual(list(fields), ["payment_completed", "paid_by", "remarks"])
+		self.assertEqual(list(fields), ["payment_completed", "payment_date", "paid_by", "remarks"])
+		self.assertEqual((fields["payment_date"]["value"], fields["payment_date"]["show_when"]), (today(), "payment_completed"))
 		self.assertEqual(fields["paid_by"]["options"], ["Company", "Customer", "I paid - Claim Reimbursement"])
 		self.assertEqual((fields["paid_by"]["value"], fields["paid_by"]["show_when"]), ("Company", "payment_completed"))
 
@@ -50,6 +51,10 @@ class TestForm1Payment(FrappeTestCase):
 		self.assertEqual((doc.docstatus, doc.paid_by, doc.claim_reimbursement), (1, "Customer Directly", 0))
 		self.assertEqual(doc.reimbursement_status, "Not Applicable")
 		self.assertFalse(doc.reimbursement)
+
+	def test_the_date_of_payment_is_the_one_entered(self):
+		doc = self.pay(payment_completed=1, paid_by="Company", payment_date=add_days(today(), -2))
+		self.assertEqual(str(doc.payment_date), add_days(today(), -2))
 
 	def test_payment_completed_completes_the_task(self):
 		doc = self.pay(payment_completed=1, paid_by="Company", remarks="Paid at the section office")

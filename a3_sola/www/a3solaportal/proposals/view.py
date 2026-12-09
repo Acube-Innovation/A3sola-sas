@@ -109,6 +109,9 @@ def get_context(context):
 		for step in context.chain_steps or [] if step.get("key") != "quotation" or context.quotation]
 	context.can_quote = bool(not context.quotation and context.versions
 		and frappe.has_permission("Quotation", "create"))
+	# Revise once a quotation has been raised from the proposal, of any version: before that
+	# there is nothing quoted to revise.
+	context.can_revise = bool(frappe.db.exists("Quotation", {"solar_proposal": doc.name, "docstatus": ["<", 2]}))
 	# The version history, then the Design Comparison of the proposal's estimates: by version,
 	# against Version 1's estimate, each option saying which version it is in.
 	context.extra_template = "templates/includes/portal_proposal_extra.html"

@@ -4,8 +4,9 @@
     by portal_proposal.js. -#}
 {%- if can_write %}
 <div class="a3s-proposal-next" data-proposal-actions data-name="{{ record.name | e }}">
-	{%- if version_out %}
-	{#- Its PDF is what the client has: a change is a new version, never a re-render. -#}
+	{%- if version_out and can_revise %}
+	{#- Its PDF is what the client has: a change is a new version, never a re-render. Offered once
+	    a quotation has been raised from the proposal. -#}
 	<button type="button" class="a3s-btn a3s-btn--primary a3s-btn--block" data-act="revise">
 		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-pen"></use></svg>
 		<span>Revise proposal</span>

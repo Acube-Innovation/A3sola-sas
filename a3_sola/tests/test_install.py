@@ -26,6 +26,11 @@ SEEDED = [
 ]
 
 
+def _of(doctype, company):
+	"""Count filters: the company's own records, or every record of a master shared by all."""
+	return {"company": company} if frappe.get_meta(doctype).has_field("company") else {}
+
+
 class TestSeeding(FrappeTestCase):
 	def company(self):
 		return install.default_company()
@@ -33,14 +38,14 @@ class TestSeeding(FrappeTestCase):
 	def test_every_master_is_seeded_for_the_default_company(self):
 		company = self.company()
 		for doctype, expected in SEEDED:
-			actual = frappe.db.count(doctype, {"company": company})
+			actual = frappe.db.count(doctype, _of(doctype, company))
 			self.assertEqual(actual, expected, f"{doctype}: expected {expected}, found {actual}")
 
 	def test_seeding_is_idempotent(self):
 		company = self.company()
-		before = {dt: frappe.db.count(dt, {"company": company}) for dt, _ in SEEDED}
+		before = {dt: frappe.db.count(dt, _of(dt, company)) for dt, _ in SEEDED}
 		install.seed_masters(company)
-		after = {dt: frappe.db.count(dt, {"company": company}) for dt, _ in SEEDED}
+		after = {dt: frappe.db.count(dt, _of(dt, company)) for dt, _ in SEEDED}
 		self.assertEqual(before, after, "re-seeding created duplicates")
 
 	def test_settings_singleton_is_the_only_one(self):

@@ -132,7 +132,10 @@
   "document_footer_text",
   "stamp_paper_note",
   "sb_tasks",
-  "form2_window_days",
+  "form1_validity_months",
+  "form1_alert_days",
+  "form2_validity_months",
+  "form2_alert_days",
   "default_task_due_days",
   "min_geotagged_photos",
   "kyc_itr_threshold_amount",
@@ -1214,11 +1217,32 @@
    "label": "Tasks"
   },
   {
-   "default": "30",
-   "description": "Days after the Form 1 fee is paid within which Form 2 must be submitted. Sets the Form 2 Submission (FRM2) task's due date.",
-   "fieldname": "form2_window_days",
+   "default": "1",
+   "description": "How long KSEB holds Form 1, from the date of the section's feasibility report (Feasibility Received On, on the Form 1 task). Form 2 must be submitted before it lapses.",
+   "fieldname": "form1_validity_months",
    "fieldtype": "Int",
-   "label": "Form 2 Window (Days)"
+   "label": "Form 1 Validity (Months)"
+  },
+  {
+   "default": "20",
+   "description": "Days before Form 1 lapses from which the job's people are warned every day: a to-do in My work, an email, a banner on the job and the dashboard's Forms expiring card.",
+   "fieldname": "form1_alert_days",
+   "fieldtype": "Int",
+   "label": "Form 1 Warning From (Days Left)"
+  },
+  {
+   "default": "6",
+   "description": "How long KSEB holds Form 2, from the day it is submitted. Form 3 must be submitted before it lapses.",
+   "fieldname": "form2_validity_months",
+   "fieldtype": "Int",
+   "label": "Form 2 Validity (Months)"
+  },
+  {
+   "default": "30",
+   "description": "Days before Form 2 lapses from which the job's people are warned every day.",
+   "fieldname": "form2_alert_days",
+   "fieldtype": "Int",
+   "label": "Form 2 Warning From (Days Left)"
   },
   {
    "default": "3",

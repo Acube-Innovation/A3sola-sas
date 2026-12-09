@@ -15,7 +15,6 @@
   "rule_type",
   "threshold_kw",
   "required_connection_type",
-  "company",
   "sb_2",
   "notified_on",
   "effective_from",
@@ -92,14 +91,6 @@
    "label": "Required Connection Type",
    "options": "Single Phase\nThree Phase",
    "depends_on": "eval:doc.rule_type=='Phase Requirement'"
-  },
-  {
-   "fieldname": "company",
-   "fieldtype": "Link",
-   "label": "Company",
-   "options": "Company",
-   "reqd": 1,
-   "in_standard_filter": 1
   },
   {
    "fieldname": "sb_2",

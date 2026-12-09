@@ -105,9 +105,13 @@ def _task_of(todo):
 		return None
 	from a3_sola.api import payment_followup
 
-	if strip_html(todo.description or "").strip().startswith(payment_followup.TODO_TEXT):
+	text = strip_html(todo.description or "").strip()
+	if text.startswith(payment_followup.TODO_TEXT):
 		return payment_followup.TASK
-	return None
+	# A form about to lapse (api/form_validity) opens the next form's task.
+	from a3_sola.api.form_validity import task_for_todo
+
+	return task_for_todo(text)
 
 
 def assignments(user, team=False):

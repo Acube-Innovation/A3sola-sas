@@ -1,0 +1,9 @@
+{#- How long the job's Form 1 or Form 2 has left before KSEB lets it lapse
+    (api/form_validity.banners): amber inside the warning window, red in its last week. -#}
+{%- if form_validity %}
+<div class="a3s-validity" role="status">
+	{%- for b in form_validity %}
+	<p class="a3s-notice a3s-notice--{{ b.tone }}"><strong>Form validity:</strong> {{ b.text | e }}</p>
+	{%- endfor %}
+</div>
+{%- endif %}

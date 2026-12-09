@@ -15,10 +15,12 @@ def name_of(doctype, title_field, value, company=None):
 	"""Resolve a master by title, scoped to a company.
 
 	Defaults to the site's own company so a second tenant created by the isolation tests
-	cannot shadow the first one's masters.
+	cannot shadow the first one's masters. A master shared by every company (the tariff,
+	the subsidy scheme) carries no company, and `company` is ignored for it.
 	"""
 	filters = {title_field: value}
-	filters["company"] = company or default_company()
+	if frappe.get_meta(doctype).has_field("company"):
+		filters["company"] = company or default_company()
 	return frappe.db.get_value(doctype, filters, "name")
 
 

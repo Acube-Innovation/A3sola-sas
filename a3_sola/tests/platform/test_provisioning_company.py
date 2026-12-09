@@ -143,8 +143,10 @@ class TestSeededMasters(CompanyProvisioningTestCase):
 			("Component Make", "no makes, so no warranty terms"),
 		)
 		for doctype, why in required:
+			# A master shared by every company (DISCOM, the tariff, the scheme) carries none.
+			shared = not frappe.get_meta(doctype).has_field("company")
 			self.assertTrue(
-				frappe.db.exists(doctype, {"company": company}),
+				frappe.db.exists(doctype, {} if shared else {"company": company}),
 				f"{tenant.tenant_code} has {why}",
 			)
 		# The task template is the one every company shares; it must resolve for the new one.
@@ -157,8 +159,8 @@ class TestSeededMasters(CompanyProvisioningTestCase):
 	def test_every_seeded_master_carries_the_new_company(self):
 		_job, tenant = self.provision()
 		company = tenant.company
-		# DISCOM is not here: one record serves every company, so it carries none.
-		for doctype in ("Roof Type", "Solar Package", "Electricity Tariff"):
+		# DISCOM and the tariff are not here: one record serves every company, so they carry none.
+		for doctype in ("Roof Type", "Solar Package", "Component Make"):
 			rows = frappe.get_all(doctype, filters={"company": company}, pluck="name")
 			self.assertTrue(rows, f"{doctype} seeded nothing for {company}")
 			for name in rows:

@@ -47,7 +47,9 @@ def resolve_schedule(discom, on_date=None, company=None):
 		"is_active": 1,
 		"effective_from": ["<=", on_date],
 	}
-	if company:
+	# Schedules are shared by every company: the DISCOM sets its fees, not the installer.
+	# `company` still narrows on a site whose schedules carry one.
+	if company and frappe.get_meta("Statutory Fee Schedule").has_field("company"):
 		filters["company"] = company
 
 	rows = frappe.get_all(

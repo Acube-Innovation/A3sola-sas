@@ -31,7 +31,6 @@ def daily_escalation():
 			"refunds": _chase_refunds(company),
 			"loans": _chase_loan_disbursements(company),
 			"claims": _chase_subsidy_claims(company),
-			"form2_windows": _remind_form2_windows(company),
 		}
 	frappe.logger("a3_sola").info({"event": "daily_escalation", "summary": summary})
 	return summary
@@ -123,42 +122,6 @@ def _escalate_stage_breaches(company):
 				priority="High",
 			)
 			raised += 1
-	return raised
-
-
-def _remind_form2_windows(company):
-	"""Form 2 is due thirty days after the Form 1 payment; remind before the window shuts."""
-	raised = 0
-	horizon = add_days(today(), _reminder_window())
-	for job in frappe.get_all(
-		"Solar Installation",
-		filters={"company": company, "docstatus": 1, "status": ["not in", ["Closed", "Cancelled"]],
-		         "form2_due_on": ["<=", horizon]},
-		fields=["name", "form2_due_on", "project_manager"],
-	):
-		row = frappe.db.get_value(
-			"Installation Stage Log",
-			{"parent": job.name, "parenttype": "Solar Installation", "stage_code": "FRM2"},
-			["status", "assigned_to"],
-			as_dict=True,
-		)
-		if not row or row.status in ("Completed", "Skipped"):
-			continue
-		marker = f"[FORM2:{job.name}]"
-		if _todo_exists("Solar Installation", job.name, marker):
-			continue
-		days = (getdate(job.form2_due_on) - getdate(today())).days
-		when = _("is due in {0} day(s)").format(days) if days >= 0 else _("was due {0} day(s) ago").format(-days)
-		_raise_todo(
-			row.assigned_to or job.project_manager,
-			"Solar Installation",
-			job.name,
-			_("{0} The Form 2 submission {1}, on {2}.").format(
-				marker, when, frappe.utils.formatdate(job.form2_due_on)
-			),
-			priority="High" if days <= 0 else "Medium",
-		)
-		raised += 1
 	return raised
 
 
