@@ -54,7 +54,10 @@ ITEM_TEXT = {
 EXACT_GROUP = {"kseb_expenses", "mounting_expenses", "installation_expenses"}
 ITEM_GROUPS = ("Modules", "Inverters", "Batteries", "Meters", "Mounting Structures", "Cables and BOS",
 	"Optional Add-ons", "KSEB Expenses", "Mounting Structure Expenses", "Installation Expenses")
-FIELD_TYPES = {"Data", "Select", "Link", "Float", "Int", "Currency", "Percent", "Check", "Small Text", "Text"}
+FIELD_TYPES = {"Data", "Select", "Link", "Float", "Int", "Currency", "Percent", "Check", "Small Text", "Text", "Attach"}
+# A file a package row carries (a pricing option's single line diagram): a PDF or a picture, up to 10MB.
+FILE_TYPES = {"application/pdf", "image/png", "image/jpeg"}
+MAX_FILE_BYTES = 10 * 1024 * 1024
 ITEM_LIMIT = 3000
 
 
@@ -466,7 +469,42 @@ def save_package(data):
 		if meta.get_field(fieldname) and meta.get_field(fieldname).fieldtype == "Table":
 			_merge_rows(doc, fieldname, rows)
 	doc.save()
+	_attach_files(doc)
 	return package(doc.name)
+
+
+def _attach_files(doc):
+	"""A row's file uploaded before the package had a name (upload_file) is attached to it once
+	saved, so whoever may read the package may open it."""
+	urls = {row.get(df.fieldname) for fieldname in _table_fields()
+		for df in frappe.get_meta(frappe.get_meta(DOCTYPE).get_field(fieldname).options).fields if df.fieldtype == "Attach"
+		for row in doc.get(fieldname) or [] if row.get(df.fieldname)}
+	for url in urls:
+		for name in frappe.get_all("File", filters={"file_url": url, "attached_to_name": ["is", "not set"], "owner": frappe.session.user},
+				pluck="name"):
+			frappe.db.set_value("File", name, {"attached_to_doctype": DOCTYPE, "attached_to_name": doc.name})
+
+
+@frappe.whitelist(methods=["POST"])
+def upload_file(name=None):
+	"""Store a file for a package row - a pricing option's single line diagram - and return its
+	URL for the row to carry. Private; attached to the package when it has a name, else when it
+	is saved (_attach_files)."""
+	require_admin()
+	if name:
+		_own(name, "write")
+	upload = (frappe.request.files or {}).get("file") if frappe.request else None
+	if not upload:
+		frappe.throw(_("No file was sent."), frappe.ValidationError)
+	content = upload.stream.read()
+	if len(content) > MAX_FILE_BYTES:
+		frappe.throw(_("That file is larger than 10MB."), frappe.ValidationError)
+	if (upload.content_type or "").split(";")[0] not in FILE_TYPES:
+		frappe.throw(_("Choose a PDF, or a PNG or JPEG image."), frappe.ValidationError)
+	doc = frappe.get_doc({"doctype": "File", "file_name": upload.filename, "content": content, "is_private": 1,
+		"attached_to_doctype": DOCTYPE if name else None, "attached_to_name": name or None})
+	doc.insert(ignore_permissions=True)
+	return {"file_url": doc.file_url, "file_name": doc.file_name}
 
 
 # ------------------------------------------------------------------ Item, BOM, status

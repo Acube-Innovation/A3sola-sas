@@ -60,15 +60,55 @@ SLD = "Approved single line diagram"
 
 
 def sld_for(inst):
-	"""(url, register row) of the job's single line diagram: the Design Freeze's - filed on
-	its page, or under the task's documents - else one attached on the old design task."""
+	"""(url, register row) of the job's single line diagram (sld_source)."""
+	url, row, _from_option = sld_source(inst)
+	return url, row
+
+
+def sld_source(inst):
+	"""(url, register row, from the package) of the job's single line diagram: the Design
+	Freeze's - filed on its page, or under the task's documents - else one attached on the old
+	design task, else the one drawn for the package option it was sold on (option_sld)."""
 	rows = [d for d in inst.get("documents") or [] if d.stage_code == "DSGN" and "single line diagram" in (d.document_name or "").lower()]
+	row = rows[0].name if rows else None
 	filed = next((d for d in reversed(rows) if d.attachment), None)
 	if filed:
-		return filed.attachment, filed.name
+		return filed.attachment, filed.name, False
 	old = frappe.db.get_value("Installation Task", {"solar_installation": inst.name, "task_code": "DSGN",
 		"sld_attachment": ["is", "set"]}, "sld_attachment", order_by="creation desc")
-	return old, rows[0].name if rows else None
+	if old:
+		return old, row, False
+	url = option_sld(inst)
+	return url, row, bool(url)
+
+
+def option_sld(inst):
+	"""The single line diagram on the package Pricing Option the job was sold on: the one its
+	design estimate's option names (pricing_option), else the one its panel and inverter match
+	(record_pricing_option), else the package's only one. None when there is none."""
+	from a3_sola.api.design_freeze import _estimate
+
+	est = _estimate(inst)
+	if not est:
+		return None
+	sizing = [r for r in est.get("sizing_options") or [] if r.get("solar_package")]
+	row = next((r for r in sizing if r.is_recommended), sizing[0] if sizing else None)
+	package = (row and row.solar_package) or est.get("solar_package") or inst.get("solar_package")
+	if not package or not frappe.db.exists("Solar Package", package):
+		return None
+	option = row and row.get("pricing_option")
+	if not option and row:
+		try:
+			probe = frappe._dict(row.as_dict())
+			est.record_pricing_option(probe)
+			option = probe.get("pricing_option")
+		except Exception:
+			option = None
+	options = frappe.get_all("Solar Package Pricing Option", filters={"parent": package, "parenttype": "Solar Package"},
+		fields=["name", "single_line_diagram"])
+	if not option and len(options) == 1:
+		option = options[0].name
+	return next((o.single_line_diagram for o in options if o.name == option), None) or None
 
 
 def _contractor(name):

@@ -4276,6 +4276,11 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 .a3s-pkg__tick { color: #1a7f2e; }
 .a3s-pkg__rolabel { display: block; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.35rem; }
 .a3s-pkg__ro { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.75rem; background: var(--color-bg); font-size: 0.9375rem; overflow-wrap: anywhere; }
+/* A row's file (a pricing option's single line diagram): its link, then Upload or Replace and Remove. */
+.a3s-pkg__file { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0.8rem; border-radius: 0.75rem; background: var(--color-bg); }
+.a3s-pkg__file a { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; overflow-wrap: anywhere; }
+.a3s-pkg__file .a3s-field__hint { flex-basis: 100%; margin: 0; }
+.a3s-pkg__file .a3s-field__hint:empty { display: none; }
 /* A section of fields read across (the Package tab), row by row: a read-only field's label reads
    like the others in its row, and a tick sits level with the boxes beside it. */
 .a3s-pkg__across { gap: 1.1rem 1.5rem; align-items: start; }

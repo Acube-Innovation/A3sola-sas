@@ -100,10 +100,11 @@ def _survey(inst):
 def _sld(inst):
 	"""The single line diagram, filed under this task's documents; it goes to the electrical
 	contractor with the Installation work order (api/work_order_print)."""
-	from a3_sola.api.work_order_print import SLD, sld_for
+	from a3_sola.api.work_order_print import SLD, sld_source
 
-	url, row = sld_for(inst)
-	return {"url": url or "", "row": row or "", "name": SLD}
+	url, row, from_option = sld_source(inst)
+	# One drawn for the package option the job was sold on stands until the job's own is uploaded.
+	return {"url": url or "", "row": row or "", "name": SLD, "from_package": from_option}
 
 
 def _drawing(inst):

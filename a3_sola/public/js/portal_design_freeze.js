@@ -38,7 +38,7 @@
 		var form = new FormData();
 		form.append("file", sldPicker.files[0]);
 		form.append("installation", installation); form.append("task_code", taskCode);
-		if (state.sld && state.sld.row && !state.sld.url) form.append("row", state.sld.row);
+		if (state.sld && state.sld.row && (!state.sld.url || state.sld.from_package)) form.append("row", state.sld.row);
 		else form.append("document_name", (state.sld && state.sld.name) || "Approved single line diagram");
 		setStatus("Uploading the " + (structural ? "structure drawing" : "single line diagram") + "…");
 		fetch("/api/method/a3_sola.api.portal_tasks.upload", { method: "POST", credentials: "same-origin", body: form,
@@ -175,8 +175,11 @@
 		var sld = s.sld || {};
 		html += card(structural ? "Structure Drawing" : "Single Line Diagram", '<ul class="a3s-taskdocs"><li class="a3s-taskdocs__row"><div class="a3s-taskdocs__info">' +
 			'<p class="a3s-taskdocs__name">' + esc(sld.name) + "</p>" +
-			'<p class="a3s-taskdocs__meta"><span class="a3s-taskdocs__state is-' + (sld.url ? "uploaded" : "missing") + '">' + (sld.url ? "Uploaded" : "Missing") +
-			"</span> " + (structural ? "The structure the crew erects, for the structure BOM above." : "Sent to the electrical contractor with the Installation work order.") + "</p></div>" +
+			'<p class="a3s-taskdocs__meta"><span class="a3s-taskdocs__state is-' + (sld.url ? "uploaded" : "missing") + '">' +
+			(sld.from_package ? "From the package" : sld.url ? "Uploaded" : "Missing") + "</span> " +
+			(structural ? "The structure the crew erects, for the structure BOM above." : sld.from_package
+				? "The diagram drawn for the package option this job was sold on. Upload the job's own to replace it."
+				: "Sent to the electrical contractor with the Installation work order.") + "</p></div>" +
 			'<div class="a3s-taskdocs__actions">' +
 			(sld.url ? '<a class="a3s-btn a3s-btn--secondary a3s-btn--sm" href="' + esc(sld.url) + '" target="_blank" rel="noopener">Open</a>' : "") +
 			(s.can_edit ? '<button type="button" class="a3s-btn a3s-btn--primary a3s-btn--sm" data-act="sld">' + (sld.url ? "Replace" : "Upload") + "</button>" : "") +
