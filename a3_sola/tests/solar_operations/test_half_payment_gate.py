@@ -101,7 +101,7 @@ class TestHalfPaymentGate(FrappeTestCase):
 		stages.exempt_half_payment(self.job, "Test")
 		inst = self.inst()
 		self.assertEqual(str(inst.half_paid_on), frappe.utils.today())
-		for code in ("SPROC", "PROC", "DISP", "IWOS", "IWOI", "SUPINV", "FRM2"):
+		for code in ("SPROC", "PROC", "DISP", "IWOS", "IWOI", "SUPINV"):
 			self.assertEqual(self.status(code), "In Progress", code)
 		for code in ("SERIAL", "BAL"):
 			self.assertEqual(self.status(code), "Pending", code)
@@ -118,3 +118,18 @@ class TestHalfPaymentGate(FrappeTestCase):
 	def test_the_advance_no_longer_starts_structure_material(self):
 		self.assertNotIn("SPROC", START_ON_ADVANCE)
 		self.assertIn("SPROC", HALF_PAID_TASKS)
+
+	def test_form2_follows_the_form1_fee_before_half_is_in(self):
+		inst = self.inst()
+		self.assertLess(stages.paid_share(inst), 50)
+		self.assertNotIn("FRM2", stages.half_paid_tasks(inst))
+		self.assertNotIn("F2PAY", stages.half_paid_tasks(inst))
+		for row in inst.stages:
+			if row.stage_code == "F1PAY":
+				row.status = "Completed"
+		self.assertEqual([r.stage_code for r in stages.start_next(inst, "F1PAY")], ["FRM2"])
+		for row in inst.stages:
+			if row.stage_code == "FRM2":
+				row.status = "Completed"
+		self.assertEqual([r.stage_code for r in stages.start_next(inst, "FRM2")], ["F2PAY"])
+		self.assertEqual(stages.start_next(inst, "IWOI"), [], "the balance still waits for half")

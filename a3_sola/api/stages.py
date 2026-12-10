@@ -89,7 +89,8 @@ def stage_applies(row, context):
 	if rule == "Net Meter From DISCOM Only":
 		return context.get("net_meter_mode") == "Availed from DISCOM on Rental", _("Net meter purchased by the customer")
 	if rule == "Net Meter Purchased Only":
-		return context.get("net_meter_mode") != "Availed from DISCOM on Rental", _("Net meter availed from the DISCOM")
+		return context.get("net_meter_mode") not in ("Availed from DISCOM on Rental", "Not Installed"), _(
+			"Net meter availed from the DISCOM, or not installed")
 	return True, None
 
 
@@ -267,7 +268,9 @@ AFTER_TASK = "After another task"
 def default_trigger(code):
 	"""(trigger, after-task code) a task starts by when its template row names none: the
 	app's own rule (seed_stages)."""
-	from a3_sola.setup.seed_stages import NEXT_AT_HALF, START_AT_HALF, START_ON_ADVANCE, WITH_ORDER_IF_SELF_FUNDED
+	from a3_sola.setup.seed_stages import (
+		NEXT_AFTER_FORM1, NEXT_AT_HALF, START_AT_HALF, START_ON_ADVANCE, WITH_ORDER_IF_SELF_FUNDED,
+	)
 
 	if code in WITH_ORDER_IF_SELF_FUNDED:
 		return FIRST_OR_ORDER, None
@@ -277,6 +280,8 @@ def default_trigger(code):
 		return HALF_PAYMENT, None
 	if code in NEXT_AT_HALF:
 		return AFTER_TASK, NEXT_AT_HALF[code][0]
+	if code in NEXT_AFTER_FORM1:
+		return AFTER_TASK, NEXT_AFTER_FORM1[code][0]
 	return IN_ORDER, None
 
 
@@ -312,9 +317,21 @@ def start_rules(installation):
 
 def half_paid_tasks(installation):
 	"""The tasks held until 50% of the project value is in: those started at 50% and those
-	that follow another task."""
-	rules = start_rules(installation)
-	return rules["half"] | set(rules["next"])
+	that follow one of them, however far down the line. A task that follows one not held
+	(Form 2 after the Form 1 fee) is not held either."""
+	return _held(start_rules(installation))
+
+
+def _held(rules):
+	held, follows = set(rules["half"]), rules["next"]
+	grew = True
+	while grew:
+		grew = False
+		for code, before in follows.items():
+			if code not in held and any(b in held for b in before):
+				held.add(code)
+				grew = True
+	return held
 
 
 def plan_dates(installation):
@@ -326,7 +343,7 @@ def plan_dates(installation):
 	  (WITH_ORDER_IF_SELF_FUNDED) from the job's start, as it starts with the order;
 	- the half's work (START_AT_HALF) all from the day half was in - until then, from the
 	  day the first payment's work is planned to end;
-	- a task that follows another (NEXT_AT_HALF) from that task's planned end.
+	- a task that follows another (NEXT_AT_HALF, NEXT_AFTER_FORM1) from that task's planned end.
 
 	A skipped task takes no time and carries no dates. Actual progress moves the plan only
 	through those two payment dates; the Due column follows the real start.
@@ -358,10 +375,17 @@ def plan_dates(installation):
 		if row.stage_code in START_AT_HALF:
 			lay(row, half)
 	by_code = {r.stage_code: r for r in live}
-	for code, (before,) in NEXT_AT_HALF.items():
-		row, prior = by_code.get(code), by_code.get(before)
-		if row:
-			lay(row, getdate(prior.planned_date) if prior and prior.planned_date else half)
+	held = _held(rules)
+	# A task that follows another that itself follows one is laid after it: Form 2's fee after Form 2.
+	waiting = dict(NEXT_AT_HALF)
+	while waiting:
+		ready = [c for c, (before,) in waiting.items() if before not in waiting] or list(waiting)
+		for code in ready:
+			(before,) = waiting.pop(code)
+			row, prior = by_code.get(code), by_code.get(before)
+			if row:
+				lay(row, getdate(prior.planned_date) if prior and prior.planned_date
+					else (half if code in held else advance))
 
 
 def _append_checklist(installation, stage_code, checklist_template):
@@ -594,11 +618,13 @@ def start_at_half(installation):
 def start_next(installation, code):
 	"""Task `code` is done: each task that follows it starts today - the serials after the
 	supplier's invoice, the payment after installation after its work order - if the half is
-	in (start_rules: After another task). Returns the rows started."""
-	if not half_paid_open(installation):
-		return []
-	ready = [nxt for nxt, before in start_rules(installation)["next"].items()
+	in, or it is not held for the half: Form 2 after the Form 1 fee (start_rules: After another
+	task). Returns the rows started."""
+	rules = start_rules(installation)
+	ready = [nxt for nxt, before in rules["next"].items()
 		if code in before and all(_done(installation, b) for b in before)]
+	if ready and set(ready) & _held(rules) and not half_paid_open(installation):
+		ready = [c for c in ready if c not in _held(rules)]
 	return _start(installation, ready)
 
 

@@ -28,7 +28,18 @@ from a3_sola.api import document_evidence, task_files
 def _record(doctype, name, ptype):
 	if not (doctype and name) or not frappe.db.exists(doctype, name):
 		raise frappe.DoesNotExistError(_("That record does not exist."))
-	frappe.has_permission(doctype, ptype, name, throw=True)
+	if ptype == "write" and not _can_write(doctype, name):
+		raise frappe.PermissionError(_("You cannot change the files of this record."))
+	frappe.has_permission(doctype, "read" if ptype == "write" else ptype, name, throw=True)
+
+
+def _can_write(doctype, name):
+	# Items are edited on the portal by its admins (api/portal_catalog), not by desk Item write.
+	if doctype == "Item":
+		from a3_sola.api.portal_users import is_user_admin
+
+		return is_user_admin()
+	return bool(frappe.has_permission(doctype, "write", name))
 
 
 CONSUMER = "Solar Consumer"
@@ -292,7 +303,7 @@ def _files(doctype, name):
 	# A KYC file added on the desk carries no type of its own; its KYC row says what it is.
 	kyc = {r.attachment: r.kyc_type for r in frappe.get_all("Customer KYC Document",
 		filters={"parent": name, "parenttype": CONSUMER}, fields=["attachment", "kyc_type"])} if doctype == CONSUMER else {}
-	can_write = bool(frappe.has_permission(doctype, "write", name))
+	can_write = _can_write(doctype, name)
 	names = {r.owner for r in rows}
 	full = dict(frappe.get_all("User", filters={"name": ["in", list(names)]}, fields=["name", "full_name"], as_list=True)) if names else {}
 	return [{
@@ -306,7 +317,7 @@ def _files(doctype, name):
 @frappe.whitelist()
 def list_files(doctype, name):
 	_record(doctype, name, "read")
-	can_write = bool(frappe.has_permission(doctype, "write", name))
+	can_write = _can_write(doctype, name)
 	return {**_listing(doctype, name), "can_upload": can_write,
 		"document_types": offered_types(doctype, name), "max_file_mb": get_max_file_size() // (1024 * 1024),
 		# The types a row's Read button reads again into the form - only for someone who can save it.

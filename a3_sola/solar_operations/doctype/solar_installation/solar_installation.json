@@ -186,6 +186,7 @@
   "payment_followups",
   "sb_28",
   "net_meter_mode",
+  "solar_meter_mode",
   "kseb_application_fee",
   "kseb_registration_fee",
   "cb_29",
@@ -1391,7 +1392,17 @@
    "fieldname": "net_meter_mode",
    "fieldtype": "Select",
    "label": "Net Meter Mode",
-   "options": "Purchased by Customer\nAvailed from DISCOM on Rental"
+   "options": "Purchased by Customer\nAvailed from DISCOM on Rental\nNot Installed",
+   "allow_on_submit": 1
+  },
+  {
+   "default": "Purchased by Customer",
+   "description": "Shown on KSEBL Form 2: Solar Meter – Yes / No",
+   "fieldname": "solar_meter_mode",
+   "fieldtype": "Select",
+   "label": "Solar Meter Mode",
+   "options": "Purchased by Customer\nNot Installed",
+   "allow_on_submit": 1
   },
   {
    "fieldname": "kseb_application_fee",

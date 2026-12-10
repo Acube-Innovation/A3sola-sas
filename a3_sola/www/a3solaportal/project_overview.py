@@ -139,7 +139,6 @@ def _summary(consumer, electricity, solar, proposal):
 		{"label": "Subsidy Scheme", "ic": "shield", "value": connection.get("Subsidy Scheme")},
 		{"label": "Loan", "ic": "bank", "value": loan},
 		{"label": "Proposal", "ic": "doc", "value": proposal["name"], "route": proposal["route"], "badge": proposal["status"]},
-		{"label": "Net Cost", "ic": "wallet", "value": proposal["net_cost"]},
 	]
 
 
@@ -200,16 +199,22 @@ def _electricity_box(doc):
 	}
 
 
+def _chosen(rows):
+	"""The kit's chosen rows: the options the customer was also offered are left out."""
+	return [r for r in rows or [] if not r.get("is_option")]
+
+
 def _solar_box(doc):
-	if doc.panels:
-		panel = doc.panels[0]
-		count = sum(cint(r.nos) for r in doc.panels) or doc.module_count
+	panels, inverters = _chosen(doc.panels), _chosen(doc.inverters)
+	if panels:
+		panel = panels[0]
+		count = sum(cint(r.nos) for r in panels) or doc.module_count
 		modules = _component_line(count, panel.panel_capacity_wp, "Wp", panel.panel_make)
 	else:
 		modules = _component_line(doc.module_count, doc.module_wattage, "Wp", doc.module_make)
-	if doc.inverters:
-		inverter = doc.inverters[0]
-		count = sum(cint(r.nos) for r in doc.inverters) or 1
+	if inverters:
+		inverter = inverters[0]
+		count = sum(cint(r.nos) for r in inverters) or 1
 		inverters = _component_line(count, inverter.inverter_capacity_kw, "kW", inverter.inverter_make)
 	else:
 		inverters = _component_line(1 if doc.inverter_make else 0, doc.inverter_capacity_kw, "kW", doc.inverter_make)
@@ -265,7 +270,6 @@ def _proposal_box(doc):
 			("Project Cost", money(doc.estimate_project_cost)),
 			("Subsidy", money(doc.estimate_subsidy)),
 		],
-		"net_cost": money(doc.estimate_net_cost),
 		# The job's own Financed (the lead's answer as quoted, editable on the project), not
 		# the lead's first answer.
 		"loan": "Yes" if doc.is_financed else ("No" if doc.loan_required or doc.quotation else ""),
