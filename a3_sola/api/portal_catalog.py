@@ -144,7 +144,8 @@ def items():
 	# A company with its own catalogue: its own Items, not the app's system Items.
 	rows = frappe.get_all("Item", filters=catalogue.scope({"item_group": ["!=", PACKAGE_GROUP],
 		**({"name": ["not in", list(catalogue.system_items()) or [""]]} if catalogue.scoped_company() else {})}),
-		fields=["name", "item_name", "item_group", "stock_uom", "disabled", "make", "model", "capacity", "default_bom"],
+		fields=["name", "item_name", "item_group", "stock_uom", "disabled", "make", "model", "capacity",
+			"default_bom", "is_dcr", "phase", "inverter_topology"],
 		order_by="modified desc", limit_page_length=0)
 	makes = dict(frappe.get_all("Component Make", fields=["name", "make_name"], as_list=True))
 	papers = {}
@@ -157,7 +158,15 @@ def items():
 			kinds[r.item_group] = _kind(r.item_group)
 		r.update({"kind": kinds[r.item_group], "make_name": makes.get(r.make) or "", "papers": papers.get(r.name, 0),
 			"is_bundle": r.name in bundles})
-	return {"items": rows, "groups": sorted({r.item_group for r in rows if r.item_group})}
+	make_options = {r.make: makes.get(r.make) or r.make for r in rows if r.make}
+	return {
+		"items": rows,
+		"groups": sorted({r.item_group for r in rows if r.item_group}),
+		"makes": [{"value": value, "label": label} for value, label in
+			sorted(make_options.items(), key=lambda option: option[1].lower())],
+		"phases": sorted({r.phase for r in rows if r.kind == "inverter" and r.phase}),
+		"topologies": sorted({r.inverter_topology for r in rows if r.kind == "inverter" and r.inverter_topology}),
+	}
 
 
 @frappe.whitelist()
@@ -269,18 +278,35 @@ def set_item_disabled(name, disabled):
 def bundles():
 	"""Every Product Bundle: its Item, its parts and whether it is on."""
 	require_admin()
-	names = dict(frappe.get_all("Item", fields=["name", "item_name"], as_list=True, limit_page_length=0))
+	items = {i.name: i for i in frappe.get_all("Item",
+		fields=["name", "item_name", "item_group"], limit_page_length=0)}
 	parts = {}
+	group_kinds = {}
 	for p in frappe.get_all("Product Bundle Item", fields=["parent", "item_code", "qty"], order_by="idx asc", limit_page_length=0):
-		parts.setdefault(p.parent, []).append({"item": p.item_code, "label": names.get(p.item_code) or p.item_code, "qty": flt(p.qty)})
+		item = items.get(p.item_code)
+		group = item.item_group if item else None
+		if group and group not in group_kinds:
+			group_kinds[group] = _kind(group)
+		parts.setdefault(p.parent, []).append({
+			"item": p.item_code, "label": (item.item_name if item else None) or p.item_code,
+			"qty": flt(p.qty), "group": group, "kind": group_kinds.get(group),
+		})
 	out = []
 	allowed = catalogue.allowed_items()
-	for b in frappe.get_all("Product Bundle", fields=["name", "new_item_code", "description", "disabled", "modified"], order_by="modified desc"):
+	for b in frappe.get_all("Product Bundle",
+			fields=["name", "new_item_code", "description", "disabled", "modified"], order_by="modified desc"):
 		if allowed is not None and b.new_item_code not in allowed:
 			continue
-		out.append({"name": b.name, "item": b.new_item_code, "label": names.get(b.new_item_code) or b.new_item_code,
+		item = items.get(b.new_item_code)
+		out.append({"name": b.name, "item": b.new_item_code,
+			"label": (item.item_name if item else None) or b.new_item_code,
 			"description": b.description or "", "disabled": cint(b.disabled), "parts": parts.get(b.name, [])})
-	return {"bundles": out}
+	part_items = {p["item"]: p["label"] for b in out for p in b["parts"]}
+	return {
+		"bundles": out,
+		"part_items": [{"value": code, "label": label} for code, label in
+			sorted(part_items.items(), key=lambda part: part[1].lower())],
+	}
 
 
 @frappe.whitelist()

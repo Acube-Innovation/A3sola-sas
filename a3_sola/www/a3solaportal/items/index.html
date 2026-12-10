@@ -38,6 +38,39 @@
 		<option value="">Active and disabled</option>
 	</select>
 	<input class="a3s-toolbar__search a3s-users__search" type="search" placeholder="Search name, code, make or model" aria-label="Search items" data-cat-search>
+	<details class="a3s-cat__filters">
+		<summary class="a3s-btn a3s-btn--secondary">More filters</summary>
+		<div class="a3s-cat__filters-fields">
+			<select class="a3s-toolbar__select" aria-label="Filter by make" data-cat-filter="make">
+				<option value="">All makes</option>
+				{%- for make in data.makes %}
+				<option value="{{ make.value | e }}">{{ make.label | e }}</option>
+				{%- endfor %}
+			</select>
+			<select class="a3s-toolbar__select" aria-label="Filter by papers" data-cat-filter="papers">
+				<option value="">Any papers</option>
+				<option value="available">Has papers</option>
+				<option value="missing">No papers</option>
+			</select>
+			<select class="a3s-toolbar__select" aria-label="Filter panels by DCR" data-cat-filter="dcr">
+				<option value="">Any panel type</option>
+				<option value="dcr">DCR panels</option>
+				<option value="non_dcr">Non-DCR panels</option>
+			</select>
+			<select class="a3s-toolbar__select" aria-label="Filter inverters by phase" data-cat-filter="phase">
+				<option value="">Any inverter phase</option>
+				{%- for phase in data.phases %}
+				<option value="{{ phase | e }}">{{ phase | e }}</option>
+				{%- endfor %}
+			</select>
+			<select class="a3s-toolbar__select" aria-label="Filter inverters by topology" data-cat-filter="topology">
+				<option value="">Any inverter topology</option>
+				{%- for topology in data.topologies %}
+				<option value="{{ topology | e }}">{{ topology | e }}</option>
+				{%- endfor %}
+			</select>
+		</div>
+	</details>
 </div>
 
 <p class="a3s-attach__status" data-page-status role="status" aria-live="polite" hidden></p>

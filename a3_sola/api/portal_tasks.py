@@ -529,10 +529,10 @@ def inverter_items(models):
 	return list(dict.fromkeys(items))
 
 
-def component_files(inst, kind, match, every=False):
+def component_files(inst, kind, match, every=False, latest_only=False):
 	"""Files attached to the job's panel items ("panel") or its inverters - their Inverter Models
 	and their Items ("inverter") - that `match` by document type, else by name: the newest per
-	record, or all of them with `every`."""
+	record, or all of them with `every`; `latest_only` picks the newest across all owners."""
 	if kind == "inverter":
 		# The row's own model; the package's only where the row names none.
 		models = list(dict.fromkeys(r.inverter_model or r.get("package_model") for r in inst.get("inverters") or []
@@ -540,31 +540,35 @@ def component_files(inst, kind, match, every=False):
 		owners = [("Inverter Model", m) for m in models] + [("Item", i) for i in inverter_items(models)]
 	else:
 		owners = [("Item", r.panel_item) for r in inst.get("panels") or [] if r.panel_item]
-	files, seen = [], set()
+	files, candidates, seen = [], [], set()
 	for doctype, name in dict.fromkeys(owners):
 		for f in frappe.get_all("File", filters={"attached_to_doctype": doctype, "attached_to_name": name, "is_folder": 0},
-				fields=["file_url", "file_name", "a3s_document_type"], order_by="creation desc"):
+				fields=["file_url", "file_name", "a3s_document_type", "creation"], order_by="creation desc"):
 			# A file typed on the Items page is matched by its type; an untyped one by its name.
 			doc_type = f.a3s_document_type if f.a3s_document_type in (DATASHEET_TYPE, CERTIFICATE_TYPE, "Warranty Card", "Other") else None
 			# One certificate covering two of the job's panels (550 and 565 Wp) is listed once.
 			if match(f.file_name, doc_type) and f.file_url not in seen:
 				seen.add(f.file_url)
-				files.append({"label": f.file_name if every else name, "url": f.file_url})
+				entry = {"label": f.file_name if every else name, "url": f.file_url}
+				if latest_only:
+					candidates.append((f.creation, entry))
+				else:
+					files.append(entry)
 				if not every:
 					break
+	if latest_only and candidates:
+		return [max(candidates, key=lambda candidate: candidate[0])[1]]
 	return files
 
 
 def panel_certificates(inst):
-	"""Every certificate attached to the job's panel items - a licence, its renewal and the
-	letter adding models all go in."""
-	return component_files(inst, "panel", _is_certificate, every=True)
+	"""The newest certificate attached to the job's panel items."""
+	return component_files(inst, "panel", _is_certificate, every=True, latest_only=True)
 
 
 def certificate_row(inst, name):
-	"""The panel's or inverter's test certificates as one row: the files on the job's panel items
-	or inverter models, else the one uploaded on Form 2, else an upload into Form 2 (where it is filed)."""
-	files = component_files(inst, CERTIFICATE_OWNER[name], _is_certificate, every=True)
+	"""The newest component certificate, else the one uploaded on Form 2, else an upload into Form 2."""
+	files = component_files(inst, CERTIFICATE_OWNER[name], _is_certificate, every=True, latest_only=True)
 	if not files:
 		filed = next((d.attachment for d in inst.documents if d.attachment and d.stage_code == FORM2_TASK
 			and d.document_name == name), None)

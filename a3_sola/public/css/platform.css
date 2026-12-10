@@ -4149,6 +4149,11 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 /* An admin's list of users: kind tabs and search above, a row of icon actions per user. */
 .a3s-users__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1.25rem; }
 .a3s-users__search { flex: 1 1 16rem; min-width: 0; }
+.a3s-cat__filters { flex: 1 1 100%; }
+.a3s-cat__filters > summary { display: inline-flex; cursor: pointer; list-style: none; }
+.a3s-cat__filters > summary::-webkit-details-marker { display: none; }
+.a3s-cat__filters-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding-top: 0.75rem; }
+.a3s-cat__filters-fields input[type="number"] { width: 10rem; }
 .a3s-users__actions { display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: nowrap; }
 .a3s-table tbody tr.is-disabled td { opacity: 0.6; }
 .a3s-users__me { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: var(--radius-pill);

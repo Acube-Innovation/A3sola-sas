@@ -182,7 +182,7 @@ def create_solar_installation(sales_order):
 			"expected_subsidy_amount": payload["expected_subsidy_amount"],
 			"gross_contract_value": payload["gross_contract_value"],
 			"net_payable_by_customer": payload["net_payable_by_customer"],
-			"net_meter_mode": payload["net_meter_mode"] or "Purchased by Customer",
+			"net_meter_mode": payload["net_meter_mode"] or "Not Installed",
 			"company_funds_subsidy_gap": get_value("company_carries_subsidy_gap") or 0,
 			"is_financed": 1 if payload["finance"]["is_financed"] else 0,
 			"lender": payload["finance"]["lender"],

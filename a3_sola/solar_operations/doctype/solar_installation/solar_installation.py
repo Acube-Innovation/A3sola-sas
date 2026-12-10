@@ -59,6 +59,9 @@ class SolarInstallation(Document):
 	def validate(self):
 		self.pull_lead_context()
 		self.copy_estimate_design()
+		self.net_meter_mode = self.net_meter_mode or "Not Installed"
+		self.solar_meter_mode = self.solar_meter_mode or frappe.db.get_value(
+			"Company", self.company, "default_solar_meter_mode") or "Purchased by Customer"
 		self.default_contractors()
 		assert_same_company(self, LINKS)
 		self.resolve_template()

@@ -725,7 +725,8 @@ def generate_document(installation, template_code, force=False, source_doctype=N
 	elif tpl.template_code == "KSEB-FORM-2":
 		from a3_sola.api import form2_print
 
-		content = form2_print.render(inst)[1]
+		pack = frappe.get_doc(*source) if source and source[0] == "Document Pack" else None
+		content = form2_print.render(inst, pack=pack)[1]
 	elif tpl.template_code == "KSEB-FORM-3":
 		from a3_sola.api import form3_print
 

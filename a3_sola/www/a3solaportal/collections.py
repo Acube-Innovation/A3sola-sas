@@ -1648,13 +1648,25 @@ PORTAL_SHOW_WHEN = {}
 #: when it is not, the person overtypes it, and the consumer's record keeps its own details.
 def _section_engineer(doc):
 	"""Form 2 and Form 3: the Assistant Engineer and phone the job's section has on record."""
+	if doc.get("pack_type") not in ("KSEB Form 2", "KSEB Form 3"):
+		return "DISCOM Section", {}
+	values = {}
+	if doc.get("pack_type") == "KSEB Form 2" and doc.get("solar_installation"):
+		inst = frappe.get_cached_doc("Solar Installation", doc.solar_installation)
+		values.update({
+			"net_meter_mode": inst.get("net_meter_mode") or "Not Installed",
+			"solar_meter_mode": inst.get("solar_meter_mode")
+			or frappe.db.get_value("Company", inst.company, "default_solar_meter_mode")
+			or "Purchased by Customer",
+		})
 	section = frappe.db.get_value("Solar Installation", doc.get("solar_installation"), "discom_section") \
 		if doc.get("solar_installation") else None
-	if not section or doc.get("pack_type") not in ("KSEB Form 2", "KSEB Form 3"):
-		return "DISCOM Section", {}
+	if not section:
+		return "Project", values
 	ae = frappe.db.get_value("DISCOM Section", section,
 		["assistant_engineer_name", "assistant_engineer_phone"], as_dict=True) or frappe._dict()
-	return "DISCOM Section", {"ae_name": ae.assistant_engineer_name, "ae_phone": ae.assistant_engineer_phone}
+	values.update({"ae_name": ae.assistant_engineer_name, "ae_phone": ae.assistant_engineer_phone})
+	return "Project / DISCOM Section", values
 
 
 PORTAL_PREFILL = {
@@ -1722,6 +1734,12 @@ def edit_fields_for(doc, first_label=None):
 						or (only is not None and df.fieldname not in only)):
 					continue
 				spec = edit_spec(df, doc.get(df.fieldname), doc)
+				if doc.doctype == "Solar Installation" and not doc.get(df.fieldname):
+					if df.fieldname == "net_meter_mode":
+						spec["value"] = "Not Installed"
+					elif df.fieldname == "solar_meter_mode":
+						spec["value"] = frappe.db.get_value(
+							"Company", doc.company, "default_solar_meter_mode") or "Purchased by Customer"
 				# Shown only with the answer it belongs to, as the desk's depends_on does - the
 				# field's own rule, else its section's.
 				spec["show_when"] = (

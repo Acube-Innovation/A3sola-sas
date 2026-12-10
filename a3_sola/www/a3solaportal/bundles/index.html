@@ -21,6 +21,28 @@
 		{%- endfor %}
 	</div>
 	<input class="a3s-toolbar__search a3s-users__search" type="search" placeholder="Search bundle or item" aria-label="Search bundles" data-cat-search>
+	<details class="a3s-cat__filters">
+		<summary class="a3s-btn a3s-btn--secondary">More filters</summary>
+		<div class="a3s-cat__filters-fields">
+			<select class="a3s-toolbar__select" aria-label="Filter by included item type" data-cat-filter="component_type">
+				<option value="">Any component type</option>
+				<option value="panel">Contains panels</option>
+				<option value="inverter">Contains inverters</option>
+				<option value="meter">Contains meters</option>
+				<option value="other">Contains other items</option>
+			</select>
+			<select class="a3s-toolbar__select" aria-label="Filter by included item" data-cat-filter="contains_item">
+				<option value="">Any included item</option>
+				{%- for part in data.part_items %}
+				<option value="{{ part.value | e }}">{{ part.label | e }} ({{ part.value | e }})</option>
+				{%- endfor %}
+			</select>
+			<input class="a3s-toolbar__select" type="number" min="0" step="1"
+				placeholder="Min parts" aria-label="Minimum number of parts" data-cat-filter="parts_min">
+			<input class="a3s-toolbar__select" type="number" min="0" step="1"
+				placeholder="Max parts" aria-label="Maximum number of parts" data-cat-filter="parts_max">
+		</div>
+	</details>
 </div>
 
 <p class="a3s-attach__status" data-page-status role="status" aria-live="polite" hidden></p>

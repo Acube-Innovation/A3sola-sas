@@ -1396,7 +1396,6 @@
    "allow_on_submit": 1
   },
   {
-   "default": "Purchased by Customer",
    "description": "Shown on KSEBL Form 2: Solar Meter – Yes / No",
    "fieldname": "solar_meter_mode",
    "fieldtype": "Select",

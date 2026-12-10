@@ -57,6 +57,16 @@ class TestForm2Print(FrappeTestCase):
 		self.assertEqual(form2_print.context(inst).meters,
 			["Solar Meter – Yes", "Net Meter – From KSEBL", "(Request Attached)"])
 
+	def test_pack_meter_modes_override_the_project_values_on_the_print(self):
+		inst = self.job()
+		inst.net_meter_mode = "Purchased by Customer"
+		inst.solar_meter_mode = "Purchased by Customer"
+		pack = frappe._dict(net_meter_mode="Not Installed", solar_meter_mode="Not Installed")
+		self.assertEqual(
+			form2_print.context(inst, pack=pack).meters,
+			["Solar Meter – No", "Net Meter – No"],
+		)
+
 	def test_row_7_is_when_the_installation_is_done(self):
 		inst = self.job()
 		row = next(r for r in inst.stages if r.stage_code == "IWOI")
@@ -93,5 +103,6 @@ class TestForm2Print(FrappeTestCase):
 		with patch.object(form2_print, "render", return_value=("KSEBL Form 2.pdf", pdf)) as render:
 			ctl.generate_item(pack.name, form2_print.CODE)
 		render.assert_called_once()
+		self.assertEqual(render.call_args.kwargs["pack"].name, pack.name)
 		row = next(r for r in frappe.get_doc("Document Pack", pack.name).generated if r.template_code == form2_print.CODE)
 		self.assertEqual(frappe.get_doc("File", {"file_url": row.file}).get_content(), pdf)

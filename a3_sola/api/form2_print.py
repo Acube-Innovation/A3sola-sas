@@ -81,7 +81,7 @@ def _completion_date(inst):
 	return None
 
 
-def context(inst):
+def context(inst, pack=None):
 	"""The form's answers for the job `inst`."""
 	consumer = _consumer(inst)
 	pick = lambda field: consumer.get(field) or inst.get(field)  # noqa: E731
@@ -92,10 +92,12 @@ def context(inst):
 	load = flt(pick("connected_load_watts")) / 1000 or flt(pick("sanctioned_load_kw"))
 	kwp = _kwp(inst)
 
-	rental = inst.get("net_meter_mode") == "Availed from DISCOM on Rental"
-	solar = "No" if inst.get("solar_meter_mode") == "Not Installed" else "Yes"
+	net_meter_mode = (pack.get("net_meter_mode") if pack else None) or inst.get("net_meter_mode")
+	solar_meter_mode = (pack.get("solar_meter_mode") if pack else None) or inst.get("solar_meter_mode")
+	rental = net_meter_mode == "Availed from DISCOM on Rental"
+	solar = "No" if solar_meter_mode == "Not Installed" else "Yes"
 	net = (["Net Meter – From KSEBL", "(Request Attached)"] if rental
-		else ["Net Meter – No"] if inst.get("net_meter_mode") == "Not Installed" else ["Net Meter – Yes"])
+		else ["Net Meter – No"] if net_meter_mode == "Not Installed" else ["Net Meter – Yes"])
 	meters = ["Solar Meter – " + solar] + net
 	complete_by = _completion_date(inst)
 
@@ -116,11 +118,13 @@ def file_name(inst):
 	return documents.customer_file_name(documents.job_customer(inst), "KSEBL Form 2")
 
 
-def render(inst):
+def render(inst, pack=None):
 	"""(file name, PDF) of Form 2 for the job `inst` - the caller has checked access."""
 	if isinstance(inst, str):
 		inst = frappe.get_doc("Solar Installation", inst)
-	html = frappe.render_template("a3_sola/templates/print/kseb_form_2.html", {"f": context(inst), "img": _images()})
+	html = frappe.render_template(
+		"a3_sola/templates/print/kseb_form_2.html", {"f": context(inst, pack=pack), "img": _images()}
+	)
 	return file_name(inst), documents.plain_pdf(documents.edited_body(inst, CODE, html), margins="8mm")
 
 

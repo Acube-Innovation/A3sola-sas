@@ -79,6 +79,52 @@ def _titles(doctype, ids, field):
 	return {r["name"]: r.get(field) or r["name"] for r in rows}
 
 
+def _pipeline_stages(rows):
+	"""The furthest workflow record reached by each listed consumer."""
+	consumer_names = [r.name for r in rows]
+	stages = {name: "Customer Created" for name in consumer_names}
+	if not consumer_names:
+		return stages
+
+	quotations = []
+	for doctype, label in (
+		("Site Survey", "Site Survey"),
+		("Solar Design Estimate", "Design Proposal"),
+		("Subsidy Eligibility Check", "Eligibility Check"),
+		("Solar Proposal", "Solar Proposal"),
+		("Quotation", "Quotation"),
+	):
+		records = frappe.get_all(doctype,
+			filters={"solar_consumer": ("in", consumer_names), "docstatus": ("<", 2)},
+			fields=["name", "solar_consumer"], order_by="creation desc", limit_page_length=0)
+		for record in records:
+			stages[record.solar_consumer] = label
+		if doctype == "Quotation":
+			quotations = records
+
+	if quotations:
+		consumer_by_quotation = {q.name: q.solar_consumer for q in quotations}
+		order_items = frappe.get_all("Sales Order Item",
+			filters={"parenttype": "Sales Order", "prevdoc_docname": ("in", list(consumer_by_quotation))},
+			fields=["parent", "prevdoc_docname"], limit_page_length=0)
+		if order_items:
+			orders = frappe.get_all("Sales Order",
+				filters={"name": ("in", list({item.parent for item in order_items})), "docstatus": ("<", 2)},
+				fields=["name"], limit_page_length=0)
+			active_orders = {order.name for order in orders}
+			for item in order_items:
+				if item.parent in active_orders:
+					stages[consumer_by_quotation[item.prevdoc_docname]] = "Sales Order"
+
+	projects = frappe.get_all("Solar Installation",
+		filters={"solar_consumer": ("in", consumer_names), "docstatus": ("<", 2)},
+		fields=["name", "solar_consumer"], limit_page_length=0)
+	for project in projects:
+		stages[project.solar_consumer] = "Project"
+
+	return stages
+
+
 def get_context(context):
 	require_login("/a3solaportal/" + SLUG)
 	cfg = get_collection(SLUG)
@@ -156,6 +202,7 @@ def get_context(context):
 		filters=filters, or_filters=or_filters,
 		order_by="modified desc", limit_page_length=LIMIT,
 	)
+	pipeline_stages = _pipeline_stages(rows)
 
 	# The scheme is the lead's, so the leads on this page are read once and their schemes
 	# resolved from that - two queries, not two per row.
@@ -198,6 +245,7 @@ def get_context(context):
 		r["discom_name"] = discoms.get(r.discom) or ""
 		r["section_name"] = sections.get(r.discom_section) or ""
 		r["status_slug"] = (r.status or "").lower().replace(" ", "-")
+		r["pipeline_stage"] = pipeline_stages.get(r.name, "Customer Created")
 		r["dealer_name"] = (people.get(r.dealer) or r.dealer) if r.dealer else ""
 		# The follow-up view: where the lead is on the cadence, and when it is next followed up.
 		r["outreach_stage"] = lead.get("outreach_stage") or ""

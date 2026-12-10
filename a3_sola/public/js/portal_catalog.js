@@ -16,7 +16,11 @@
 	var empty = document.querySelector("[data-cat-empty]");
 	var pageStatus = document.querySelector("[data-page-status]");
 	var firstTab = document.querySelector("[data-cat-tabs] [data-tab]");
-	var state = { tab: firstTab ? firstTab.dataset.tab : "", q: "", item_group: "", status: "active" };
+	var state = {
+		tab: firstTab ? firstTab.dataset.tab : "", q: "", item_group: "", status: "active",
+		make: "", papers: "", dcr: "", phase: "", topology: "",
+		component_type: "", contains_item: "", parts_min: "", parts_max: ""
+	};
 
 	function esc(s) {
 		return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -50,6 +54,11 @@
 	function icon(name) { return '<svg class="a3s-ic" aria-hidden="true"><use href="#ic-' + name + '"></use></svg>'; }
 	function money(n) { return n ? "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "—"; }
 	function num(n) { return (Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 }); }
+	function bound(value) {
+		if (value === "") return null;
+		var parsed = Number(value);
+		return Number.isFinite(parsed) ? parsed : null;
+	}
 	function editLink(name, label) {
 		return '<a class="a3s-table__link" href="' + EDIT + "?name=" + encodeURIComponent(name) + '">' + esc(label) + "</a>";
 	}
@@ -79,8 +88,15 @@
 			key: function (r) { return r.name; },
 			tab: function (r, t) { return !t || (t === "other" ? !r.kind : r.kind === t); },
 			keep: function (r) {
-				return (!state.item_group || r.item_group === state.item_group) &&
-					(!state.status || (state.status === "active" ? !r.disabled : !!r.disabled));
+				if (state.item_group && r.item_group !== state.item_group) return false;
+				if (state.status && (state.status === "active" ? !!r.disabled : !r.disabled)) return false;
+				if (state.make && r.make !== state.make) return false;
+				if (state.papers === "available" && !r.papers) return false;
+				if (state.papers === "missing" && r.papers) return false;
+				if (state.dcr && (r.kind !== "panel" || (state.dcr === "dcr" ? !r.is_dcr : !!r.is_dcr))) return false;
+				if (state.phase && (r.kind !== "inverter" || r.phase !== state.phase)) return false;
+				if (state.topology && (r.kind !== "inverter" || r.inverter_topology !== state.topology)) return false;
+				return true;
 			},
 			text: function (r) { return [r.name, r.item_name, r.item_group, r.make_name, r.model, r.capacity].join(" "); },
 			row: function (r) {
@@ -103,7 +119,17 @@
 			list: function () { return boot.bundles; },
 			key: function (r) { return r.name; },
 			tab: function (r, t) { return !t || (t === "active" ? !r.disabled : !!r.disabled); },
-			keep: function () { return true; },
+			keep: function (r) {
+				if (state.component_type && !r.parts.some(function (p) {
+					return (p.kind || "other") === state.component_type;
+				})) return false;
+				if (state.contains_item && !r.parts.some(function (p) { return p.item === state.contains_item; })) return false;
+				var minParts = bound(state.parts_min);
+				var maxParts = bound(state.parts_max);
+				if (minParts !== null && r.parts.length < minParts) return false;
+				if (maxParts !== null && r.parts.length > maxParts) return false;
+				return true;
+			},
 			text: function (r) { return [r.name, r.label, r.description].concat(r.parts.map(function (p) { return p.label + " " + p.item; })).join(" "); },
 			row: function (r) {
 				var shown = r.parts.slice(0, 3).map(function (p) { return num(p.qty) + " × " + esc(p.label); }).join("<br>");
@@ -177,7 +203,10 @@
 		render();
 	});
 	document.querySelectorAll("[data-cat-filter]").forEach(function (sel) {
-		sel.addEventListener("change", function () { state[sel.dataset.catFilter] = sel.value; render(); });
+		sel.addEventListener(sel.tagName === "INPUT" ? "input" : "change", function () {
+			state[sel.dataset.catFilter] = sel.value;
+			render();
+		});
 	});
 	document.querySelector("[data-cat-search]").addEventListener("input", function (e) { state.q = e.target.value.trim(); render(); });
 

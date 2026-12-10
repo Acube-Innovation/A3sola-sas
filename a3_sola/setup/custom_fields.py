@@ -77,7 +77,10 @@ CUSTOM_FIELDS = {
 		# Where a new job's contractors start; each job may name others (or one for both).
 		{"fieldname": "default_electrical_contractor", "fieldtype": "Link", "options": "Solar Contractor", "label": "Default Electrical Contractor", "insert_after": "google_review_url"},
 		{"fieldname": "default_structure_contractor", "fieldtype": "Link", "options": "Solar Contractor", "label": "Default Structure Contractor", "insert_after": "default_electrical_contractor"},
-		{"fieldname": "a3s_customer_care_cb", "fieldtype": "Column Break", "insert_after": "default_structure_contractor"},
+		{"fieldname": "default_solar_meter_mode", "fieldtype": "Select", "label": "Default Solar Meter Mode",
+		 "options": "Purchased by Customer\nNot Installed", "default": "Purchased by Customer",
+		 "insert_after": "default_structure_contractor"},
+		{"fieldname": "a3s_customer_care_cb", "fieldtype": "Column Break", "insert_after": "default_solar_meter_mode"},
 		{"fieldname": "support_contacts", "fieldtype": "Table", "options": "Company Support Contact", "label": "Support Contacts", "insert_after": "a3s_customer_care_cb"},
 	],
 	# --------------------------------------------------------------------- File

@@ -95,6 +95,7 @@
 				<th>Customer</th>
 				<th>Category</th>
 				<th>{{ "Follow-up" if followup_view else "DISCOM" }}</th>
+				<th>Stage</th>
 				<th class="a3s-table__status">Status</th>
 			</tr>
 		</thead>
@@ -180,6 +181,8 @@
 					</div>
 					{%- endif %}
 				</td>
+
+				<td><span class="a3s-badge">{{ r.pipeline_stage | e }}</span></td>
 
 				{#- ---- 5. where it stands, and with whom -------------------------- #}
 				<td class="a3s-table__status">

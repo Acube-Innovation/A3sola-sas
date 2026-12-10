@@ -4,6 +4,8 @@
 letter, each fetched where it already is: the photo from the customer, lead, survey or proposal,
 the quotation printed from the job's own."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -111,6 +113,42 @@ class TestForm2Enclosures(FrappeTestCase):
 		sld = docs["Approved Single Line Diagram (SLD)"]
 		if not sld["files"]:
 			self.assertEqual(sld["missing"][0]["upload"]["document_name"], "Approved single line diagram")
+
+	def test_component_certificates_show_only_the_newest_matching_file(self):
+		inst = frappe._dict(
+			panels=[frappe._dict(panel_item="Panel Item")],
+			inverters=[frappe._dict(inverter_model="Inverter Model")],
+			documents=[],
+		)
+		owned_files = {
+			("Item", "Panel Item"): [
+				frappe._dict(file_url="/files/panel-old.pdf", file_name="Panel BIS certificate.pdf",
+					a3s_document_type=None, creation="2026-12-01 10:00:00"),
+				frappe._dict(file_url="/files/panel-new.pdf", file_name="Panel BIS renewal.pdf",
+					a3s_document_type=None, creation="2026-12-02 10:00:00"),
+			],
+			("Inverter Model", "Inverter Model"): [
+				frappe._dict(file_url="/files/inverter-old.pdf", file_name="Inverter BIS certificate.pdf",
+					a3s_document_type=None, creation="2026-12-01 10:00:00"),
+			],
+			("Item", "Inverter Item"): [
+				frappe._dict(file_url="/files/inverter-new.pdf", file_name="Inverter IEC certificate.pdf",
+					a3s_document_type=None, creation="2026-12-03 10:00:00"),
+			],
+		}
+
+		def files_for_owner(_doctype, filters, **_kwargs):
+			return owned_files.get((filters["attached_to_doctype"], filters["attached_to_name"]), [])
+
+		with patch.object(portal_tasks.frappe, "get_all", side_effect=files_for_owner), \
+				patch.object(portal_tasks, "inverter_items", return_value=["Inverter Item"]):
+			panel_files = portal_tasks.panel_certificates(inst)
+			inverter_row = portal_tasks.certificate_row(inst, portal_tasks.INVERTER_CERTIFICATE)
+
+		self.assertEqual(panel_files, [{"label": "Panel BIS renewal.pdf", "url": "/files/panel-new.pdf"}])
+		self.assertEqual(inverter_row["files"], [
+			{"label": "Inverter IEC certificate.pdf", "url": "/files/inverter-new.pdf"}
+		])
 
 
 class TestBankCompletionPrints(FrappeTestCase):

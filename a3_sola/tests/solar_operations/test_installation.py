@@ -11,7 +11,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, getdate
 
 from a3_sola.setup import seed_stages
-from a3_sola.tests.fixtures import make_consumer, make_estimate, make_survey
+from a3_sola.tests.fixtures import default_company, make_consumer, make_estimate, make_survey
 from a3_sola.tests.solar_operations.fixtures import make_installation
 
 
@@ -73,6 +73,21 @@ class TestTaskSet(FrappeTestCase):
 		installation = make_installation(net_meter_mode="Availed from DISCOM on Rental")
 		for code in ("MTR", "MTRPAY"):
 			self.assertEqual(task(installation, code).status, "Skipped")
+
+	def test_meter_modes_default_to_not_installed_and_the_company_solar_meter_mode(self):
+		frappe.db.set_value("Company", default_company(), "default_solar_meter_mode", "Not Installed")
+		installation = make_installation(net_meter_mode=None, solar_meter_mode=None)
+		self.assertEqual(installation.net_meter_mode, "Not Installed")
+		self.assertEqual(installation.solar_meter_mode, "Not Installed")
+
+		frappe.db.set_value("Solar Installation", installation.name,
+			{"net_meter_mode": None, "solar_meter_mode": None})
+		from a3_sola.www.a3solaportal.collections import edit_fields_for
+
+		groups = edit_fields_for(frappe.get_doc("Solar Installation", installation.name))
+		fields = {f["fieldname"]: f for g in groups for s in g["sections"] for f in s["fields"]}
+		self.assertEqual(fields["net_meter_mode"]["value"], "Not Installed")
+		self.assertEqual(fields["solar_meter_mode"]["value"], "Not Installed")
 
 	def test_the_plan_starts_each_group_together(self):
 		installation = make_installation()
