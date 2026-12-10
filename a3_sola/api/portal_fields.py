@@ -82,7 +82,7 @@ def detail_row(df, value):
 	elif df.options == "Phone" or df.fieldtype == "Phone":
 		row["kind"] = "link"
 		row["href"] = "tel:" + str(value).replace(" ", "")
-	elif df.fieldname == "website":
+	elif df.fieldname == "website" or (df.fieldtype == "Data" and df.options == "URL"):
 		url = str(value)
 		row["kind"] = "link"
 		row["href"] = url if url.startswith(("http://", "https://")) else "https://" + url

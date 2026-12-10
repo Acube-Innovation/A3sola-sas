@@ -93,7 +93,10 @@ def context(inst):
 	kwp = _kwp(inst)
 
 	rental = inst.get("net_meter_mode") == "Availed from DISCOM on Rental"
-	meters = ["Solar Meter – Yes"] + (["Net Meter – From KSEBL", "(Request Attached)"] if rental else ["Net Meter – Yes"])
+	solar = "No" if inst.get("solar_meter_mode") == "Not Installed" else "Yes"
+	net = (["Net Meter – From KSEBL", "(Request Attached)"] if rental
+		else ["Net Meter – No"] if inst.get("net_meter_mode") == "Not Installed" else ["Net Meter – Yes"])
+	meters = ["Solar Meter – " + solar] + net
 	complete_by = _completion_date(inst)
 
 	return frappe._dict({

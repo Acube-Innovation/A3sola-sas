@@ -397,14 +397,14 @@ class SolarInstallation(Document):
 		assert_same_company(self, [link for link in LINKS if link[0] in CONTRACTOR_DEFAULTS])
 		self.release_dangling_links()
 		self.roll_counts()
-		if self.has_value_changed("is_financed"):
+		if self.has_value_changed("is_financed") or self.has_value_changed("net_meter_mode"):
 			self.reapply_task_rules()
 		self.assign_people()
 		stages.recompute(self)
 		self.guard_dealer_tasks()
 
 	def reapply_task_rules(self):
-		"""Financing changed: the loan tasks follow, for tasks not started yet."""
+		"""Financing or the net meter changed: the tasks follow, for tasks not started yet."""
 		changed = stages.reapply_applicability(self)
 		from a3_sola.api import payment_tasks
 

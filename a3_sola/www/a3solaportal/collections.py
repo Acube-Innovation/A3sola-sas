@@ -1274,6 +1274,8 @@ EDITABLE_AFTER_SUBMIT = {
 		"project_manager", "site_engineer", "sales_coordinator",
 		# Its contractors: work orders, the dispatch notice and the certificate go to them.
 		"structure_contractor", "electrical_contractor",
+		# Printed on KSEBL Form 2; the net meter also decides which tasks apply.
+		"net_meter_mode", "solar_meter_mode",
 	),
 	# What the bank's covering letter and feasibility report print, corrected before a reprint.
 	"Loan Application": (

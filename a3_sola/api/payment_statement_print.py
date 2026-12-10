@@ -62,7 +62,7 @@ def context(inst):
 		return len(lines)
 
 	cost = [line(_("Total Project Cost Including Structure"), inst.get("gross_contract_value"))]
-	meter = flt(inst.get("net_meter_charge")) if inst.get("net_meter_mode") != "Availed from DISCOM on Rental" else 0
+	meter = flt(inst.get("net_meter_charge")) if inst.get("net_meter_mode") not in ("Availed from DISCOM on Rental", "Not Installed") else 0
 	if meter:
 		cost.append(line(_("Meter"), meter))
 	kseb = flt(inst.get("kseb_application_fee")) + flt(inst.get("kseb_registration_fee"))

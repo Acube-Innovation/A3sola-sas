@@ -71,13 +71,16 @@ WITH_ORDER_IF_SELF_FUNDED = ("FRM1",)
 
 #: The work that waits for half the project value, confirmed by Accounts - unless an
 #: Operations Manager exempts the job (api/stages.check_half_paid): every task after the
-#: first payment's.
+#: first payment's, but Form 2 and its fee (NEXT_AFTER_FORM1).
 HALF_PAID_PERCENT = 50
 #: Each started once a task is completed, on that day: {task: the task it follows}.
 NEXT_AT_HALF = {"SERIAL": ("SUPINV",), "BAL": ("IWOI",)}
+#: Not held for half: Form 2 follows the Form 1 fee and its fee follows it, since Form 1 lapses
+#: thirty days after its fee - a bank loan paid late must not let it. {task: the task it follows}
+NEXT_AFTER_FORM1 = {"FRM2": ("F1PAY",), "F2PAY": ("FRM2",)}
 #: Started the day the half is in - all of them together, each due its SLA later.
 START_AT_HALF = (
-	"SPROC", "PROC", "DISP", "IWOS", "IWOI", "SUPINV", "FRM2", "F2PAY", "MATL", "KFORMS", "MTR",
+	"SPROC", "PROC", "DISP", "IWOS", "IWOI", "SUPINV", "MATL", "KFORMS", "MTR",
 	"PORTUPD", "CEIG", "COMM", "PCOM", "KTST", "MTRPAY", "BCOM", "CFILE", "REVIEW", "SUBREQ", "CORR", "DBT",
 )
 HALF_PAID_TASKS = START_AT_HALF + tuple(NEXT_AT_HALF)
