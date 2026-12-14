@@ -14,6 +14,9 @@
 	<p class="a3s-edit__hint">Version {{ current_version_no }} has gone to the client. Change the design estimate first, then revise to open Version {{ current_version_no + 1 }}.</p>
 	{%- elif not has_versions %}
 	<p class="a3s-edit__hint">Version one and its PDF are made automatically once the design estimate is priced and the proposal saved.</p>
+	<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--block" data-act="generate">
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-doc"></use></svg><span>Generate PDF now</span>
+	</button>
 	{%- endif %}
 	{%- if can_quote %}
 	{#- Asks which version the client chose (portal_proposal.js), and records it accepted. -#}

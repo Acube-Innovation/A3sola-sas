@@ -246,7 +246,8 @@ def get_context(context):
 		r["section_name"] = sections.get(r.discom_section) or ""
 		r["status_slug"] = (r.status or "").lower().replace(" ", "-")
 		r["pipeline_stage"] = pipeline_stages.get(r.name, "Customer Created")
-		r["dealer_name"] = (people.get(r.dealer) or r.dealer) if r.dealer else ""
+		# A partner's customers are all his own: no Dealer badge.
+		r["dealer_name"] = (people.get(r.dealer) or r.dealer) if r.dealer and context.show_scope else ""
 		# The follow-up view: where the lead is on the cadence, and when it is next followed up.
 		r["outreach_stage"] = lead.get("outreach_stage") or ""
 		r["stage_key"] = STAGE_KEYS.get(r["outreach_stage"], "")
