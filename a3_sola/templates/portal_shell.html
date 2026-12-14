@@ -25,7 +25,7 @@
 	{#- The page parts an admin has hidden (Administration > Page Layout, api/page_layout). -#}
 	{%- if a3s_hidden_css %}<style>{{ a3s_hidden_css }}</style>{% endif %}
 </head>
-<body class="a3s a3s-app{% if impersonation %} a3s-viewing-as{% endif %}{% if focus_mode %} a3s-focus{% endif %}">
+<body class="a3s a3s-app{% if is_dealer %} a3s-dealer{% endif %}{% if impersonation %} a3s-viewing-as{% endif %}{% if focus_mode %} a3s-focus{% endif %}">
 
 {%- include "templates/includes/portal_icons.html" %}
 

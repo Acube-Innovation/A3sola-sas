@@ -157,7 +157,8 @@ PARTNER_NAV = {
 	"/a3solaportal/leads": "Lead", "/a3solaportal/consumers": "Solar Consumer",
 	"/a3solaportal/site-surveys": "Site Survey", "/a3solaportal/design-estimates": "Solar Design Estimate",
 	"/a3solaportal/subsidy-eligibility": "Subsidy Eligibility Check", "/a3solaportal/proposals": "Solar Proposal",
-	"/a3solaportal/quotations": "Quotation", "/a3solaportal/projects": "Solar Installation",
+	"/a3solaportal/quotations": "Quotation", "/a3solaportal/sales-orders": "Sales Order",
+	"/a3solaportal/projects": "Solar Installation",
 	"/a3solaportal/installation-tasks": "Installation Task", "/a3solaportal/work-orders": "Installation Work Order",
 }
 
@@ -236,6 +237,9 @@ def fill_shell(context, *, active_route, page_title, crumbs):
 	from a3_sola.api import impersonation, memberships
 
 	context.impersonation = impersonation.current()
+	from a3_sola.api.partner_scope import partner_kind
+
+	context.is_dealer = partner_kind() == "dealer"
 	companies = memberships.my_companies()
 	context.companies = companies if len(companies) > 1 and not context.impersonation else []
 	context.company_changed = getattr(frappe.local, "a3s_company_changed", None) and context.workspace_name

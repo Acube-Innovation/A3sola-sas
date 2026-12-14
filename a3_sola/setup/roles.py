@@ -19,7 +19,7 @@ ROLES = [
 	("Solar Sales Manager", "Approves designs, waives eligibility rules, sees commercials."),
 	("Solar CRM Manager", "Full access including master data and settings."),
 	("Solar Sales Coordinator", "Registers the job on the PM Surya Ghar portal and raises Form 1 - the paperwork between the sale and the site."),
-	("Solar Dealer", "A partner who brings in customers: his own leads, customers, surveys, estimates, proposals and quotations, and his customers' projects to read. Portal only."),
+	("Solar Dealer", "A partner who brings in customers: his own leads, customers, surveys, estimates, proposals, quotations and sales orders, and his customers' projects to read. Portal only."),
 	("Solar Contractor Partner", "An installation contractor: the projects he is contractor on, the tasks given to him, work orders, design freeze and serial numbers. No prices or costs. Portal only."),
 ]
 

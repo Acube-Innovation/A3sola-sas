@@ -86,7 +86,7 @@ def merged_fixtures():
 QUERY_CONDITIONS_METHOD = "a3_sola.api.permissions.query_conditions"
 HAS_PERMISSION_METHOD = "a3_sola.api.permissions.has_company_permission"
 #: Doctypes with no company scoping that a partner (a dealer) still sees only his own of.
-PARTNER_ONLY_DOCTYPES = ("Lead", "Customer", "Quotation")
+PARTNER_ONLY_DOCTYPES = ("Lead", "Customer", "Quotation", "Sales Order")
 PARTNER_QUERY_METHOD = "a3_sola.api.partner_scope.query_conditions"
 PARTNER_PERMISSION_METHOD = "a3_sola.api.partner_scope.has_permission"
 #: A tenant's user sees their own tenant's users only (api/party_company).
