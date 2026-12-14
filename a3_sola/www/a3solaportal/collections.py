@@ -554,9 +554,11 @@ def partner_hidden(meta):
 	if not kind:
 		return set()
 	levels = set(meta.get_permlevel_access("read") or []) | {0}
+	# A dealer's customers are all his (stamped on save), so their Dealer field says nothing.
+	own = {"dealer"} if kind == "dealer" and meta.name == "Solar Consumer" else set()
 	# A contractor sees no money at all - not even the customer's price.
 	return {f.fieldname for f in meta.fields if (f.permlevel or 0) not in levels
-		or (kind == "contractor" and f.fieldtype == "Currency")} | portal_hidden(meta.name)
+		or (kind == "contractor" and f.fieldtype == "Currency")} | portal_hidden(meta.name) | own
 
 
 def form_fields(meta, prefill=None, extra=()):
