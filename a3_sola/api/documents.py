@@ -323,6 +323,35 @@ def rim_cover(title, customer, place, number, date):
 </div>"""
 
 
+#: In a letterhead document of one sheet, what follows this runs on over as many letterhead
+#: pages as it takes (the vendor feasibility report's EHS checklist, its page 2 on).
+FLOW_BREAK = '<div class="a3s-flow-break"></div>'
+
+
+def letterhead_pages_pdf(pages, company, signed=True, letter_head=None):
+	"""Each of `pages` as one letterhead sheet (letterhead_pdf) - a page holding FLOW_BREAK as
+	its sheet up to the break, then the rest run on (letterhead_flow_pdf)."""
+	from io import BytesIO
+
+	from pypdf import PdfReader, PdfWriter
+
+	pages = [pages] if isinstance(pages, str) else pages
+	if not any(FLOW_BREAK in page for page in pages):
+		return letterhead_pdf(pages, company, signed=signed, letter_head=letter_head)
+	out = PdfWriter()
+	for page in pages:
+		sheet, rest = page.split(FLOW_BREAK, 1) if FLOW_BREAK in page else (page, "")
+		parts = [letterhead_pdf([sheet], company, signed=signed, letter_head=letter_head)]
+		if rest.strip():
+			parts.append(letterhead_flow_pdf(rest, company, signed=signed, letter_head=letter_head))
+		for part in parts:
+			for pdf_page in PdfReader(BytesIO(part)).pages:
+				out.add_page(pdf_page)
+	buf = BytesIO()
+	out.write(buf)
+	return buf.getvalue()
+
+
 def letterhead_flow_pdf(html, company, signed=True, letter_head=None, cover=None):
 	"""`html` run on over as many A4 pages as it takes, each on the company letterhead.
 
@@ -666,18 +695,24 @@ def serial_rows(installation):
 
 
 def ehs_rows(survey):
-	if not survey:
-		return []
-	return [
-		{
-			"code": row.question_code,
-			"phase": row.phase,
-			"question": row.question_text,
-			"response": row.response,
-			"remarks": row.remarks,
-		}
-		for row in survey.ehs_checklist
-	]
+	"""The EHS checklist as the survey answered it - every question, blank where there is no
+	survey - each with its wording on the bank's page (`requirement`, `guidance`, `review`)."""
+	from a3_sola.setup.ehs_checklist import EHS_PRINT, EHS_QUESTIONS
+
+	answers = {row.question_code: row for row in (survey.ehs_checklist if survey else [])}
+	rows = []
+	for q in EHS_QUESTIONS:
+		row = answers.get(q["code"]) or frappe._dict()
+		requirement, guidance, review = EHS_PRINT.get(q["code"], (q["text"], "", ""))
+		rows.append({
+			"code": q["code"],
+			"phase": row.get("phase") or q["phase"],
+			"question": row.get("question_text") or q["text"],
+			"response": row.get("response"),
+			"remarks": row.get("remarks"),
+			"requirement": requirement, "guidance": guidance, "review": review,
+		})
+	return rows
 
 
 # ------------------------------------------------------------------- generation
@@ -819,7 +854,7 @@ def _attach(target_doctype, target_name, template, html, content=None, customer=
 	if content is not None:
 		pass
 	elif template.get("template_code") in LETTERHEAD_TEMPLATES:
-		content = letterhead_pdf(html, template.get("company"), letter_head=rim_letter_head(template.get("company")))
+		content = letterhead_pages_pdf(html, template.get("company"), letter_head=rim_letter_head(template.get("company")))
 	elif template.get("template_code") in ONE_PAGE_TEMPLATES:
 		content = one_page_flow_pdf(html, template.get("company"), letter_head=rim_letter_head(template.get("company")))
 	elif template.get("template_code") in LETTERHEAD_FLOW_TEMPLATES:

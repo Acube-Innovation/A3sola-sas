@@ -9,7 +9,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from a3_sola.api import partner_scope, payment_tasks, task_assignees, tasks
+from a3_sola.api import dealer_tasks, partner_scope, payment_tasks, task_assignees, tasks
 
 DEALER = "test-task-dealer@example.com"
 
@@ -55,9 +55,9 @@ class TestDealerRunsHisLeads(FrappeTestCase):
 				return inst
 		self.skipTest("No open project with tasks {0}.".format(", ".join(codes)))
 
-	def test_the_dealer_opens_and_completes_his_task_but_no_other(self):
+	def test_the_dealer_works_his_projects_tasks_but_not_an_unticked_one(self):
 		inst = self._job_with("REVIEW")
-		other = next((r.stage_code for r in inst.stages if r.stage_code != "REVIEW"
+		other = next((r.stage_code for r in inst.stages if r.stage_code not in ("REVIEW", "ACPT")
 			and r.status not in ("Completed", "Skipped") and not task_assignees.holds(inst, r.stage_code, self.dealer)), None)
 		frappe.set_user(self.dealer)
 		self.assertTrue(partner_scope.may_open_task(inst.name, "REVIEW"))
@@ -66,10 +66,17 @@ class TestDealerRunsHisLeads(FrappeTestCase):
 			tasks.complete_from_board(inst.name, "REVIEW", remarks="Review collected on WhatsApp", confirmed=1)
 		self.assertEqual(frappe.db.get_value("Installation Stage Log", {"parent": inst.name, "stage_code": "REVIEW"}, "status"),
 			"Completed")
+		self.assertFalse(partner_scope.may_open_task(inst.name, "ACPT"))
 		if other:
-			self.assertFalse(partner_scope.may_open_task(inst.name, other))
-			with self.assertRaises(frappe.PermissionError), patch.object(tasks, "_half_paid"):
-				tasks.complete_from_board(inst.name, other, remarks="not mine", confirmed=1)
+			# Ticked by default (Administration > Dealer Tasks): his to work though not given to him.
+			self.assertTrue(partner_scope.may_open_task(inst.name, other))
+			self.assertTrue(tasks.may_complete(inst, other))
+			frappe.flags.a3s_dealer_off = None
+			with patch.object(dealer_tasks, "unticked", return_value={other}):
+				self.assertFalse(partner_scope.may_open_task(inst.name, other))
+				with self.assertRaises(frappe.PermissionError), patch.object(tasks, "_half_paid"):
+					tasks.complete_from_board(inst.name, other, remarks="unticked", confirmed=1)
+			frappe.flags.a3s_dealer_off = None
 
 	def test_the_dealer_sees_and_asks_for_the_advance_but_records_no_money(self):
 		inst = self._job_with("ADV")

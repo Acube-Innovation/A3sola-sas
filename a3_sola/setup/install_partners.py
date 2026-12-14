@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Acube Innovations and contributors
 # For license information, please see license.txt
-"""What the partner roles may do on ERPNext's own doctypes. Idempotent; run on every migrate.
+"""What the partner roles - and the staff who write proposals - may do on ERPNext's own doctypes. Idempotent; run on every migrate.
 
 The app's doctypes carry the Solar Dealer and Solar Contractor Partner rows in their JSON.
 Lead, Customer, Quotation and Sales Order belong to ERPNext, so their grants are Custom DocPerms - and the
@@ -28,17 +28,23 @@ DEALER_GRANTS = {
 }
 
 
+#: The staff who may write a Solar Proposal raise its quotation and order from the portal's Next
+#: steps too - without ERPNext's own Sales User role, which a hand-picked set of roles may lack.
+PROPOSAL_ROLES = ("Solar CRM Manager", "Solar Sales Manager", "Solar Sales Executive")
+
+
 def setup():
 	from frappe.permissions import setup_custom_perms
 
-	if not frappe.db.exists("Role", DEALER):
-		return
-	for doctype, rights in DEALER_GRANTS.items():
-		setup_custom_perms(doctype)
-		name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": DEALER, "permlevel": 0})
-		if name:
-			frappe.db.set_value("Custom DocPerm", name, rights)
-		else:
-			frappe.get_doc({"doctype": "Custom DocPerm", "parent": doctype, "parenttype": "DocType",
-				"parentfield": "permissions", "role": DEALER, "permlevel": 0, **rights}).insert(ignore_permissions=True)
-		frappe.clear_cache(doctype=doctype)
+	for role in (DEALER, *PROPOSAL_ROLES):
+		if not frappe.db.exists("Role", role):
+			continue
+		for doctype, rights in DEALER_GRANTS.items():
+			setup_custom_perms(doctype)
+			name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0})
+			if name:
+				frappe.db.set_value("Custom DocPerm", name, rights)
+			else:
+				frappe.get_doc({"doctype": "Custom DocPerm", "parent": doctype, "parenttype": "DocType",
+					"parentfield": "permissions", "role": role, "permlevel": 0, **rights}).insert(ignore_permissions=True)
+			frappe.clear_cache(doctype=doctype)

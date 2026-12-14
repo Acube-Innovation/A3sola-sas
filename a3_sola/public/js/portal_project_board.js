@@ -512,6 +512,9 @@
 					'<p class="a3s-taskdocs__meta">' + (d.note ? esc(d.note) : '<span class="a3s-taskdocs__state is-' + st.toLowerCase() + '">' + st + "</span>" + editedBadge(d)) + "</p></div>" +
 					'<div class="a3s-taskdocs__actions">' +
 					d.files.map(function (f) {
+						/* A paper we print opens as the sign & seal box says, like its Print. */
+						if (f.signable) return iconLink("eye", "Open" + (f.label ? " " + f.label : ""), f.url + "&signed=1",
+							' data-print-base="' + esc(f.url) + '" target="_blank" rel="noopener"');
 						return iconLink("eye", "Open" + (f.label ? " " + f.label : ""), f.url, ' target="_blank" rel="noopener"');
 					}).join("") +
 					(d.prints || []).map(function (p) { return printLink(p, true); }).join("") + editButton(d) +

@@ -74,7 +74,7 @@ _BANK_VENDOR_FEASIBILITY = """<p style="text-align:center;font-size:16pt;font-we
   <li>Name of the Consumer: {{ loan.consumer_name or consumer.consumer_name }}</li>
   <li>Discom Consumer ID: {{ loan.discom_consumer_id or installation.consumer_number }}</li>
   <li>Discom ID<strong>:</strong> {{ loan.discom_id or "" }}</li>
-  <li>PM Surya Shakti Portal ID<strong>:</strong> {{ loan.national_portal_application_id or "" }}</li>
+  <li>PM Surya Ghar Portal ID<strong>:</strong> {{ loan.national_portal_application_id or "" }}</li>
   <li>Jan Samarth ID<strong>:</strong> {{ loan.jan_samarth_id or "" }}</li>
   <li>Address for Installation<strong>:</strong> {{ (loan.installation_address or address_text) | upper }}</li>
   <li>District of Installation<strong>:</strong> {{ (loan.district or "") | upper }}</li>
@@ -93,11 +93,47 @@ _BANK_VENDOR_FEASIBILITY = """<p style="text-align:center;font-size:16pt;font-we
   <li>Feasibility Report Status<strong>:</strong> {{ (loan.feasibility_status or "Feasible") | upper }}</li>
   <li>Project Cost (all inclusive)<strong>:</strong> {{ (loan.project_cost_all_inclusive or installation.gross_contract_value or 0) | int }}</li>
 </ol>
-<div style="text-align:right;margin-top:6pt">""" + _SIGN_AND_STAMP.replace("margin:6pt 0 2pt", "margin:0 0 0 auto") + """</div>
-<table style="width:100%"><tr>
-  <td style="vertical-align:top">Date: {{ today }}<br>Place: {{ loan.place or loan.district or "" }}</td>
-  <td style="text-align:right;vertical-align:top">Signature of Authorized Person of Vendor<br>with Stamp</td>
-</tr></table>"""
+"""
+
+#: The lender's EHS guidance checklist, laid out as "RTS Vendor Feasibility Report PG 2" is:
+#: page 2 on of the vendor feasibility report, and the EHS Guidance Checklist on its own.
+#: The date, place, signature and seal are this page's - the report's page 1 has none.
+_EHS_TD = 'style="border:1px solid #000;padding:3pt 4pt;vertical-align:top"'
+_EHS_HEAD = """<thead><tr style="font-weight:bold;text-align:center">
+  <td """ + _EHS_TD + """ width="7%">S. No.</td><td """ + _EHS_TD + """ width="25%">EHS Requirements of GRPV Program</td>
+  <td """ + _EHS_TD + """ width="12%">Status (State Yes/No/Not Applicable)</td>
+  <td """ + _EHS_TD + """ width="30%">Guidance for ensuring compliance of EHS requirements by SBI</td>
+  <td """ + _EHS_TD + """ width="26%">Review and Monitoring by SBI for adequacy and compliance of EHS requirements</td>
+</tr></thead>"""
+_EHS_ROWS = """{% for row in ehs | selectattr("phase", "equalto", PHASE) %}<tr>
+  <td """ + _EHS_TD + """>{{ loop.index + OFFSET }}.</td><td """ + _EHS_TD + """>{{ row.requirement }}</td>
+  <td """ + _EHS_TD + """ align="center">{{ row.response or "" }}</td><td """ + _EHS_TD + """>{{ row.guidance }}</td>
+  <td """ + _EHS_TD + """>{{ row.review }}</td></tr>{% endfor %}"""
+_EHS_SECTION = '<tr><td colspan="5" ' + _EHS_TD + ' align="center"><strong>{}</strong></td></tr>'
+_BANK_EHS_CHECKLIST = """<div style="font-size:9.5pt;line-height:1.3">
+<p style="text-align:center;font-weight:bold">Guidance Checklist and Consumer Education for verification of adequacy on Environmental, Health, and Safety (EHS) requirements during appraisal and monitoring<br>
+(Installation and Operation phases) of an individual project funded by SBI under the Additional Financing: Rooftop Solar Program for Residential Sector</p>
+<p style="font-weight:bold;margin-top:6pt">Guidance Checklist for EPC / Project Developer Go / No-Go Criteria</p>
+<table style="width:100%;margin-bottom:8pt">
+<tr style="font-weight:bold;text-align:center"><td """ + _EHS_TD + """ width="7%">S. No.</td><td """ + _EHS_TD + """>EHS Requirement of GRPV Program</td><td """ + _EHS_TD + """ width="12%">Yes/ No</td></tr>
+{% for row in ehs | selectattr("phase", "equalto", "Go/No-Go") %}<tr><td """ + _EHS_TD + """>{{ loop.index }}.</td><td """ + _EHS_TD + """>{{ row.requirement }}</td><td """ + _EHS_TD + """ align="center">{{ row.response or "" }}</td></tr>{% endfor %}
+</table>
+{% set appraisal = ehs | selectattr("phase", "equalto", "Proposal Appraisal") | list %}
+<table style="width:100%;margin-bottom:8pt">""" + _EHS_HEAD + _EHS_SECTION.format("Proposal Appraisal Phase") \
+	+ _EHS_ROWS.replace("PHASE", '"Proposal Appraisal"').replace("OFFSET", "0") \
+	+ _EHS_SECTION.format("Installation and Operation Phase") \
+	+ _EHS_ROWS.replace("PHASE", '"Installation & Operation"').replace("OFFSET", "appraisal | length") + """
+</table>
+<p style="font-weight:bold">Safety guidelines to be adhered to by Installer / supplier / RESCO developer. (only Advisory in nature)</p>
+<table style="width:100%">""" + _EHS_HEAD + _EHS_ROWS.replace("PHASE", '"Installer Advisory"').replace("OFFSET", "0") + """
+</table>
+<table style="width:100%;margin-top:10pt;page-break-inside:avoid"><tr>
+  <td style="vertical-align:bottom">Date: {{ today }}<br>Place: {{ (loan and (loan.place or loan.district)) or (section.district if section else "") }}</td>
+  <td style="text-align:right;vertical-align:bottom">""" + _SIGN_AND_STAMP.replace("margin:6pt 0 2pt", "margin:0 0 0 auto") + """
+    Signature of Authorized Person of Vendor with Stamp</td>
+</tr></table>
+</div>"""
+_BANK_VENDOR_FEASIBILITY += '<div class="a3s-flow-break"></div>' + _BANK_EHS_CHECKLIST
 
 _BANK_PROJECT_PROPOSAL = """{% set bp = bank_proposal %}{% set cost = (loan.project_cost_all_inclusive if loan and loan.project_cost_all_inclusive else installation.gross_contract_value) or 0 %}
 <style>
@@ -442,7 +478,7 @@ TEMPLATES += [
 		"source_doctype": "Loan Application",
 		"signatory": "Authorised Signatory",
 		"requires_company_seal": 1,
-		"notes": "SOURCE: 02_Vendor Feasiility Report.docx",
+		"notes": "SOURCE: 02_Vendor Feasiility Report.docx (page 1) and RTS Vendor Feasibility Report PG 2.docx (page 2 on).",
 		"body": _BANK_VENDOR_FEASIBILITY,
 	},
 	{
@@ -454,32 +490,7 @@ TEMPLATES += [
 		"source_doctype": "Loan Application",
 		"signatory": "Authorised Signatory",
 		"notes": "SOURCE: RTS Vendor Feasibility Report PG 2.docx. Rendered from the Phase 1 site survey.",
-		"body": """<h4>Guidance Checklist and Consumer Education for verification of adequacy on Environmental,
-Health, and Safety (EHS) requirements during appraisal and monitoring</h4>
-<p class="text-muted">(Installation and Operation phases) of an individual rooftop solar project
-funded under the Rooftop Solar Program for the Residential Sector.</p>
-<p><strong>Consumer:</strong> {{ consumer.consumer_name }} &nbsp;|&nbsp;
-<strong>Consumer No:</strong> {{ installation.consumer_number }} &nbsp;|&nbsp;
-<strong>Capacity:</strong> {{ installation.capacity_kw }} kW</p>
-{% for phase in ["Go/No-Go", "Proposal Appraisal", "Installation & Operation", "Installer Advisory"] %}
-  {% set rows = ehs | selectattr("phase", "equalto", phase) | list %}
-  {% if rows %}
-  <h4>{{ phase }}</h4>
-  <table border="1" cellpadding="5" cellspacing="0" width="100%">
-    <tr><th width="6%">S. No.</th><th>EHS Requirement</th><th width="14%">Status</th><th width="22%">Remarks</th></tr>
-    {% for row in rows %}
-    <tr><td>{{ loop.index }}</td><td>{{ row.question }}</td>
-        <td>{{ row.response or "" }}</td><td>{{ row.remarks or "" }}</td></tr>
-    {% endfor %}
-  </table>
-  {% endif %}
-{% endfor %}
-<p><strong>Overall EHS status:</strong> {{ survey.ehs_overall_status if survey else "" }}
-{% if survey and survey.ehs_conditions %}&mdash; {{ survey.ehs_conditions }}{% endif %}</p>
-<table width="100%"><tr>
-  <td>Date: {{ today }}<br>Place: {{ section.district if section else "" }}</td>
-  <td style="text-align:right">Signature of Authorized Person of Vendor with Stamp</td>
-</tr></table>""",
+		"body": _BANK_EHS_CHECKLIST,
 	},
 	{
 		"template_code": "BANK-QUOTATION",

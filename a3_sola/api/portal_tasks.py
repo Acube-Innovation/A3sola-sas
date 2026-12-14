@@ -347,7 +347,7 @@ def loan_pack(inst, row):
 			url = f"{base}&document={key}"
 			from a3_sola.api.loan_print import DOCUMENTS
 
-			out.append({"name": label, "kind": "Generated", "code": DOCUMENTS.get(key), "files": [{"label": "", "url": url + "&signed=1"}],
+			out.append({"name": label, "kind": "Generated", "code": DOCUMENTS.get(key), "files": [{"label": "", "url": url, "signable": True}],
 				"missing": [], "prints": [{"label": _("Print"), "url": url, "signable": True}]})
 		else:
 			out.append({"name": label, "kind": "Expected", "files": [], "missing": [],

@@ -296,9 +296,9 @@ class SolarInstallation(Document):
 				self.set(field, frappe.get_cached_value("Company", self.company, default) or None)
 
 	def guard_dealer_tasks(self):
-		"""A dealer cannot move a task barred to dealers (partner_scope.DEALER_BARRED_TASKS) -
-		Accept Customer - from the board, its page or its document: whatever path changed its
-		status, the save is refused."""
+		"""A dealer cannot move a task barred to dealers (partner_scope.dealer_barred) - Accept
+		Customer, or one an admin keeps from them - from the board, its page or its document:
+		whatever path changed its status, the save is refused."""
 		from a3_sola.api import partner_scope
 
 		before = self.get_doc_before_save()
@@ -306,8 +306,8 @@ class SolarInstallation(Document):
 			return
 		was = {r.stage_code: r.status for r in before.get("stages") or []}
 		for row in self.stages:
-			if row.stage_code in partner_scope.DEALER_BARRED_TASKS and was.get(row.stage_code) not in (None, row.status):
-				partner_scope.check_dealer_barred(row.stage_code, row.stage_name)
+			if row.stage_code in partner_scope.dealer_off_tasks(self.company) and was.get(row.stage_code) not in (None, row.status):
+				partner_scope.check_dealer_barred(row.stage_code, row.stage_name, company=self.company)
 
 	def validate_capacity(self):
 		"""Capacity must match the design estimate unless a manager overrode it."""

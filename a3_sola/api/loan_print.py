@@ -1,8 +1,8 @@
 # Copyright (c) 2026, Acube Innovations and contributors
 # For license information, please see license.txt
-"""A loan application's bank documents, printed: the covering letter or the vendor
-feasibility report, each one page on the company letterhead - as the Word files the bank
-is used to.
+"""A loan application's bank documents, printed: the covering letter (one page) or the vendor
+feasibility report (its page, then the EHS checklist) on the company letterhead - as the Word
+files the bank is used to.
 
 Rendered from the same Solar Document Templates the lender pack is generated from, with
 the application as its source, so a draft prints its own values. Nothing is saved.
@@ -57,7 +57,7 @@ def pdf(name, document=None, download=0, signed=1):
 		cover = documents.bank_proposal_cover(inst, context) if codes[0] == "BANK-PROJECT-PROPOSAL" else None
 		content = documents.letterhead_flow_pdf(pages[0], inst.company, signed=bool(signed), letter_head=head, cover=cover)
 	else:
-		content = documents.letterhead_pdf(pages, inst.company, signed=bool(signed), letter_head=head)
+		content = documents.letterhead_pages_pdf(pages, inst.company, signed=bool(signed), letter_head=head)
 	frappe.local.response.filecontent = content
 	frappe.local.response.type = "download" if frappe.utils.cint(download) else "pdf"
 

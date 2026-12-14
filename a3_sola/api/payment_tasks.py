@@ -201,7 +201,8 @@ def state(installation, task_code):
 		"confirmed_by": _full_name(row.completed_by) if row.status == "Completed" else "",
 		"confirmed_on": str(row.actual_completion_date or "") if row.status == "Completed" else "",
 		"remarks": row.remarks or "",
-		"can_mark": bool(inst.has_permission("write")) and row.status not in ("Completed", "Skipped"),
+		# Recording money stays with staff: a dealer may edit his jobs, not mark payments.
+		"can_mark": bool(inst.has_permission("write")) and not partner_scope.is_partner() and row.status not in ("Completed", "Skipped"),
 		"can_confirm": can_confirm() and awaiting(row),
 		**_phase_payments(inst, task_code),
 		# Asking for it until it comes: the advance only (api/payment_followup).

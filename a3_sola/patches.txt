@@ -392,3 +392,7 @@ a3_sola.patches.v1_3.proposal_sent_stage
 a3_sola.patches.v1_3.read_customer_documents
 # Form 2 and its fee follow the Form 1 fee, not the 50% payment (Form 1 lapses in thirty days).
 a3_sola.patches.v1_3.form2_before_half_payment
+# The vendor feasibility report gets its page 2 (the EHS checklist, as the client's Word file).
+a3_sola.patches.v1_3.feasibility_ehs_page
+# The feasibility report says "PM Surya Ghar Portal ID".
+a3_sola.patches.v1_3.surya_ghar_portal_id_label

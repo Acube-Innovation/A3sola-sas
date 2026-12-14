@@ -184,15 +184,31 @@ def has_permission(doc=None, ptype=None, user=None, **kwargs):
 #: freezes and the serial numbers, a dealer reads the design freezes.
 CONTRACTOR_TASKS = ("DSGN", "SDSGN", "SERIAL")
 DEALER_TASKS = ("DSGN", "SDSGN")
-#: Tasks a dealer never works - not opened, completed, skipped or reopened by him, whatever
-#: other roles he holds or whoever it is assigned to: accepting the customer is the company's
-#: own decision.
+#: Tasks kept from a company's dealers until its admin ticks them (Administration > Dealer
+#: Tasks): accepting the customer is the company's own decision by default.
 DEALER_BARRED_TASKS = ("ACPT",)
 
 
-def dealer_barred(code, user=None):
-	"""Whether `user` is a dealer and task `code` is one a dealer may not work."""
-	return code in DEALER_BARRED_TASKS and "dealer" in partner_kinds(user)
+def dealer_off_tasks(company=None):
+	"""The task codes `company` (the session's when not given) keeps from its dealers. Read
+	once a request per company."""
+	from a3_sola.api import dealer_tasks
+
+	company = company or dealer_tasks.session_company()
+	cache = frappe.flags.a3s_dealer_off = frappe.flags.a3s_dealer_off or {}
+	if company not in cache:
+		cache[company] = dealer_tasks.unticked(company)
+	return cache[company]
+
+
+def dealer_barred(code, user=None, company=None):
+	"""Whether `user` is a dealer and task `code` is one `company`'s dealers may not work."""
+	return "dealer" in partner_kinds(user) and code in dealer_off_tasks(company)
+
+
+def dealer_works(code, user=None, company=None):
+	"""Whether `user` is a dealer who may work task `code` on his own projects of `company`."""
+	return "dealer" in partner_kinds(user) and code not in dealer_off_tasks(company)
 
 
 #: How a dealer is named on a project's tasks: by his part, not by name.
@@ -206,24 +222,25 @@ def shown_name(user, name=None):
 	return name or user
 
 
-def check_dealer_barred(code, stage_name=None, user=None):
-	if dealer_barred(code, user):
+def check_dealer_barred(code, stage_name=None, user=None, company=None):
+	if dealer_barred(code, user, company):
 		frappe.throw(_("A dealer cannot work the {0} task. The company's staff do.").format(stage_name or code),
 			frappe.PermissionError, title=_("Not Permitted"))
 
 
 def may_open_task(installation, code, user=None):
 	"""Whether a partner may open a project's task page: his own task pages, or a task given
-	to him - a contractor's work, or a dealer's as the lead's owner (Advance Payment, Customer
-	Review). Staff always may."""
+	to him - a contractor's work - or, for a dealer, any task of his own projects an admin has
+	not kept from dealers. Staff always may."""
 	user = user or frappe.session.user
 	kinds = partner_kinds(user)
 	if not kinds:
 		return True
-	if dealer_barred(code, user):
+	company = frappe.db.get_value("Solar Installation", installation, "company")
+	if dealer_barred(code, user, company):
 		return False
-	if has_jobs(user):
-		# A partner with staff jobs works the tasks of his own projects, as their staff would.
+	if has_jobs(user) or dealer_works(code, user, company):
+		# A partner with staff jobs, or a dealer on a task he may work: his own projects' tasks.
 		return frappe.db.exists("Solar Installation", installation) and bool(
 			frappe.get_doc("Solar Installation", installation).has_permission("read", user=user))
 	if code in set(CONTRACTOR_TASKS if "contractor" in kinds else ()) | set(DEALER_TASKS if "dealer" in kinds else ()):
