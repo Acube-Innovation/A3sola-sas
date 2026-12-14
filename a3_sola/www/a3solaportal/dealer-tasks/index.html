@@ -1,0 +1,61 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- Administration > Dealer Tasks (api/dealer_tasks): a tick per project task; a ticked task a
+    dealer works on his own projects, an unticked one he only sees. Saved by
+    portal_dealer_tasks.js. Styled as Administration > Menu. -#}
+<style>
+	.a3s-menuset__group { padding: 0; overflow: hidden; }
+	.a3s-menuset__head { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 1rem; border-bottom: 1px solid var(--color-border);
+		background: var(--color-bg); font-weight: 800; font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; }
+	.a3s-menuset__head .a3s-check { flex: 1; font-size: inherit; }
+	.a3s-menuset__count { flex: none; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+	.a3s-menuset__items { list-style: none; margin: 0; padding: 0.35rem 0.5rem 0.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+	.a3s-menuset__item { display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 0.5rem; border-radius: 0.6rem; cursor: pointer; }
+	.a3s-menuset__item:hover { background: var(--color-accent-soft); }
+	.a3s-menuset__item input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--color-accent); }
+	.a3s-menuset__text { min-width: 0; display: grid; }
+	.a3s-menuset__title { font-size: 0.875rem; font-weight: 700; }
+	.a3s-menuset__sub { font-size: 0.75rem; color: var(--color-text-muted); }
+	.a3s-menuset__item.is-off .a3s-menuset__title { color: var(--color-text-muted); text-decoration: line-through; }
+</style>
+
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Dealer Tasks</h2>
+		<p class="a3s-main__sub">Tick the tasks {{ company | e }}'s dealers may work on their own projects: open, complete, skip or block, whether it is given to him or not. An unticked task he only sees on the board.</p>
+	</div>
+	<button type="button" class="a3s-btn a3s-btn--primary" data-dt-save disabled>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg>
+		<span>Save</span>
+	</button>
+</div>
+
+<p class="a3s-attach__status" data-dt-status role="status" aria-live="polite" hidden></p>
+
+{%- if not tasks %}
+<div class="a3s-card"><p class="a3s-main__sub">There is no project task template yet.</p></div>
+{%- else %}
+<section class="a3s-card a3s-menuset__group" data-dt-set aria-label="Project tasks">
+	<div class="a3s-menuset__head">
+		<label class="a3s-check"><input type="checkbox" data-dt-all aria-label="Tick every task"><span>Project tasks</span></label>
+		<span class="a3s-menuset__count" data-dt-count></span>
+	</div>
+	<ul class="a3s-menuset__items">
+		{%- for t in tasks %}
+		<li>
+			<label class="a3s-menuset__item{% if not t.on %} is-off{% endif %}">
+				<input type="checkbox" data-code="{{ t.code | e }}"{% if t.on %} checked{% endif %}>
+				<span class="a3s-menuset__text"><span class="a3s-menuset__title">{{ t.name | e }}</span>
+					<span class="a3s-menuset__sub">{{ t.code | e }}{% if t.money %} &middot; staff record the money{% endif %}</span></span>
+			</label>
+		</li>
+		{%- endfor %}
+	</ul>
+</section>
+{%- endif %}
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_dealer_tasks.js?v={{ a3s_asset_version('js/portal_dealer_tasks.js') }}"></script>
+{% endblock %}

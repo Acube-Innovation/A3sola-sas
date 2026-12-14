@@ -733,14 +733,15 @@ def may_complete(inst, code, user=None):
 	from a3_sola.api import task_assignees
 
 	user = user or frappe.session.user
-	if partner_scope.dealer_barred(code, user):
+	if partner_scope.dealer_barred(code, user, inst.company):
 		return False
 	if set(frappe.get_roles(user)).intersection(MANAGER_ROLES):
 		return True
 	row = _get_stage(inst, code)
 	people = set(task_assignees.people(inst, code)) | ({row.assigned_to} if row.get("assigned_to") else set())
 	if partner_scope.is_partner(user) and not partner_scope.has_jobs(user):
-		return user in people  # a partner completes only what is given to him
+		# A partner completes what is given to him; a dealer, too, every task he may work.
+		return user in people or partner_scope.dealer_works(code, user, inst.company)
 	return user in people if people else bool(inst.has_permission("write", user=user))
 
 

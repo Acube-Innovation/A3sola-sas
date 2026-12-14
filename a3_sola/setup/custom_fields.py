@@ -82,6 +82,10 @@ CUSTOM_FIELDS = {
 		 "insert_after": "default_structure_contractor"},
 		{"fieldname": "a3s_customer_care_cb", "fieldtype": "Column Break", "insert_after": "default_solar_meter_mode"},
 		{"fieldname": "support_contacts", "fieldtype": "Table", "options": "Company Support Contact", "label": "Support Contacts", "insert_after": "a3s_customer_care_cb"},
+		# Administration > Dealer Tasks (api/dealer_tasks): the task codes kept from this company's
+		# dealers, as a JSON list; blank until an admin saves the page (Accept Customer kept).
+		{"fieldname": "a3s_dealer_off_tasks", "fieldtype": "Small Text", "label": "Tasks Kept from Dealers", "hidden": 1,
+		 "insert_after": "support_contacts"},
 	],
 	# --------------------------------------------------------------------- File
 	"File": [

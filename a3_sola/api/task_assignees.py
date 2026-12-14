@@ -232,18 +232,18 @@ def default_people(inst, row, named=None):
 	whoever holds its position on the job."""
 	user = (named if named is not None else template_users(inst)).get(row.stage_code)
 	if user and frappe.db.get_value("User", user, "enabled"):
-		return _not_barred(row.stage_code, [user])
-	return _not_barred(row.stage_code, resolve(inst, row.default_assignee) if row.get("default_assignee") else [])
+		return _not_barred(inst, row.stage_code, [user])
+	return _not_barred(inst, row.stage_code, resolve(inst, row.default_assignee) if row.get("default_assignee") else [])
 
 
-def _not_barred(code, users):
-	"""A task barred to dealers (Accept Customer) is never given to one by default: a dealer
-	holding its position on the job - the Sales Co-ordinator - leaves it to be assigned."""
+def _not_barred(inst, code, users):
+	"""A task barred to dealers (Accept Customer, or one an admin keeps from them) is never
+	given to one by default: a dealer holding its position on the job leaves it to be assigned."""
 	from a3_sola.api import partner_scope
 
-	if code not in partner_scope.DEALER_BARRED_TASKS:
+	if code not in partner_scope.dealer_off_tasks(inst.get("company")):
 		return users
-	return [u for u in users if not partner_scope.dealer_barred(code, u)]
+	return [u for u in users if not partner_scope.dealer_barred(code, u, inst.get("company"))]
 
 
 def template_users(inst):
@@ -297,8 +297,8 @@ def set_task_assignees(installation, task_code, users=None):
 	from a3_sola.api import partner_scope
 
 	for user in users:
-		if partner_scope.dealer_barred(task_code, user):
-			frappe.throw(_("{0} cannot be given to a dealer: the company's staff accept the customer.").format(row.stage_name),
+		if partner_scope.dealer_barred(task_code, user, inst.company):
+			frappe.throw(_("{0} cannot be given to a dealer: it is kept from dealers (Administration > Dealer Tasks).").format(row.stage_name),
 				title=_("Not for a Dealer"))
 	before = people(inst, task_code)
 	# Only the project's company's people - one already on the task (its contractor, say) stays.
