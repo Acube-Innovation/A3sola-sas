@@ -30,7 +30,7 @@ ALIASES = {
 	"KSEB Bill": ("kseb bill", "electricity bill"),
 }
 #: Documents a task's record files on its Attachments card beside its checklist's, by task code.
-TASK_TYPES = {"FRM1": ("Feasibility Report",)}
+TASK_TYPES = {"FRM1": ("Feasibility Report",), "ACPT": ("Customer Signature",)}
 
 
 def _norm(text):

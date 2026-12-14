@@ -562,7 +562,8 @@
 		if (data.can_upload && !data.fixed) {
 			html += '<form class="a3s-form a3s-taskdocs__add">' +
 				'<label for="a3s-taskdoc-name">Add another document</label>' +
-				'<div class="a3s-taskdocs__addrow"><input type="text" id="a3s-taskdoc-name" placeholder="What is it? e.g. Sanction letter">' +
+				'<div class="a3s-taskdocs__addrow"><input type="text" id="a3s-taskdoc-name" placeholder="What is it? e.g. Sanction letter" list="a3s-taskdoc-suggest">' +
+				'<datalist id="a3s-taskdoc-suggest">' + (data.suggested || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + "</datalist>" +
 				'<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-upload-new>Choose file</button></div>' +
 				'<p class="a3s-field__hint">Up to ' + esc(data.max_file_mb) + " MB.</p></form>";
 		}
