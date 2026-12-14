@@ -13,7 +13,7 @@ The look of the **A3 Sola portal** (`/a3solaportal`), written down so every new 
 5. Talk to the server and give feedback the same way (section 6), and write UI text in the same voice (section 7).
 
 **Rules of the look**
-- One accent: orange `#f7941e`, used as the gradient `#f7941e → #fbb040` on primary buttons, active states and icons. Sky blue `#29abe2` is the only secondary colour.
+- One accent: orange `#f7941e`, used as the gradient `#f7941e → #fbb040` on primary buttons, active states and icons. Sky blue `#29abe2` is the only secondary colour. Exception: dealers (`Solar Dealer`) see blue — the shell adds `.a3s-dealer`, which swaps the `--color-accent*` tokens (`#1b8dc0 → #29abe2`). Write accent colours as tokens (`rgba(var(--color-accent-rgb), a)`), never as hex, so this swap reaches them.
 - Calm canvas: light grey page (`#f7f9fc`), white cards, hairline borders at 12% ink, soft shadows.
 - Everything is rounded: cards 1.25rem, tiles 1rem, inputs 0.75rem, buttons and pills fully round.
 - Small, bold, uppercase labels give structure: card titles, field labels, table headers, section and sidebar group titles.

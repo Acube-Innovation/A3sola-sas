@@ -6,15 +6,15 @@ Two partners log in to the portal:
 
 - a **dealer** (Solar Dealer) brings customers in. He sees the leads he brought (Lead's Dealer)
   and everything raised for them: the customer, survey, estimate, eligibility check, proposal,
-  quotation, and the project, to read;
+  quotation, sales order, and the project, to read;
 - a **contractor** (Solar Contractor Partner) installs. He sees the projects whose structure or
   electrical contractor is his Solar Contractor record (its Portal User), with their tasks and
   work orders.
 
 The doctype permissions say what a partner may do; this says to which records. Staff are never
 narrowed here: a user who holds any role besides a partner role is treated as staff. Combined
-with the company check in api/permissions, and bound to Lead, Customer and Quotation - which
-carry no company scoping - by the registry.
+with the company check in api/permissions, and bound to Lead, Customer and Quotation - which carry no company scoping - and Sales Order
+by the registry.
 """
 
 import frappe
@@ -145,6 +145,8 @@ def _kind_condition(kind, user, doctype):
 			"Solar Installation": by_sale,
 			"Customer": f"{t}.`name` in ({customers}) or {t}.`lead_name` in ({leads})",
 			"Quotation": f"{t}.`party_name` in ({leads}) or {t}.`party_name` in ({customers})",
+			"Sales Order": f"{t}.`customer` in ({customers}) or {t}.`customer` in "
+				f"(select `name` from `tabCustomer` where `lead_name` in ({leads}))",
 			"Installation Task": f"{t}.`solar_installation` in ({projects})",
 			"Installation Work Order": f"{t}.`solar_installation` in ({projects})",
 		}.get(doctype)
@@ -161,7 +163,7 @@ def _kind_condition(kind, user, doctype):
 
 
 def query_conditions(user=None, doctype=None, **kwargs):
-	"""permission_query_conditions for doctypes with no company scoping (Lead, Customer, Quotation)."""
+	"""permission_query_conditions for doctypes with no company scoping (Lead, Customer, Quotation, Sales Order)."""
 	return conditions(user or frappe.session.user, doctype) if doctype else ""
 
 
