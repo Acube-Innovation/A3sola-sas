@@ -53,6 +53,9 @@ def context(inst):
 		"cost": fmt_money(cost, precision=0 if cost == int(cost) else 2) if cost else "",
 		"signature": documents.image_src(company.get("epc_signature_image")) if company else "",
 		"stamp": documents.image_src(company.get("company_stamp_image")) if company else "",
+		# The First Party's: the Customer Signature uploaded on Accept Customer (api/task_files), the latest.
+		"customer_signature": documents.image_src(next((d.attachment for d in reversed(inst.get("documents") or [])
+			if d.stage_code == "ACPT" and d.document_name == "Customer Signature" and d.attachment), None)),
 	})
 
 

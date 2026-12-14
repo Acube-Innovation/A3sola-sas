@@ -191,6 +191,8 @@ def _panel(inst, task_code):
 		# The loan's list is the bank's, and Jan Samarth files its letter only: nothing is added by hand.
 		"fixed": task_code in ("LOAN", "DAL"),
 		"can_upload": bool(inst.has_permission("write")),
+		# Offered in "Add another document" (e.g. Accept Customer's Customer Signature).
+		"suggested": list(task_files.TASK_TYPES.get(task_code, ())),
 		"max_file_mb": get_max_file_size() // (1024 * 1024),
 	}
 
