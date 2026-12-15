@@ -247,6 +247,7 @@ WEBSITE_ROUTE_RULES = [
 	# static rule over a dynamic one, so `/leads/new` is listed explicitly or the create
 	# page would be read as a lead called "new".
 	{"from_route": "/a3solaportal/leads/new", "to_route": "a3solaportal/leads/new"},
+	{"from_route": "/a3solaportal/leads/report", "to_route": "a3solaportal/leads/report"},
 	{"from_route": "/a3solaportal/leads/<name>", "to_route": "a3solaportal/leads/view"},
 	{"from_route": "/a3solaportal/leads/<name>/edit", "to_route": "a3solaportal/leads/edit"},
 	# Collections with a portal detail page (collections.DETAIL_SLUGS), same shape, in the

@@ -1,0 +1,74 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Lead report</h2>
+		<p class="a3s-main__sub">Leads that came in between two dates, and how far each has got since.</p>
+	</div>
+	<a class="a3s-btn a3s-btn--secondary" href="/a3solaportal/leads">Back to leads</a>
+</div>
+
+{#- one GET form, so a report is a shareable URL -#}
+<form class="a3s-filterrow" method="get" action="/a3solaportal/leads/report">
+	<label for="from_date">From</label>
+	<input class="a3s-toolbar__select" type="date" id="from_date" name="from_date" value="{{ from_date }}" max="{{ to_date }}" required>
+	<label for="to_date">To</label>
+	<input class="a3s-toolbar__select" type="date" id="to_date" name="to_date" value="{{ to_date }}" required>
+	<button type="submit" class="a3s-btn a3s-btn--primary">Show</button>
+	{%- for r in ranges %}
+	<a class="a3s-btn a3s-btn--secondary" href="/a3solaportal/leads/report?from_date={{ r.from }}&to_date={{ r.to }}"{% if r.from == from_date and r.to == to_date %} aria-current="true"{% endif %}>{{ r.label }}</a>
+	{%- endfor %}
+</form>
+
+{% if counts.total %}
+<section class="a3s-dash-stats a3s-dash-stats--four" aria-label="Summary">
+	{%- for stat in stats %}
+	<div class="a3s-card a3s-dash-stat">
+		<span class="a3s-dash-stat__icon a3s-dash-stat__icon--{{ stat.tone }}" aria-hidden="true"><svg class="a3s-ic a3s-ic--lg"><use href="#ic-{{ stat.ic }}"></use></svg></span>
+		<div>
+			<span class="a3s-dash-stat__label">{{ stat.label }}</span>
+			<span class="a3s-dash-stat__value">{{ stat.value }}</span>
+			<span class="a3s-dash-stat__note">{{ stat.note }}</span>
+		</div>
+	</div>
+	{%- endfor %}
+</section>
+
+<div class="a3s-card a3s-tablewrap">
+	<table class="a3s-table a3s-table--even">
+		<caption class="a3s-sr-only">How far the {{ counts.total }} leads got</caption>
+		<thead>
+			<tr><th>Stage reached</th><th>Leads</th><th>Of all leads</th></tr>
+		</thead>
+		<tbody>
+			{%- for s in stages %}
+			<tr><td>{{ s.label }}</td><td>{{ s.n }}</td><td>{{ s.pct }}</td></tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+</div>
+{%- for b in breakdowns %}
+<h3 class="a3s-card__title a3s-leadreport__heading">{{ b.title }}</h3>
+<div class="a3s-card a3s-tablewrap">
+	<table class="a3s-table a3s-table--even a3s-leadreport__table">
+		<thead>
+			<tr><th>{{ b.head }}</th><th>Leads</th><th>Pending</th><th>Converted</th><th>Lost</th><th>Proposal</th><th>Quotation</th><th>Sales order</th></tr>
+		</thead>
+		<tbody>
+			{%- for r in b.rows %}
+			<tr><td>{{ r.label | e }}</td><td>{{ r.total }}</td><td>{{ r.pending }}</td><td>{{ r.converted }}</td><td>{{ r.lost }}</td><td>{{ r.proposal }}</td><td>{{ r.quotation }}</td><td>{{ r.order }}</td></tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+</div>
+{%- endfor %}
+<p class="a3s-list__note">Counted by the date the lead was created. A quotation counts once it is submitted; a lead with several quotations or orders counts once.</p>
+{% else %}
+<div class="a3s-card a3s-empty">
+	<span class="a3s-empty__icon" aria-hidden="true"><svg class="a3s-ic a3s-ic--lg"><use href="#ic-lead"></use></svg></span>
+	<h3 class="a3s-empty__title">No leads in these dates</h3>
+	<p class="a3s-empty__text">No lead came in between these dates. Try a wider range.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -152,7 +152,9 @@
 				letterhead: v.letterhead }, "Sending…", "Sent. The task is complete.");
 		} else if (act.dataset.act === "done") {
 			if (!window.confirm("Mark the task complete? Do this once the data has reached the contractor.")) return;
-			run("serials_task.mark_complete", {}, "Completing…", "The task is complete.");
+			window.a3sTaskFields({ installation: installation, task_code: root.dataset.task }).then(function (go) {
+				if (go) run("serials_task.mark_complete", {}, "Completing…", "The task is complete.");
+			});
 		}
 	});
 

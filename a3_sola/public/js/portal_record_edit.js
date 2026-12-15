@@ -345,6 +345,7 @@
 		return reason ? "Could not save: " + reason.replace(/<[^>]*>/g, "") : "";
 	}
 
+	var asked = false;
 	form.addEventListener("submit", function (event) {
 		event.preventDefault();
 		var completing = !!(event.submitter && event.submitter.hasAttribute("data-complete"));
@@ -357,6 +358,18 @@
 					return e.label.replace("*", "").trim(); }).join(", ") + ".", "error");
 				return;
 			}
+			/* What is still empty - on this form, and in the details the task's documents print -
+			   is asked for once, in a dialog (portal_task_fields.js); then the form is sent again. */
+			if (!asked) {
+				var submitter = event.submitter, el = form.elements;
+				window.a3sTaskFields(name ? { slug: slug, name: name }
+					: { installation: el.source_dt && el.source_dt.value === "Solar Installation" ? el.source.value : "",
+						task_code: el.source_task ? el.source_task.value : "" }, form).then(function (go) {
+					if (go) { asked = true; form.requestSubmit(submitter); }
+				});
+				return;
+			}
+			asked = false;
 		}
 		markInvalid("lead_name", false);
 		markInvalid("company_name", false);

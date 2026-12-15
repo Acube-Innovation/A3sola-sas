@@ -140,10 +140,13 @@
 		if (act.dataset.act === "upload") picker.click();
 		if (act.dataset.act === "save" || act.dataset.act === "done") {
 			var done = act.dataset.act === "done";
-			setStatus(done ? "Marking dispatched…" : "Saving…");
-			call(done ? "dispatch_task.mark_dispatched" : "dispatch_task.save", Object.assign({ installation: installation }, values()))
-				.then(function (s) { state = s; paint(); setStatus(done ? "Dispatched. The task is complete." : "Saved.", "ok"); })
-				.catch(function (err) { setStatus(err.message, "error"); });
+			(done ? window.a3sTaskFields({ installation: installation, task_code: state.task.code }) : Promise.resolve(true)).then(function (go) {
+				if (!go) return;
+				setStatus(done ? "Marking dispatched…" : "Saving…");
+				call(done ? "dispatch_task.mark_dispatched" : "dispatch_task.save", Object.assign({ installation: installation }, values()))
+					.then(function (s) { state = s; paint(); setStatus(done ? "Dispatched. The task is complete." : "Saved.", "ok"); })
+					.catch(function (err) { setStatus(err.message, "error"); });
+			});
 		}
 	});
 

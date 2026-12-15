@@ -4785,6 +4785,10 @@ a.a3s-work__link:hover { color: var(--color-accent-hover); text-decoration: unde
 .a3s-support__search input { flex: 1 1 auto; }
 .a3s-support__companies { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .a3s-support__heading { margin: 2rem 0 0.75rem; }
+/* lead report: space between one table and the next table's heading */
+.a3s h3.a3s-leadreport__heading { margin: 2.25rem 0 0.75rem; font-size: 1.05rem; }  /* over ".a3s h3" */
+/* the name column takes the room it needs, the seven count columns share the rest */
+.a3s-leadreport__table th:first-child { width: 30%; }
 
 /* ================================================================== Event registration
  * /register/<key> (www/register): the page an event's QR code opens. Phone first, no menu. */

@@ -75,7 +75,7 @@
 	.a3s-serials__send { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
 	.a3s-serials .a3s-form__actions { margin-top: 1.25rem; }
 </style>
-<section class="a3s-card a3s-edit__card a3s-serials" data-serials data-installation="{{ installation | e }}">
+<section class="a3s-card a3s-edit__card a3s-serials" data-serials data-installation="{{ installation | e }}" data-task="{{ task_code | e }}">
 	<div data-serials-body></div>
 	<p class="a3s-attach__status" data-serials-status role="status" aria-live="polite" hidden></p>
 	<script type="application/json" data-serials-data>{{ serials_page | tojson }}</script>
@@ -172,7 +172,7 @@
 	.a3s-supbill__drop { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem; border: 1px dashed var(--color-accent); border-radius: var(--radius-tile); background: var(--color-accent-soft); }
 	.a3s-supbill .a3s-form__actions { margin-top: 1.25rem; }
 </style>
-<section class="a3s-card a3s-edit__card a3s-supbill" data-supbill data-installation="{{ installation | e }}">
+<section class="a3s-card a3s-edit__card a3s-supbill" data-supbill data-installation="{{ installation | e }}" data-task="{{ task_code | e }}">
 	<div data-supbill-body></div>
 	<p class="a3s-attach__status" data-supbill-status role="status" aria-live="polite" hidden></p>
 	<input type="file" accept="application/pdf,image/*" multiple hidden data-supbill-file aria-label="Choose the suppliers' invoices">
@@ -200,7 +200,7 @@
 	.a3s-serent .a3s-table td.new { color: var(--color-accent-hover); font-weight: 700; }
 	.a3s-serent .a3s-form__actions { margin-top: 1.25rem; }
 </style>
-<section class="a3s-card a3s-edit__card a3s-serent" data-serent data-installation="{{ installation | e }}">
+<section class="a3s-card a3s-edit__card a3s-serent" data-serent data-installation="{{ installation | e }}" data-task="{{ task_code | e }}">
 	<div data-serent-body></div>
 	<p class="a3s-attach__status" data-serent-status role="status" aria-live="polite" hidden></p>
 	<input type="file" accept="application/pdf,image/*" hidden data-serent-file aria-label="Choose a photo or PDF of the serial numbers">
