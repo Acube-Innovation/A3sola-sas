@@ -182,7 +182,7 @@
 					{%- endif %}
 				</td>
 
-				<td><span class="a3s-badge">{{ r.pipeline_stage | e }}</span></td>
+				<td><a class="a3s-badge" href="{{ r.stage_route or r.route }}" title="Open this step">{{ r.pipeline_stage | e }}</a></td>
 
 				{#- ---- 5. where it stands, and with whom -------------------------- #}
 				<td class="a3s-table__status">

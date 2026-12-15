@@ -79,26 +79,29 @@ def _titles(doctype, ids, field):
 	return {r["name"]: r.get(field) or r["name"] for r in rows}
 
 
-def _pipeline_stages(rows):
-	"""The furthest workflow record reached by each listed consumer."""
+def _pipeline_stages(rows, routes=None):
+	"""The furthest workflow record reached by each listed consumer. `routes`, when given, is
+	filled with that record's portal page, so the list's stage can open it."""
+	routes = {} if routes is None else routes
 	consumer_names = [r.name for r in rows]
 	stages = {name: "Customer Created" for name in consumer_names}
 	if not consumer_names:
 		return stages
 
 	quotations = []
-	for doctype, label in (
-		("Site Survey", "Site Survey"),
-		("Solar Design Estimate", "Design Proposal"),
-		("Subsidy Eligibility Check", "Eligibility Check"),
-		("Solar Proposal", "Solar Proposal"),
-		("Quotation", "Quotation"),
+	for doctype, label, slug in (
+		("Site Survey", "Site Survey", "site-surveys"),
+		("Solar Design Estimate", "Design Proposal", "design-estimates"),
+		("Subsidy Eligibility Check", "Eligibility Check", "subsidy-eligibility"),
+		("Solar Proposal", "Solar Proposal", "proposals"),
+		("Quotation", "Quotation", "quotations"),
 	):
 		records = frappe.get_all(doctype,
 			filters={"solar_consumer": ("in", consumer_names), "docstatus": ("<", 2)},
 			fields=["name", "solar_consumer"], order_by="creation desc", limit_page_length=0)
-		for record in records:
+		for record in reversed(records):  # newest last, so its route is the one kept
 			stages[record.solar_consumer] = label
+			routes[record.solar_consumer] = record_route(slug, record.name)
 		if doctype == "Quotation":
 			quotations = records
 
@@ -115,12 +118,14 @@ def _pipeline_stages(rows):
 			for item in order_items:
 				if item.parent in active_orders:
 					stages[consumer_by_quotation[item.prevdoc_docname]] = "Sales Order"
+					routes[consumer_by_quotation[item.prevdoc_docname]] = record_route("sales-orders", item.parent)
 
 	projects = frappe.get_all("Solar Installation",
 		filters={"solar_consumer": ("in", consumer_names), "docstatus": ("<", 2)},
 		fields=["name", "solar_consumer"], limit_page_length=0)
 	for project in projects:
 		stages[project.solar_consumer] = "Project"
+		routes[project.solar_consumer] = record_route("projects", project.name)
 
 	return stages
 
@@ -202,7 +207,8 @@ def get_context(context):
 		filters=filters, or_filters=or_filters,
 		order_by="modified desc", limit_page_length=LIMIT,
 	)
-	pipeline_stages = _pipeline_stages(rows)
+	stage_routes = {}
+	pipeline_stages = _pipeline_stages(rows, stage_routes)
 
 	# The scheme is the lead's, so the leads on this page are read once and their schemes
 	# resolved from that - two queries, not two per row.
@@ -246,6 +252,7 @@ def get_context(context):
 		r["section_name"] = sections.get(r.discom_section) or ""
 		r["status_slug"] = (r.status or "").lower().replace(" ", "-")
 		r["pipeline_stage"] = pipeline_stages.get(r.name, "Customer Created")
+		r["stage_route"] = stage_routes.get(r.name)
 		# A partner's customers are all his own: no Dealer badge.
 		r["dealer_name"] = (people.get(r.dealer) or r.dealer) if r.dealer and context.show_scope else ""
 		# The follow-up view: where the lead is on the cadence, and when it is next followed up.

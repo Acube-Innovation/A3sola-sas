@@ -115,7 +115,9 @@
 			if (!act) return;
 			closeMenu();
 			if (act.dataset.act === "documents") showDocuments(task);
-			else if (act.dataset.act === "complete") askComplete(task);
+			else if (act.dataset.act === "complete") {
+				window.a3sTaskFields({ installation: installation, task_code: task.code }).then(function (go) { if (go) askComplete(task); });
+			}
 			else if (act.dataset.act === "skip") askSkip(task);
 			else if (act.dataset.act === "unskip") askUnskip(task);
 			else if (act.dataset.act === "reopen") window.a3sReopenTask(installation, task.code, task.name);

@@ -194,7 +194,9 @@
 			run("fetch_from_bills", { installation: installation }, "Serial numbers fetched from the supplier invoice.");
 		} else if (e.target.closest("[data-done]")) {
 			if (dirty) { setStatus("Save the serial numbers first.", "error"); return; }
-			run("mark_done", { installation: installation }, "Enter Serial Numbers is done.");
+			window.a3sTaskFields({ installation: installation, task_code: root.dataset.task }).then(function (go) {
+				if (go) run("mark_done", { installation: installation }, "Enter Serial Numbers is done.");
+			});
 		} else if (e.target.closest("[data-pick]")) picker.click();
 		else if (e.target.closest("[data-clear-read]")) { read = null; repaintRead(); }
 		else if (e.target.closest("[data-add-read]")) {

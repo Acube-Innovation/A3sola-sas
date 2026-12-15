@@ -854,8 +854,11 @@
 		else if (e.target.closest("[data-done]")) {
 			if (busy) return;
 			busy = true;
-			call("mark_done", { installation: installation }).then(function (s) {
-				state = s; paint(); setStatus("Supplier Invoice is done.", "ok");
+			window.a3sTaskFields({ installation: installation, task_code: root.dataset.task }).then(function (go) {
+				if (!go) return;
+				return call("mark_done", { installation: installation }).then(function (s) {
+					state = s; paint(); setStatus("Supplier Invoice is done.", "ok");
+				});
 			}).catch(function (err) { setStatus(err.message, "error"); }).then(function () { busy = false; });
 		}
 	});
