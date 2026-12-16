@@ -498,7 +498,7 @@ def unproposed_estimates(limit=100):
 def list_columns(records):
 	"""The Solar Design Proposal list's columns after the customer's name (collections.list_context):
 	the proposal over its date; the consumer - the site's location, its district in a pill and the
-	consumer number; and the quotation made from the proposal over its date. The mobile number
+	consumer number; the quotation made from the proposal over its date; and its status, a badge. The mobile number
 	is the line under the name. The sequence is not shown: it is the proposal number's own last part.
 
 	Returns (headers, {proposal: {"sub", "cells"}}). The quotation is its current version's, as the
@@ -508,7 +508,7 @@ def list_columns(records):
 
 	names = [r.name for r in records] or [""]
 	proposals = frappe.get_all(DOCTYPE, filters={"name": ["in", names]},
-		fields=["name", "mobile_no", "proposal_date", "location", "district", "consumer_number"])
+		fields=["name", "mobile_no", "proposal_date", "location", "district", "consumer_number", "status"])
 	quotations = {}
 	if frappe.has_permission("Quotation", "read"):
 		found, versions = {}, {}
@@ -537,8 +537,11 @@ def list_columns(records):
 			_lines({"text": p.name}, {"text": date(p.proposal_date)}),
 			_lines({"text": p.location}, {"text": p.district, "pill": True}, {"text": p.consumer_number}),
 			_lines({"text": q.name}, {"text": date(q.transaction_date)}),
+			{"text": p.status or "—", "lines": [], "primary": False, "num": False,
+				"status": True, "badge": bool(p.status), "route": None},
 		]}
 	headers = [{"label": _(label), "num": False, "status": False} for label in ("Design Proposal", "Consumer", "Quotation")]
+	headers.append({"label": _("Status"), "num": False, "status": True})
 	return headers, rows
 
 

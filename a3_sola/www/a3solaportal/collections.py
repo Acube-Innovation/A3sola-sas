@@ -18,6 +18,7 @@ import re
 import frappe
 from frappe import _
 from frappe.model.base_document import get_controller
+from frappe.utils import cint, flt
 
 from a3_sola.api import assignments, installation_lead, portal_chain
 from a3_sola.www.a3solaportal import fill_shell
@@ -51,6 +52,8 @@ COLLECTIONS = {
 	# Proposal tab), so New opens step one of a design estimate, and a proposal is edited in that
 	# builder (edit_route). The list adds the estimates not yet made into a proposal (proposals/index).
 	"proposals": {"doctype": "Solar Proposal", "title": "Solar Design Proposal", "singular": "design proposal", "subtitle": "Design and offer", "icon": "doc",
+	              # By the package quoted on any of its estimates: kW, DCR, grid type (_package_filters).
+	              "package_filters": ("Solar Proposal Estimate", "parent"),
 	              "new_route": "/a3solaportal/design-estimates/new", "search_hint": "Search by customer name, proposal or lead ID",
 	              # Its columns are laid out by the proposal: the mobile under the name, then the
 	              # proposal, the consumer and the quotation made from it, a line or more each.
@@ -60,11 +63,13 @@ COLLECTIONS = {
 	              "list_whatsapp": "/api/method/a3_sola.api.portal_proposal.pdf?name="},
 	# An ERPNext Quotation. Its list is metadata-driven like the rest; its create and
 	# detail pages are the pricing builder (www/a3solaportal/quotations).
-	"quotations": {"doctype": "Quotation", "title": "Quotation", "singular": "quotation", "subtitle": "Priced offer", "icon": "calc"},
+	"quotations": {"doctype": "Quotation", "title": "Quotation", "singular": "quotation", "subtitle": "Priced offer", "icon": "calc",
+	               "package_filters": ("Quotation", "name")},
 	# An ERPNext Sales Order. Created from a quotation by ERPNext's own mapping, so the
 	# items and taxes arrive intact; the portal only ever reads and edits the draft.
 	# ERPNext refuses an order without a delivery date though its field is not marked so.
 	"sales-orders": {"doctype": "Sales Order", "title": "Sales Order", "singular": "sales order", "subtitle": "Confirmed orders", "icon": "cart",
+		"list_filters": ["customer", "delivery_status", "billing_status"], "date_filter": "transaction_date",
 		"required": ("delivery_date",),
 		# A week from today, on a working day; the person may change it, but not to a weekend.
 		"defaults": {"delivery_date": "a3_sola.overrides.sales_order.default_delivery_date"},
@@ -305,7 +310,8 @@ def list_context(context, slug):
 	or_filters = None
 	if q:
 		like = f"%{q}%"
-		searchable = ["name"] + [c.fieldname for c in columns if c.fieldtype in TEXTUAL]
+		# The title (a sales order's customer name) is searched too, though it is no column.
+		searchable = ["name"] + ([title_field] if title_field else []) + [c.fieldname for c in columns if c.fieldtype in TEXTUAL]
 		or_filters = [[fn, "like", like] for fn in dict.fromkeys(searchable)]
 		# A linked record is searched by its name as well as its id: "Shiju" finds the
 		# estimates of the consumer Mr Shiju, not only those whose ids contain it.
@@ -314,17 +320,44 @@ def list_context(context, slug):
 			if matches:
 				or_filters.append([df.fieldname, "in", matches])
 
-	# Narrowed to one linked record - the consumer, say - chosen from the list's filter.
+	# Narrowed to one linked record - the consumer, say - or one value of a Select - a
+	# delivery status - chosen from the list's filter.
 	filters, list_filters = {}, []
 	for fieldname in cfg.get("list_filters") or []:
 		df = meta.get_field(fieldname)
-		if not df or df.fieldtype != "Link":
+		if not df or df.fieldtype not in ("Link", "Select"):
 			continue
 		chosen = (frappe.form_dict.get(fieldname) or "").strip()
 		if chosen:
 			filters[fieldname] = chosen
-		list_filters.append({"fieldname": fieldname, "label": _(df.label), "value": chosen,
-			"choices": link_choices(df.options)})
+		choices = link_choices(df.options) if df.fieldtype == "Link" else [
+			{"value": o, "label": _(o)} for o in (df.options or "").split("\n") if o]
+		list_filters.append({"fieldname": fieldname, "label": _(df.label), "value": chosen, "choices": choices})
+
+	# `date_filter`: the record's date within a period - this month, last year - as Frappe's
+	# Timespan filter reads it.
+	date_chosen = {}
+	if cfg.get("date_filter"):
+		period = (frappe.form_dict.get("period") or "").strip()
+		date_from, date_to = _date_arg("from_date"), _date_arg("to_date")
+		if period == "custom":
+			# Either end may be left open: from a date on, or up to one.
+			if date_from or date_to:
+				filters[cfg["date_filter"]] = (["between", [date_from, date_to]] if date_from and date_to
+					else [">=", date_from] if date_from else ["<=", date_to])
+			date_chosen.update({k: v for k, v in (("period", period), ("from_date", date_from), ("to_date", date_to)) if v})
+		elif period in DATE_PERIODS:
+			filters[cfg["date_filter"]] = ["Timespan", period]
+			date_chosen["period"] = period
+		list_filters.append({"fieldname": "period", "label": _("Date"), "all_label": _("Any date"),
+			"value": date_chosen.get("period", ""), "range": {"from": date_from, "to": date_to},
+			"choices": [{"value": k, "label": _(v)} for k, v in DATE_PERIODS.items()] + [{"value": "custom", "label": _("Custom range")}]})
+
+	package_chosen = {}
+	if cfg.get("package_filters"):
+		names, package_chosen = _package_filters(list_filters, *cfg["package_filters"])
+		if names is not None:
+			filters["name"] = ("in", names or [""])
 
 	# A cancelled document has been withdrawn or replaced by its amendment (the proposal's
 	# "-1"), so the list shows what stands; the cancelled one still opens from its link.
@@ -430,7 +463,7 @@ def list_context(context, slug):
 	context.total = len(rows)
 	context.q = q
 	context.list_filters = list_filters
-	context.pager = _pager(slug, page, pages, total_count, len(rows), q, filters)
+	context.pager = _pager(slug, page, pages, total_count, len(rows), q, {**filters, **package_chosen, **date_chosen})
 	context.filtered = bool(filters)
 	# A list runs the full width of the page.
 	context.main_wide = True
@@ -439,6 +472,69 @@ def list_context(context, slug):
 
 #: Records on one page of a list.
 LIST_PAGE_SIZE = 20
+
+
+def _date_arg(key):
+	"""A YYYY-MM-DD date from the query string, or "" when absent or not a date."""
+	value = (frappe.form_dict.get(key) or "").strip()
+	try:
+		return frappe.utils.getdate(value).isoformat() if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else ""
+	except Exception:
+		return ""
+
+
+# Frappe Timespan values offered by a list's `date_filter`, in the order shown.
+DATE_PERIODS = {
+	"today": "Today", "this week": "This week", "this month": "This month", "last month": "Last month",
+	"this quarter": "This quarter", "last quarter": "Last quarter", "this year": "This year", "last year": "Last year",
+}
+
+
+# (query param, Solar Package field, label, the "any" option)
+PACKAGE_FILTERS = (
+	("package", "name", "Package", "All packages"),
+	("kw", "capacity_kw", "Capacity", "All kW"),
+	("dcr", "is_dcr_compliant", "DCR", "DCR and non-DCR"),
+	("system_type", "system_type", "System type", "All system types"),
+)
+
+
+def _package_filters(list_filters, source, record_field):
+	"""Records narrowed by the Solar Package they quote: the package itself, its kW, DCR or not,
+	and grid type. `source` is the doctype whose solar_package holds it and `record_field`
+	names the record there ("parent" for a child table, "name" for the record itself). Adds the
+	dropdowns to list_filters; returns the matching record names (None when nothing is chosen)
+	and the choices, for the pager."""
+	meta = frappe.get_meta("Solar Package")
+	packages = frappe.get_list("Solar Package", limit_page_length=0, order_by="capacity_kw asc, name asc",
+		fields=["name", "specification_code", "package_name", "capacity_kw", "is_dcr_compliant", "system_type"])
+
+	def value(pkg, field):
+		v = pkg.get(field)
+		return f"{flt(v):g}" if field == "capacity_kw" else str(cint(v)) if field == "is_dcr_compliant" else (v or "")
+
+	def select_options(field):
+		return [{"value": o, "label": _(o)} for o in (meta.get_field(field).options or "").split("\n") if o]
+
+	choices = {
+		"name": [{"value": p.name, "label": p.specification_code or p.package_name or p.name} for p in packages],
+		"capacity_kw": [{"value": v, "label": f"{v} kW"} for v in dict.fromkeys(value(p, "capacity_kw") for p in packages if flt(p.capacity_kw))],
+		"is_dcr_compliant": [{"value": "1", "label": _("DCR")}, {"value": "0", "label": _("Non-DCR")}],
+		"system_type": select_options("system_type"),
+	}
+	chosen = {}
+	for param, field, label, all_label in PACKAGE_FILTERS:
+		v = (frappe.form_dict.get(param) or "").strip()
+		if v:
+			chosen[param] = v
+		list_filters.append({"fieldname": param, "label": _(label), "all_label": _(all_label), "value": v, "choices": choices[field]})
+	if not chosen:
+		return None, chosen
+	fields = {param: field for param, field, *_rest in PACKAGE_FILTERS}
+	matching = [p.name for p in packages if all(value(p, fields[k]) == v for k, v in chosen.items())]
+	names = frappe.get_all(source, filters={"solar_package": ("in", matching)}, pluck=record_field,
+		distinct=True) if matching else []
+	return names, chosen
 
 
 def _pager(slug, page, pages, total_count, shown, q, filters):
