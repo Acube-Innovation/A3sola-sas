@@ -50,11 +50,19 @@
 				{%- if lead.lead_owner %}<span>Owner {{ lead.lead_owner | e }}</span>{% endif %}
 			</p>
 		</section>
+		<div class="a3s-edit__expand"><button type="button" class="a3s-btn a3s-btn--ghost" data-expand-all aria-expanded="false">Expand all</button></div>
 
 		{#- ---- one long row per section --------------------------------------- #}
 		{%- for section in sections %}
-		<section class="a3s-card a3s-edit__card a3s-wizard__panel" id="panel-{{ section.key }}" data-step="{{ loop.index0 }}">
-			<h3 class="a3s-edit__card-title">{{ section.label }}</h3>
+		<section class="a3s-card a3s-edit__card a3s-wizard__panel is-collapsed" id="panel-{{ section.key }}" data-step="{{ loop.index0 }}">
+			<h3 class="a3s-edit__card-title">
+				<button type="button" class="a3s-edit__toggle" aria-expanded="false" aria-controls="body-{{ section.key }}">
+					<span class="a3s-edit__toggle-label">{{ section.label }}</span>
+					<span class="a3s-edit__toggle-count" data-panel-count></span>
+					<svg class="a3s-ic a3s-edit__chevron" aria-hidden="true"><use href="#ic-chevron"></use></svg>
+				</button>
+			</h3>
+			<div class="a3s-edit__body" id="body-{{ section.key }}" hidden>
 			<div class="a3s-form__grid">
 				{%- for f in section.fields %}
 				{#- A link's list, or a long one, can be typed in to find its entry (portal_combo_fields.html). -#}
@@ -105,6 +113,7 @@
 					{%- endif %}
 				</div>
 				{%- endfor %}
+			</div>
 			</div>
 		</section>
 		{%- endfor %}

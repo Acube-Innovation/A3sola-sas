@@ -115,6 +115,9 @@
 				{%- if record.owner %}<span>Owner {{ record.owner | e }}</span>{% endif %}
 			</p>
 		</section>
+		{%- if groups %}
+		<div class="a3s-edit__expand"><button type="button" class="a3s-btn a3s-btn--ghost" data-expand-all aria-expanded="false">Expand all</button></div>
+		{%- endif %}
 
 		{%- for g in groups %}
 		{#- Each section opens and closes from its heading, one open at a time, as on the edit

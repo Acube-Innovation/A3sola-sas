@@ -11,20 +11,40 @@
 	</a>
 </div>
 
-<form class="a3s-toolbar" method="get" action="/a3solaportal/{{ collection.slug }}" role="search">
-	<input class="a3s-toolbar__search" type="search" name="q" value="{{ q }}"
-	       placeholder="{{ collection.search_hint or ('Search ' ~ (collection.title | lower)) }}" aria-label="Search {{ collection.title | lower }}">
-	{%- for f in list_filters or [] %}
-	{#- Choosing one applies it at once; the search typed beside it is kept. -#}
-	<select class="a3s-toolbar__select" name="{{ f.fieldname }}" aria-label="Filter by {{ f.label | e }}" onchange="this.form.submit()">
-		<option value="">All {{ f.label | lower | e }}s</option>
-		{%- for c in f.choices %}
-		<option value="{{ c.value | e }}"{% if c.value == f.value %} selected{% endif %}>{{ c.label | e }}</option>
+{%- set filters_on = (list_filters or []) | selectattr("value") | list | length > 0 %}
+<form class="a3s-list__filters" method="get" action="/a3solaportal/{{ collection.slug }}" role="search">
+	<div class="a3s-toolbar">
+		{%- for f in list_filters or [] %}
+		{#- Choosing one applies it at once; a search typed below is kept. -#}
+		{#- A date filter's "Custom range" opens From and To instead of applying at once. -#}
+		<select class="a3s-toolbar__select" name="{{ f.fieldname }}" aria-label="Filter by {{ f.label | e }}"
+		        onchange="{% if f.range %}var r = this.form.querySelector('[data-date-range]'); if (this.value === 'custom') { r.hidden = false; r.querySelector('input').focus(); return; }{% endif %}this.form.submit()">
+			<option value="">{{ (f.all_label or ("All " ~ (f.label | lower) ~ ("es" if f.label.endswith("s") else "s"))) | e }}</option>
+			{%- for c in f.choices %}
+			<option value="{{ c.value | e }}"{% if c.value == f.value %} selected{% endif %}>{{ c.label | e }}</option>
+			{%- endfor %}
+		</select>
+		{%- if f.range %}
+		<span class="a3s-toolbar__range" data-date-range{% if f.value != "custom" %} hidden{% endif %}>
+			<input class="a3s-toolbar__select" type="date" name="from_date" value="{{ f.range.from }}" aria-label="From date" onchange="this.form.submit()">
+			<span aria-hidden="true">to</span>
+			<input class="a3s-toolbar__select" type="date" name="to_date" value="{{ f.range.to }}" aria-label="To date" onchange="this.form.submit()">
+		</span>
+		{%- endif %}
 		{%- endfor %}
-	</select>
-	{%- endfor %}
-	<button type="submit" class="a3s-btn a3s-btn--ghost">Search</button>
-	{%- if q or filtered %}<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/{{ collection.slug }}">Clear</a>{% endif %}
+		{#- Search, as on Leads: the first click opens the search box under this row and puts the
+		    cursor in it; with the box open, the button (or Enter in the box) runs the search. -#}
+		<button type="submit" class="a3s-btn a3s-btn--filter" aria-controls="a3s-list-search" aria-expanded="{{ 'true' if q else 'false' }}"
+		        onclick="var row = document.getElementById('a3s-list-search'); if (row.hidden) { row.hidden = false; this.setAttribute('aria-expanded', 'true'); row.querySelector('input').focus(); return false; }">
+			<span class="a3s-btn--filter__ic"><svg class="a3s-ic" aria-hidden="true"><use href="#ic-filter"></use></svg></span><span class="a3s-btn--filter__label">Search</span>
+		</button>
+		{%- if q or filters_on %}<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/{{ collection.slug }}">Clear</a>{% endif %}
+	</div>
+	{#- Hidden until Search is clicked - shown from the start when a search is already on. -#}
+	<div class="a3s-toolbar" id="a3s-list-search"{% if not q %} hidden{% endif %}>
+		<input class="a3s-toolbar__search" type="search" name="q" value="{{ q }}"
+		       placeholder="{{ collection.search_hint or ('Search ' ~ (collection.title | lower)) }}" aria-label="Search {{ collection.title | lower }}">
+	</div>
 </form>
 {%- if list_extra_template %}{% include list_extra_template %}{% endif %}
 
@@ -80,7 +100,7 @@
 							{%- endfor %}
 						</span>
 					{%- elif cell.badge -%}
-						<span class="a3s-badge">{{ cell.text }}</span>
+						<span class="a3s-badge a3s-badge--{{ cell.text | string | lower | replace(' ', '-') | e }}">{{ cell.text }}</span>
 					{%- elif cell.text == "—" -%}
 						<span class="a3s-table__muted">&mdash;</span>
 					{%- else -%}

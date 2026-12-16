@@ -55,7 +55,28 @@
 			body.hidden = !show;
 			toggle.setAttribute("aria-expanded", show ? "true" : "false");
 		});
+		syncExpandAll();
 	}
+	/* "Expand all" under the About card opens every section; once all are open it collapses them. */
+	var expandAll = form.querySelector("[data-expand-all]");
+	function syncExpandAll() {
+		if (!expandAll) return;
+		var allOpen = panels.every(function (p) { return !p.classList.contains("is-collapsed"); });
+		expandAll.textContent = allOpen ? "Collapse all" : "Expand all";
+		expandAll.setAttribute("aria-expanded", allOpen ? "true" : "false");
+	}
+	if (expandAll) expandAll.addEventListener("click", function () {
+		var open = expandAll.getAttribute("aria-expanded") !== "true";
+		panels.forEach(function (p) {
+			var toggle = p.querySelector(".a3s-edit__toggle");
+			var body = p.querySelector(".a3s-edit__body");
+			if (!toggle || !body) return;
+			p.classList.toggle("is-collapsed", !open);
+			body.hidden = !open;
+			toggle.setAttribute("aria-expanded", open ? "true" : "false");
+		});
+		syncExpandAll();
+	});
 	panels.forEach(function (panel) {
 		var toggle = panel.querySelector(".a3s-edit__toggle");
 		if (toggle) toggle.addEventListener("click", function () { setOpen(panel, panel.classList.contains("is-collapsed")); });
