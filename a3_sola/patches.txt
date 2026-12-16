@@ -396,3 +396,5 @@ a3_sola.patches.v1_3.form2_before_half_payment
 a3_sola.patches.v1_3.feasibility_ehs_page
 # The feasibility report says "PM Surya Ghar Portal ID".
 a3_sola.patches.v1_3.surya_ghar_portal_id_label
+# Company > Print Formats: each company's print per document type; the home company keeps today's.
+a3_sola.patches.v1_3.company_print_formats

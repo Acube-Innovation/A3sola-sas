@@ -336,10 +336,10 @@ def page_context(context, name=None):
 		context.share = share_links(doc, context.pdf_route)
 		# Download asks which print: each of the quotation's formats, its own buttons.
 		context.share["formats"] = [{
-			"name": f, "default": f == DEFAULT_PRINT_FORMAT,
+			"name": f, "default": i == 0,
 			"view": context.pdf_route + "&print_format=" + frappe.utils.quote(f),
 			"download": context.pdf_route + "&download=1&print_format=" + frappe.utils.quote(f),
-		} for f in print_formats()]
+		} for i, f in enumerate(print_formats(doc.company))]
 	context.csrf_token = frappe.sessions.get_csrf_token()
 	return context
 
@@ -348,12 +348,15 @@ def page_context(context, name=None):
 DEFAULT_PRINT_FORMAT = "Solar Quotation"
 
 
-def print_formats():
-	"""The print formats a quotation can be downloaded in: ours first, then the other
-	enabled ones for Quotation, then Frappe's built-in Standard."""
+def print_formats(company=None):
+	"""The print formats a quotation can be downloaded in, its default first: the company's
+	own (api/print_formats) where it lists any; else ours, then the other enabled ones for
+	Quotation, then Frappe's built-in Standard."""
+	from a3_sola.api.print_formats import formats_for
+
 	names = frappe.get_all("Print Format", filters={"doc_type": "Quotation", "disabled": 0}, pluck="name", order_by="name")
 	ordered = ([DEFAULT_PRINT_FORMAT] if DEFAULT_PRINT_FORMAT in names else []) + [n for n in names if n != DEFAULT_PRINT_FORMAT]
-	return ordered + ["Standard"]
+	return formats_for(company, "Quotation", ordered + ["Standard"])
 
 
 @frappe.whitelist()
@@ -367,11 +370,12 @@ def pdf(name, download=0, print_format=None):
 	if doc.docstatus != 1:
 		# Its PDF is the quotation as issued: a draft has none yet.
 		frappe.throw(_("Submit the quotation first to view, download or send its PDF."), title=_("Not Issued Yet"))
-	print_format = print_format or DEFAULT_PRINT_FORMAT
-	if print_format not in print_formats():
+	allowed = print_formats(doc.company)
+	print_format = print_format or allowed[0]
+	if print_format not in allowed:
 		frappe.throw(_("{0} is not a print format for quotations.").format(print_format))
 	html = frappe.get_print("Quotation", name, print_format=print_format, no_letterhead=0)
-	suffix = "" if print_format == DEFAULT_PRINT_FORMAT else " - " + print_format
+	suffix = "" if print_format == allowed[0] else " - " + print_format
 	from a3_sola.api.documents import customer_file_name
 
 	frappe.local.response.filename = customer_file_name(doc.customer_name or doc.party_name, "Quotation {0}{1}".format(name, suffix))

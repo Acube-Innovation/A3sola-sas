@@ -631,8 +631,13 @@ def record_response(solar_proposal, outcome, client_comments=None, lost_reason=N
 PRINT_FORMAT = "Solar Proposal Document"
 
 
-def proposal_print_format():
-	return PRINT_FORMAT if frappe.db.exists("Print Format", PRINT_FORMAT) else "Solar Proposal"
+def proposal_print_format(doc=None):
+	"""The print `doc` goes out as: its company's default for proposals (api/print_formats),
+	else PRINT_FORMAT."""
+	from a3_sola.api.print_formats import print_format_for
+
+	base = PRINT_FORMAT if frappe.db.exists("Print Format", PRINT_FORMAT) else "Solar Proposal"
+	return print_format_for(doc, base) if doc else base
 
 
 @frappe.whitelist()
@@ -731,7 +736,7 @@ def _generate(doc):
 	_save_version_change(doc)
 	version = _current_version(doc)
 
-	html = frappe.get_print(doc.doctype, doc.name, print_format=proposal_print_format(), no_letterhead=0)
+	html = frappe.get_print(doc.doctype, doc.name, print_format=proposal_print_format(doc), no_letterhead=0)
 	pdf = get_pdf(html)
 
 	file_name = f"{version.proposal_file_name or doc.proposal_file_name or doc.name}.pdf"

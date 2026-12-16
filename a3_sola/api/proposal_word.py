@@ -79,7 +79,7 @@ def download(name):
 	if not can_download():
 		frappe.throw(frappe._("Only the Administrator can download the proposal as Word."), frappe.PermissionError)
 	doc = load_record(SLUG, name, "read")
-	html = frappe.get_print(doc.doctype, doc.name, print_format=proposal_print_format(), no_letterhead=0)
+	html = frappe.get_print(doc.doctype, doc.name, print_format=proposal_print_format(doc), no_letterhead=0)
 	frappe.local.response.filename = "{0}.docx".format(doc.get("proposal_file_name") or doc.name)
 	frappe.local.response.filecontent = build(html)
 	frappe.local.response.type = "download"

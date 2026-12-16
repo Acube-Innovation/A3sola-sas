@@ -181,7 +181,7 @@ def _pdf(doc, part=""):
 
 		# The customer's link (shared_pdf) is checked by its key, not by a login.
 		return portal_estimate.render_comparison(doc, None if frappe.flags.ignore_print_permissions else "read")
-	return get_pdf(frappe.get_print(doc.doctype, doc.name, print_format=_print_format(doc.doctype), doc=doc, no_letterhead=0))
+	return get_pdf(frappe.get_print(doc.doctype, doc.name, print_format=_print_format(doc.doctype, doc), doc=doc, no_letterhead=0))
 
 
 def _sendable(doctype):
@@ -207,13 +207,16 @@ def share_url(doctype, name, part=""):
 		quote(doctype), quote(name), "&part=" + quote(part) if part else "", share_key(doctype, name, part)))
 
 
-def _print_format(doctype):
+def _print_format(doctype, doc=None):
+	"""The print `doctype` is shared in; with `doc`, its company's (api/print_formats)."""
 	if doctype == "Solar Proposal":
 		from a3_sola.solar_crm.doctype.solar_proposal.solar_proposal import proposal_print_format
 
-		return proposal_print_format()
+		return proposal_print_format(doc)
 	if doctype == "Quotation":
-		return "Solar Quotation"
+		from a3_sola.api.print_formats import print_format_for
+
+		return print_format_for(doc, "Solar Quotation") if doc else "Solar Quotation"
 	return None
 
 

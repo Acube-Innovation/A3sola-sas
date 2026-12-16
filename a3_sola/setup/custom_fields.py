@@ -89,6 +89,11 @@ CUSTOM_FIELDS = {
 		# Its sales controls and any dealer's own settings, as JSON (api/dealer_tasks.settings).
 		{"fieldname": "a3s_dealer_settings", "fieldtype": "Long Text", "label": "Dealer Settings", "hidden": 1,
 		 "insert_after": "a3s_dealer_off_tasks"},
+		# The print formats this company's PDFs use, per document type (api/print_formats).
+		{"fieldname": "a3s_print_formats_sb", "fieldtype": "Section Break", "label": "Print Formats", "insert_after": "a3s_dealer_settings",
+		 "collapsible": 1, "description": "The print each document type uses for this company. The Default row is used; a type with no rows prints in the app's standard format."},
+		{"fieldname": "a3s_print_formats", "fieldtype": "Table", "options": "Company Print Format", "label": "Print Formats",
+		 "insert_after": "a3s_print_formats_sb"},
 	],
 	# --------------------------------------------------------------------- File
 	"File": [
