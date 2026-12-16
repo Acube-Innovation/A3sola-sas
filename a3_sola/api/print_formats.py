@@ -50,6 +50,7 @@ def printing_format():
 	return name if isinstance(name, str) else getattr(name, "name", None)
 
 
+# Not "letter_head": Frappe fills a field of that name with the site's default letter head.
 def letter_head_for(doc, print_format=None):
 	"""The letterhead `doc` prints on in `print_format` (default: the one being rendered):
 	its company's Print Formats row's, else None - the company's default letter head."""
@@ -57,7 +58,7 @@ def letter_head_for(doc, print_format=None):
 	if not print_format or not doc.get("company"):
 		return None
 	return frappe.db.get_value("Company Print Format", {"parent": doc.company, "parenttype": "Company",
-		"parentfield": FIELD, "document_type": doc.doctype, "print_format": print_format}, "letter_head")
+		"parentfield": FIELD, "document_type": doc.doctype, "print_format": print_format}, "print_letter_head")
 
 
 def validate_company(doc):
