@@ -17,21 +17,60 @@
 	.a3s-menuset__text { min-width: 0; display: grid; }
 	.a3s-menuset__title { font-size: 0.875rem; font-weight: 700; }
 	.a3s-menuset__sub { font-size: 0.75rem; color: var(--color-text-muted); }
+	.a3s-dt-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 	.a3s-menuset__item.is-off .a3s-menuset__title { color: var(--color-text-muted); text-decoration: line-through; }
 </style>
 
 <div class="a3s-page__head">
 	<div>
 		<h2 class="a3s-main__title">Dealer Tasks</h2>
-		<p class="a3s-main__sub">Tick the tasks {{ company | e }}'s dealers may work on their own projects: open, complete, skip or block, whether it is given to him or not. An unticked task he only sees on the board.</p>
+		<p class="a3s-main__sub">Choose what {{ company | e }}'s dealers may do: the tasks they work on their own projects (open, complete, skip or block, whether given to them or not; an unticked task they only see on the board) and what they may do with their sales. Pick a dealer to give them their own settings.</p>
 	</div>
-	<button type="button" class="a3s-btn a3s-btn--primary" data-dt-save disabled>
-		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg>
-		<span>Save</span>
-	</button>
+	<div class="a3s-dt-actions">
+		{#- Changing the dealer reloads the page with ?dealer=, so the server shows his settings. -#}
+		<select class="a3s-toolbar__select" aria-label="Settings for" data-dt-dealer>
+			<option value="">All dealers (company default)</option>
+			{%- for d in dealers %}
+			<option value="{{ d.value | e }}"{% if d.value == dealer %} selected{% endif %}>{{ d.label | e }}{% if d.own %} &middot; own settings{% endif %}</option>
+			{%- endfor %}
+		</select>
+		{%- if tasks %}
+		<select class="a3s-toolbar__select" aria-label="Filter by activity" data-dt-scope>
+			<option value="">All activities</option>
+			{%- for label, scope in scopes %}
+			<option value="{{ scope | e }}">{{ label | e }}</option>
+			{%- endfor %}
+		</select>
+		{%- endif %}
+		<button type="button" class="a3s-btn a3s-btn--primary" data-dt-save disabled>
+			<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg>
+			<span>Save</span>
+		</button>
+		{%- if own %}
+		<button type="button" class="a3s-btn a3s-btn--secondary" data-dt-reset data-dealer="{{ dealer | e }}">Reset to company default</button>
+		{%- endif %}
+	</div>
 </div>
 
 <p class="a3s-attach__status" data-dt-status role="status" aria-live="polite" hidden></p>
+{%- if dealer %}
+<p class="a3s-main__sub">{% if own %}This dealer has their own settings; the company default no longer applies to them.{% else %}This dealer follows the company default. Save to give them their own settings.{% endif %}</p>
+{%- endif %}
+
+<section class="a3s-card a3s-menuset__group" data-dt-controls aria-label="Sales controls" style="margin-bottom: 1rem;">
+	<div class="a3s-menuset__head"><span class="a3s-check">Sales controls</span></div>
+	<ul class="a3s-menuset__items">
+		{%- for c in controls %}
+		<li>
+			<label class="a3s-menuset__item{% if not c.on %} is-off{% endif %}">
+				<input type="checkbox" data-control="{{ c.key | e }}"{% if c.on %} checked{% endif %}>
+				<span class="a3s-menuset__text"><span class="a3s-menuset__title">{{ c.label | e }}</span>
+					<span class="a3s-menuset__sub">{{ c.sub | e }}</span></span>
+			</label>
+		</li>
+		{%- endfor %}
+	</ul>
+</section>
 
 {%- if not tasks %}
 <div class="a3s-card"><p class="a3s-main__sub">There is no project task template yet.</p></div>
@@ -43,7 +82,7 @@
 	</div>
 	<ul class="a3s-menuset__items">
 		{%- for t in tasks %}
-		<li>
+		<li data-scope="{{ t.scope | e }}">
 			<label class="a3s-menuset__item{% if not t.on %} is-off{% endif %}">
 				<input type="checkbox" data-code="{{ t.code | e }}"{% if t.on %} checked{% endif %}>
 				<span class="a3s-menuset__text"><span class="a3s-menuset__title">{{ t.name | e }}</span>

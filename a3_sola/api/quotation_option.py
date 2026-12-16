@@ -323,6 +323,7 @@ def page_context(context, name=None):
 	context.title = name or _("New quotation")
 	context.editable = editable
 	context.submitted = bool(doc and doc.docstatus == 1)
+	context.can_submit = bool(doc and doc.docstatus == 0 and doc.has_permission("submit"))
 	context.lead_choices = [{"value": l, "label": link_title("Lead", l)} for l in leads]
 	context.state_json = frappe.as_json({"lead": lead or "", "proposal": proposal, "estimate": estimate, "name": name or "",
 		"editable": editable, "status": doc.status if doc else "", "docstatus": doc.docstatus if doc else 0})

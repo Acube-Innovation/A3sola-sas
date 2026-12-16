@@ -130,7 +130,7 @@ def tasks(name=None):
 		return []
 	# A plain query: get_all drops a column named `default_assignee` from its field list.
 	return frappe.db.sql(
-		"""select name, stage_code, stage_name, owner_type, default_assignee, default_user, sla_days,
+		"""select name, stage_code, stage_name, activity_scope, owner_type, default_assignee, default_user, sla_days,
 			start_trigger, start_after_task, display_order, idx
 		from `tabInstallation Stage Template Detail`
 		where parent = %s and parenttype = %s order by display_order, idx""",

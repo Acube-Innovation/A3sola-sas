@@ -53,7 +53,7 @@
 		<div class="a3s-form__actions a3s-edit__actions">
 			{%- if editable %}
 			<button type="button" class="a3s-btn a3s-btn--primary" id="a3s-qf-save" disabled>{% if quotation %}Save{% else %}Create quotation{% endif %}</button>
-			{%- if quotation and quotation.docstatus == 0 %}
+			{%- if can_submit %}
 			<button type="button" class="a3s-btn a3s-btn--secondary" id="a3s-qf-submit">Submit quotation</button>
 			{%- endif %}
 			{%- endif %}

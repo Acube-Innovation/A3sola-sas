@@ -16,6 +16,7 @@ import frappe
 from frappe import _
 
 from a3_sola.api.settings import get_value
+from a3_sola.api import partner_scope
 
 # The chain is linear: Lead > Solar Consumer > Site Survey > Solar Design Estimate >
 # Subsidy Eligibility Check > Solar Proposal > Quotation > Sales Order > Project. Each source
@@ -660,7 +661,8 @@ def steps_for(doc):
 			"card": _card(step, target) if target else None,
 			"blocked": blocked and not target,
 			"note": note if not target else "",
-			"can_create": frappe.has_permission(step["doctype"], "create"),
+			"can_create": frappe.has_permission(step["doctype"], "create")
+				and not partner_scope.dealer_refused(step["doctype"], "create", company=doc.get("company")),
 			# A mapped step is a write, so it is posted rather than followed as a link.
 			"posts": bool(step.get("make") or step.get("prepare")) or (bool(step.get("via")) and not step.get("form")),
 			"create_route": "/a3solaportal/{0}/new?source_dt={1}&source={2}".format(
