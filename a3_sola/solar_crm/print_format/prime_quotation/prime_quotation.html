@@ -1,0 +1,4 @@
+{#- Prime Quotation: the Prime Proposal layout for the one option the quotation is raised for,
+    at the quotation's own number, date and price (quotation_print_doc). -#}
+{%- set doc = quotation_print_doc(doc) -%}
+{%- if doc %}{% include "a3_sola/solar_crm/print_format/prime_proposal/prime_proposal.html" %}{% endif %}

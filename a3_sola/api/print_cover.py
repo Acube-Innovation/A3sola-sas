@@ -81,9 +81,9 @@ def proposal_number(doc, version=None):
 	the version's file name has it (solar_proposal._version_file_name). `version` numbers an
 	earlier version instead of the current one."""
 	from a3_sola.api.settings import get_value
-	from a3_sola.solar_crm.doctype.solar_proposal.solar_proposal import _fiscal_label
+	from a3_sola.solar_crm.doctype.solar_proposal.solar_proposal import _fiscal_label, series_prefix
 
-	prefix = (get_value("proposal_series_prefix") or "RENC-PROP").replace("-", "/")
+	prefix = series_prefix(doc.get("company")).replace("-", "/")
 	fiscal = _fiscal_label(doc.get("fiscal_year"), get_value("proposal_fiscal_year_format") or "YY-YY")
 	number = "/".join(str(p) for p in (prefix, fiscal, doc.proposal_sequence) if p) if doc.get("proposal_sequence") else doc.name
 	version = cint(doc.get("current_version")) if version is None else cint(version)
@@ -1346,4 +1346,9 @@ def print_package(doc):
 		row(r.item or "Solar PV Roof Mounting Structure", r.specification, make(r.make), "{0:g} kWp".format(flt(r.capacity_kw)) if flt(r.capacity_kw) else "")
 	for r in pkg.get("installation_expenses") or []:
 		row(r.item or "Installation, Testing and Commissioning", r.specification, "", "1 set")
+	# Materials, Structure and Expenses tabs: one line per item, as the package lists it.
+	for r in (pkg.get("material_bom") or []) + (pkg.get("structure_boms") or []) + (pkg.get("expenses") or []):
+		desc = r.description if r.description and r.description != r.item else ""
+		row(r.item, desc, frappe.db.get_value("Item", r.item, "brand") if r.item else "",
+			"{0:g} {1}".format(flt(r.qty), r.uom or "").strip() if flt(r.qty) else "")
 	return out

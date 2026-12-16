@@ -56,7 +56,7 @@ class SolarProposal(Document):
 		generating at the same moment would otherwise take the same number.
 		"""
 		self.set_fiscal_year()
-		prefix = get_value("proposal_series_prefix") or "RENC-PROP"
+		prefix = series_prefix(self.company)
 		fmt = get_value("proposal_fiscal_year_format") or "YY-YY"
 		label = _fiscal_label(self.fiscal_year, fmt)
 		series = f"{prefix}-{label}"
@@ -271,7 +271,7 @@ class SolarProposal(Document):
 	def compose_file_name(self):
 		"""The client's existing convention: sequence, series, date, capacity, customer."""
 		pattern = get_value("proposal_file_name_pattern") or "{seq}-{series}-{date}-{capacity}-{customer_name}"
-		prefix = get_value("proposal_series_prefix") or "RENC-PROP"
+		prefix = series_prefix(self.company)
 		fmt = get_value("proposal_fiscal_year_format") or "YY-YY"
 		self.proposal_file_name = pattern.format(
 			seq=self.proposal_sequence or "",
@@ -403,6 +403,12 @@ def proposal_defaults(lead=None, solar_consumer=None):
 		frappe.db.get_value("Solar Design Estimate", n, ["name", "estimate_date", "solar_package", "final_capacity_kw"], as_dict=True)
 		for n in estimates
 	]}
+
+
+def series_prefix(company=None):
+	"""The proposal series prefix: the company's own (Company > Proposal Series Prefix), else the site's."""
+	own = frappe.get_cached_value("Company", company, "a3s_proposal_series_prefix") if company else None
+	return (own or "").strip() or get_value("proposal_series_prefix") or "RENC-PROP"
 
 
 def _proposal_name(series, company, sequence):
