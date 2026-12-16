@@ -274,7 +274,7 @@ def read_row(cells, cols, specs):
 			values[field] = value_of(specs[field], text, values)
 		except frappe.DoesNotExistError as e:
 			frappe.clear_messages()
-			if field == "campaign_name" and len(text) <= 140 and frappe.has_permission("Campaign", "create"):
+			if field == "campaign_name" and len(text) <= 140 and may_make_campaign():
 				# Made when the import runs (`run`); nothing is made by checking the sheet.
 				values[field] = f"{NEW_CAMPAIGN}:{text}"
 			else:
@@ -380,6 +380,16 @@ def _key(token):
 	return f"{CACHE}::{frappe.session.user}::{token}"
 
 
+def may_make_campaign():
+	"""Whether the import may make a campaign for this person: one who may make campaigns, or
+	staff who may add leads - Campaign's own create right is ERPNext's Sales Manager's alone.
+	Partners never: a dealer's sheet names only campaigns there are."""
+	from a3_sola.api.partner_scope import is_partner
+
+	return frappe.has_permission("Campaign", "create") or (
+		frappe.has_permission("Lead", "create") and not is_partner())
+
+
 def campaign_choices():
 	"""The campaigns this person may put leads in, newest first: {value, label}."""
 	from a3_sola.api.portal_fields import link_choices
@@ -405,7 +415,7 @@ def _chosen_campaign(campaign, new_campaign, specs):
 		existing = _campaign_named(new_campaign)
 		if existing:
 			return existing, new_campaign, ""
-		if not frappe.has_permission("Campaign", "create"):
+		if not may_make_campaign():
 			frappe.throw(_("You may not make campaigns. Choose one there is."), frappe.PermissionError)
 		return NEW_CAMPAIGN, new_campaign, new_campaign
 	if not campaign:
@@ -569,7 +579,8 @@ def run(token=None, start=0):
 					from a3_sola.api.company_defaults import current_company
 					from a3_sola.solar_crm.doctype.solar_event.solar_event import campaign_for
 
-					frappe.has_permission("Campaign", "create", throw=True)
+					if not may_make_campaign():
+						frappe.throw(_("You may not make campaigns."), frappe.PermissionError)
 					made[title] = campaign_for(title, current_company(), _("Leads imported from a Google Sheet."))
 			item["values"]["campaign_name"] = made[title]
 		frappe.db.savepoint(SAVEPOINT)
