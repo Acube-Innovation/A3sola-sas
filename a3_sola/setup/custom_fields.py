@@ -94,6 +94,9 @@ CUSTOM_FIELDS = {
 		 "collapsible": 1, "description": "The print each document type uses for this company. The Default row is used; a type with no rows prints in the app's standard format."},
 		{"fieldname": "a3s_print_formats", "fieldtype": "Table", "options": "Company Print Format", "label": "Print Formats",
 		 "insert_after": "a3s_print_formats_sb"},
+		# Overrides A3 Sola Settings > Proposal Series Prefix for this company (solar_proposal.series_prefix).
+		{"fieldname": "a3s_proposal_series_prefix", "fieldtype": "Data", "label": "Proposal Series Prefix", "insert_after": "a3s_print_formats",
+		 "description": "e.g. PRIME-PROP. New proposals are numbered and named with it (PRIME/PROP/26-27/1). Blank: the site's prefix."},
 	],
 	# --------------------------------------------------------------------- File
 	"File": [
