@@ -1,7 +1,7 @@
 {% extends "templates/portal_shell.html" %}
 
 {% block portal_content %}
-{#- Administration > Dealer Tasks (api/dealer_tasks): a tick per project task; a ticked task a
+{#- Administration > Dealer Management (api/dealer_tasks): a tick per project task; a ticked task a
     dealer works on his own projects, an unticked one he only sees. Saved by
     portal_dealer_tasks.js. Styled as Administration > Menu. -#}
 <style>
@@ -23,17 +23,10 @@
 
 <div class="a3s-page__head">
 	<div>
-		<h2 class="a3s-main__title">Dealer Tasks</h2>
-		<p class="a3s-main__sub">Choose what {{ company | e }}'s dealers may do: the tasks they work on their own projects (open, complete, skip or block, whether given to them or not; an unticked task they only see on the board) and what they may do with their sales. Pick a dealer to give them their own settings.</p>
+		<h2 class="a3s-main__title">Dealer Management</h2>
+		<p class="a3s-main__sub">Pick a dealer, then choose what they may do: the tasks they work on their own projects (open, complete, skip or block, whether given to them or not; an unticked task they only see on the board) and what they may do with their sales. Pick All dealers to set {{ company | e }}'s default.</p>
 	</div>
 	<div class="a3s-dt-actions">
-		{#- Changing the dealer reloads the page with ?dealer=, so the server shows his settings. -#}
-		<select class="a3s-toolbar__select" aria-label="Settings for" data-dt-dealer>
-			<option value="">All dealers (company default)</option>
-			{%- for d in dealers %}
-			<option value="{{ d.value | e }}"{% if d.value == dealer %} selected{% endif %}>{{ d.label | e }}{% if d.own %} &middot; own settings{% endif %}</option>
-			{%- endfor %}
-		</select>
 		{%- if tasks %}
 		<select class="a3s-toolbar__select" aria-label="Filter by activity" data-dt-scope>
 			<option value="">All activities</option>
@@ -50,6 +43,17 @@
 		<button type="button" class="a3s-btn a3s-btn--secondary" data-dt-reset data-dealer="{{ dealer | e }}">Reset to company default</button>
 		{%- endif %}
 	</div>
+</div>
+
+{#- Changing the dealer reloads the page with ?dealer=, so the server shows their settings. -#}
+<div class="a3s-field" style="max-width: 24rem; margin-bottom: 1rem;">
+	<label for="a3s-dt-dealer">Dealer</label>
+	<select id="a3s-dt-dealer" data-dt-dealer>
+		<option value="">All dealers (company default)</option>
+		{%- for d in dealers %}
+		<option value="{{ d.value | e }}"{% if d.value == dealer %} selected{% endif %}>{{ d.label | e }}{% if d.own %} &middot; own settings{% endif %}</option>
+		{%- endfor %}
+	</select>
 </div>
 
 <p class="a3s-attach__status" data-dt-status role="status" aria-live="polite" hidden></p>

@@ -68,7 +68,7 @@ class TestDealerRunsHisLeads(FrappeTestCase):
 			"Completed")
 		self.assertFalse(partner_scope.may_open_task(inst.name, "ACPT"))
 		if other:
-			# Ticked by default (Administration > Dealer Tasks): his to work though not given to him.
+			# Ticked by default (Administration > Dealer Management): his to work though not given to him.
 			self.assertTrue(partner_scope.may_open_task(inst.name, other))
 			self.assertTrue(tasks.may_complete(inst, other))
 			frappe.flags.a3s_dealer_off = None

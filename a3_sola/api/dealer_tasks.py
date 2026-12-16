@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Acube Innovations and contributors
 # For license information, please see license.txt
-"""Administration > Dealer Tasks: what a company's dealers may do on their own projects and sales.
+"""Administration > Dealer Management: what a company's dealers may do on their own projects and sales.
 
 Two kinds of setting, kept per company and, where an admin chooses, per dealer:
 
