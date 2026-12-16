@@ -40,3 +40,21 @@
 	window.addEventListener("hashchange", openFromHash);
 	openFromHash();
 })();
+
+/* Copy button beside a link fact (Google Location, website). The Clipboard API needs a secure
+   page; the portal opened by its LAN address (http://192.168…) falls back to execCommand. */
+(function () {
+	"use strict";
+	document.addEventListener("click", function (e) {
+		var b = e.target.closest && e.target.closest("[data-copy-link]");
+		if (!b) return;
+		var text = b.getAttribute("data-copy-link");
+		var done = function () { b.classList.add("is-copied"); b.title = "Copied"; setTimeout(function () { b.classList.remove("is-copied"); b.title = "Copy link"; }, 1800); };
+		if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done); return; }
+		var area = document.createElement("textarea");
+		area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+		document.body.appendChild(area); area.select();
+		try { if (document.execCommand("copy")) done(); } catch (err) { /* nothing to copy with */ }
+		area.remove();
+	});
+})();

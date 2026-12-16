@@ -1267,16 +1267,25 @@ class SolarDesignEstimate(Document):
 		subtotal = flt(sum(line["amount"] for line in lines), 2)
 		gst_percent = get_float("estimate_gst_percent", 0.0)
 		gst_amount = flt(subtotal * gst_percent / 100, 2)
+		# A package set to include them adds the KSEB fees to the total, after GST (none on them).
+		included = flt(kseb_amount if self.kseb_in_price() else 0, 2)
 		return {
 			"lines": lines,
 			"subtotal": subtotal,
 			"taxable": subtotal,
 			"gst_percent": gst_percent,
 			"gst_amount": gst_amount,
-			"total": flt(subtotal + gst_amount, 2),
+			"total": flt(subtotal + gst_amount + included, 2),
 			"kseb_label": _("KSEB Expenses"),
-			"kseb_amount": kseb_amount,
+			"kseb_amount": 0.0 if included else kseb_amount,
+			"kseb_included": included,
 		}
+
+	def kseb_in_price(self):
+		"""Whether the package is set to include the KSEB expenses in the price (unticked
+		Exclude KSEB expenses from the price). With no package they stay over and above."""
+		return bool(self.solar_package) and frappe.db.get_value(
+			"Solar Package", self.solar_package, "exclude_kseb_price") == 0
 
 	def linked_charge(self, doctype):
 		"""The total of the records of `doctype` raised against this estimate."""
@@ -1717,6 +1726,7 @@ class SolarDesignEstimate(Document):
 				"net_meter_charge": self.net_meter_charge,
 			},
 		)
+		self.copy_package_kseb_rows()
 		# The package includes flat-roof mounting and installation: the worked-out rows are
 		# shown as included. Structure work beyond it is an Additional Structure; rows added
 		# here by hand are priced as typed.
@@ -1727,6 +1737,28 @@ class SolarDesignEstimate(Document):
 		for row in list(self.get("mounting_expenses")) + list(self.get("installation_expenses")):
 			if self.included(row):
 				row.amount = 0
+
+	def copy_package_kseb_rows(self):
+		"""The KSEB rows added by hand on the package, as rows of this estimate (source
+		"package:<row>"), following the package on every save: changed there, changed here;
+		removed there, or another package chosen, removed here. The schedule's fees are worked
+		out by the estimate itself, so only the package's own extra rows are copied."""
+		package_rows = []
+		if self.solar_package and frappe.db.exists("Solar Package", self.solar_package):
+			package_rows = [r for r in frappe.get_doc("Solar Package", self.solar_package).get("kseb_expenses") or []
+				if not r.source and r.particulars]
+		wanted = {"package:" + r.name: r for r in package_rows}
+		rows = self.get("kseb_expenses")
+		self.set("kseb_expenses", [r for r in rows if not (r.source or "").startswith("package:") or r.source in wanted])
+		existing = {r.source: r for r in self.get("kseb_expenses") if r.source}
+		for source, r in wanted.items():
+			values = {"particulars": r.particulars, "rate": flt(r.rate), "qty": flt(r.qty) or 1, "amount": flt(r.amount)}
+			if source in existing:
+				existing[source].update(values)
+			else:
+				self.append("kseb_expenses", {"source": source, **values})
+		for idx, row in enumerate(self.get("kseb_expenses"), 1):
+			row.idx = idx
 
 	# --------------------------------------------------------------- regulation
 	def check_regulation(self):

@@ -108,7 +108,10 @@ COLLECTIONS = {
 	"agreements": {"doctype": "Solar Agreement", "title": "Solar Agreement", "singular": "agreement", "subtitle": "Stamp paper and terms", "icon": "scroll"},
 	"work-orders": {"doctype": "Installation Work Order", "title": "Installation Work Order", "singular": "work order", "subtitle": "Structure and install", "icon": "clipboard"},
 	"purchase-orders": {"doctype": "Purchase Order", "title": "Purchase Order", "singular": "purchase order", "subtitle": "Material procurement", "icon": "box"},
-	"delivery-notes": {"doctype": "Delivery Note", "title": "Delivery Note", "singular": "delivery note", "subtitle": "Material dispatch", "icon": "truck"},
+	"delivery-notes": {"doctype": "Delivery Note", "title": "Delivery Note", "singular": "delivery note", "subtitle": "Material dispatch", "icon": "truck",
+	                     # A note needs items: the blank form asks for these; ERPNext fills the rest (unit, warehouse).
+	                     "item_table": "items", "item_columns": ("item_code", "qty", "rate", "amount"),
+	                     "row_amount": "qty*rate", "item_total": False},
 	"dispatch-notices": {"doctype": "Material Dispatch Notice", "title": "Material Dispatch Notice", "singular": "dispatch notice", "subtitle": "Serials to contractor", "icon": "package"},
 	"document-packs": {"doctype": "Document Pack", "title": "Document Pack", "singular": "document pack", "subtitle": "Form 2, Form 3, handover", "icon": "stack"},
 	"commissioning": {"doctype": "Commissioning Report", "title": "Commissioning Report", "singular": "commissioning report", "subtitle": "Handover reports", "icon": "bolt"},
@@ -1086,6 +1089,7 @@ def new_context(context, slug):
 		label for label in unrenderable
 		if not context.item_table or label != context.item_table["label"]
 	]
+	context.create_from_hint = create_from_hint(slug)
 	# Built by a mapper (a sales order from its quotation): the items it carries across are
 	# shown as they will be, not typed, so the notice that they are wanted does not apply.
 	context.source_items = None
@@ -1892,10 +1896,14 @@ def item_table(slug, doc=None, editable=False):
 	table_df = parent.get_field(fieldname)
 	child = frappe.get_meta(table_df.options)
 	columns = []
-	for df in child.fields:
-		if df.hidden or df.fieldtype not in ITEM_INPUT_TYPES:
+	# A collection may name its columns (a delivery note's few of its many); those may be links,
+	# picked from a list as the form's own link fields are.
+	named = cfg.get("item_columns")
+	for df in [child.get_field(f) for f in named] if named else child.fields:
+		if not named and (df.hidden or df.fieldtype not in ITEM_INPUT_TYPES):
 			continue
 		columns.append({
+			"choices": link_choices(df.options) if editable and df.fieldtype == "Link" else None,
 			"fieldname": df.fieldname, "label": _(df.label), "type": df.fieldtype,
 			"reqd": bool(df.reqd), "readonly": bool(df.read_only), "default": df.default or "",
 			"options": (df.options or "").split("\n") if df.fieldtype == "Select" else None,
@@ -1921,6 +1929,18 @@ def item_table(slug, doc=None, editable=False):
 	# row's text can never close that tag.
 	spec["json"] = frappe.as_json({k: spec[k] for k in ("columns", "rows", "rule")}).replace("</", "<\\/")
 	return spec
+
+
+def create_from_hint(slug):
+	"""Where a record whose rows the blank form cannot add is made instead: the records whose
+	page carries a button that brings the rows across (portal_chain steps with a mapper)."""
+	sources = [next((c["singular"] for c in COLLECTIONS.values() if c["doctype"] == doctype), doctype.lower())
+		for doctype, steps in portal_chain.CHAIN.items() for step in steps if step["slug"] == slug and step.get("via")]
+	if not sources:
+		return _("Create it from the record it comes from, which brings its rows across.")
+	cfg = get_collection(slug)
+	return _("Open the {0} it is for and use Create {1} there: it brings the rows across.").format(
+		" or ".join(sources), cfg["singular"])
 
 
 def item_rows(slug, posted, doc=None):

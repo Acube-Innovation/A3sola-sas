@@ -68,6 +68,23 @@
 		hidden.dispatchEvent(new Event("change", { bubbles: true }));
 	}
 
+	/* One <datalist> per link column, shared by its rows. */
+	function listFor(c) {
+		var id = "a3s-items-list-" + c.fieldname;
+		if (!document.getElementById(id)) {
+			var list = document.createElement("datalist");
+			list.id = id;
+			c.choices.forEach(function (ch) {
+				var o = document.createElement("option");
+				o.value = ch.value;
+				if (ch.label && ch.label !== ch.value) o.label = ch.label;
+				list.appendChild(o);
+			});
+			root.appendChild(list);
+		}
+		return id;
+	}
+
 	function control(c, row) {
 		var el;
 		if (c.type === "Select") {
@@ -79,6 +96,13 @@
 				if (opt === (row[c.fieldname] || "")) o.selected = true;
 				el.appendChild(o);
 			});
+		} else if (c.choices) {
+			/* A link (a delivery note's Item): typed in to find it in the list; the value is the id. */
+			el = document.createElement("input");
+			el.type = "text";
+			el.setAttribute("list", listFor(c));
+			el.placeholder = "Type to find " + c.label.toLowerCase();
+			el.value = row[c.fieldname] == null ? "" : row[c.fieldname];
 		} else {
 			el = document.createElement("input");
 			el.type = c.numeric ? "number" : "text";

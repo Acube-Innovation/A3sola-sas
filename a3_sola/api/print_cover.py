@@ -805,6 +805,8 @@ def print_rest(doc):
 		out["kseb_words"] = words.rstrip(".").replace(" only", " Only")
 	if purchased:
 		out["kseb_note"] = "*Bi-directional meter can be availed from KSEBL on rental basis also."
+	if est.kseb_in_price():
+		out["kseb_note"] = " ".join(n for n in ("The KSEBL expenses are included in the plant cost above.", out["kseb_note"]) if n)
 	# What the packages offer beside their price - for information, in no total.
 	out["add_ons"] = add_on_rows(proposal_estimates(doc, est))
 	out["cost_pages"] = cost_pages(out["cost_options"], len(kseb), bool(out["kseb_note"]), len(out["add_ons"]))
@@ -895,6 +897,17 @@ def warranty_items(est, estimates):
 	return items
 
 
+AS_PER_REQUIRED = "As per Required"
+
+
+def qty_text(qty, uom):
+	"""A row's quantity as the proposal prints it: "4 Nos"; a row in the UOM As per Required,
+	whose number of units is not fixed, says so in place of its number."""
+	if uom == AS_PER_REQUIRED:
+		return AS_PER_REQUIRED
+	return "{0:g} {1}".format(flt(qty), uom or "").strip() if flt(qty) else ""
+
+
 def plant_item_rows(est, commercials=None):
 	"""The plant and each linked charge's lines (Additional Structure, Additional Cable), as
 	the cost table lists them, and the Special Discount taken off them."""
@@ -927,13 +940,17 @@ def plant_cost_rows(est):
 	GST, the discount and what the customer pays (closing_rows)."""
 	commercials = est.commercials()
 	rows, discount = plant_item_rows(est, commercials)
+	# The package includes the KSEB fees: a line of the cost, after GST and with none on it.
+	kseb = [{"item": "KSEBL Expenses", "amount": flt(commercials["kseb_included"]), "right": True}] if flt(commercials.get("kseb_included")) else []
 	if flt(commercials.get("gst_amount")):
 		# GST charged on top: its own line, the total, then the discount.
 		rows.append({"item": "GST @ {0:g}%".format(flt(commercials["gst_percent"])), "amount": flt(commercials["gst_amount"]), "right": True})
+		rows += kseb
 		total = sum(r["amount"] for r in rows)
 		rows.append({"item": "Total", "amount": total, "right": True, "bold": True})
 		return closing_rows(rows, total, discount, subsidy=subsidy_of(est))
 	# GST included: no Base Price line; its GST lines are the quotation's to show, not the proposal's.
+	rows += kseb
 	return closing_rows(rows, sum(r["amount"] for r in rows), discount, company=est.get("company"), subsidy=subsidy_of(est))
 
 
@@ -1336,7 +1353,7 @@ def print_package(doc):
 		row(system_type, r.specification or r.item, make(r.make), r.qty)
 	for r in sorted(pkg.get("components") or [], key=lambda r: (cint(r.display_order), r.idx)):
 		if r.component_type not in ("Module", "Inverter"):
-			row(r.component_type, r.specification or r.item, r.alternate_makes or make(r.make), "{0:g} {1}".format(flt(r.qty), r.uom or "").strip() if flt(r.qty) else "")
+			row(r.component_type, r.specification or r.item, r.alternate_makes or make(r.make), qty_text(r.qty, r.uom))
 	seen = set()
 	for r in pkg.get("mounting_expenses") or []:
 		# One structure line: a package can carry the same structure twice (sized two ways).
@@ -1350,5 +1367,5 @@ def print_package(doc):
 	for r in (pkg.get("material_bom") or []) + (pkg.get("structure_boms") or []) + (pkg.get("expenses") or []):
 		desc = r.description if r.description and r.description != r.item else ""
 		row(r.item, desc, frappe.db.get_value("Item", r.item, "brand") if r.item else "",
-			"{0:g} {1}".format(flt(r.qty), r.uom or "").strip() if flt(r.qty) else "")
+			qty_text(r.qty, r.uom))
 	return out

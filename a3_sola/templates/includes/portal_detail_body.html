@@ -143,7 +143,7 @@
 					{%- elif row.kind == "pill" %}
 					<span class="a3s-fact__value"><span class="a3s-pill a3s-pill--amber">{{ row.value | e }}</span></span>
 					{%- elif row.kind == "link" %}
-					<span class="a3s-fact__value"><a href="{{ row.href | e }}"{% if row.external %} target="_blank" rel="noopener"{% endif %}>{{ row.value | e }}</a></span>
+					<span class="a3s-fact__value"><a href="{{ row.href | e }}"{% if row.external %} target="_blank" rel="noopener"{% endif %}>{{ row.value | e }}</a>{% if row.copy %} <button type="button" class="a3s-fact__copy" data-copy-link="{{ row.href | e }}" title="Copy link" aria-label="Copy {{ row.label | e }} link"><svg class="a3s-ic" aria-hidden="true"><use href="#ic-clipboard"></use></svg></button>{% endif %}</span>
 					{%- elif row.kind == "multiline" %}
 					<span class="a3s-fact__value a3s-dl__multiline">{{ row.value | e }}</span>
 					{%- else %}

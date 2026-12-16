@@ -95,6 +95,9 @@
 			<td{% if c.key in lowest %} class="lowest"{% endif %}>{% if c.error %}<span class="error">{{ c.error | e }}</span>{% else %}{{ money(c.total) }}{% endif %}</td>
 			{%- endfor %}
 		</tr>
+		{%- if columns | rejectattr("error") | selectattr("kseb_included") | list %}
+		<tr class="line"><td class="label">{{ _("KSEB Expenses (in the total)") }}</td>{% for c in columns %}{{ cell(c, money(c.kseb_included or 0)) }}{% endfor %}</tr>
+		{%- endif %}
 		{%- if columns | rejectattr("error") | selectattr("kseb_amount") | list %}
 		{#- The KSEB fees are paid over and above the total. #}
 		<tr class="line"><td class="label">{{ _("KSEB Expenses (over and above)") }}</td>{% for c in columns %}{{ cell(c, money(c.kseb_amount or 0)) }}{% endfor %}</tr>

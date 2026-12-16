@@ -19,7 +19,7 @@ from frappe.utils import cint, flt
 from a3_sola.api import portal_chain, read_from
 from a3_sola.api.portal_fields import NUMERIC_TYPES, is_portal_file
 from a3_sola.www.a3solaportal.collections import (
-	COLLECTIONS, DETAIL_SLUGS, SUBMIT_SLUGS, get_collection, form_extra, form_fields,
+	COLLECTIONS, DETAIL_SLUGS, SUBMIT_SLUGS, create_from_hint, get_collection, form_extra, form_fields,
 	is_editable, load_record, edit_allowlist, item_rows, lead_first_allowlist, needs_prompt_name, record_route,
 	TASK_FORM_CHECKS, task_form_choices, task_form_groups, task_source,
 	reimbursable,
@@ -79,6 +79,12 @@ def create_record(slug=None, source_dt=None, source=None, source_task=None, **va
 			doc.company = company
 
 	_set_item_rows(doc, slug, values)
+	# A required table left empty (a delivery note's items) is refused here with a message:
+	# ERPNext's own validation can crash on it before its mandatory check runs.
+	empty = [_(df.label) for df in meta.get_table_fields() if df.reqd and not doc.get(df.fieldname)]
+	if empty:
+		frappe.throw(_("A {0} needs at least one row of {1}, which this form cannot add. {2}").format(
+			cfg["singular"], ", ".join(empty), create_from_hint(slug)), frappe.MandatoryError, title=_("Rows Needed"))
 	# Which document each field was read from (api/read_from).
 	read_from.set_posted(doc, values)
 	doc.insert()
