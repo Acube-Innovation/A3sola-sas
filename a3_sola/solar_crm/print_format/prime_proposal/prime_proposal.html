@@ -1,12 +1,12 @@
 {#- Prime Proposal: a two-page quotation in the Prime Enterprises layout. Every value comes
     from the same helpers as the Solar Proposal Document (api/print_cover.py), so the two
-    formats cannot disagree. The header and footer repeat on each PDF page. -#}
+    formats cannot disagree; the plant line, subject and product table from the option's
+    Solar Package (print_package). The header and footer repeat on each PDF page. -#}
 {%- set cover = print_cover(doc) -%}
 {%- set letter = print_letter(doc) -%}
-{%- set components = print_components(doc) -%}
+{%- set pkg = print_package(doc) -%}
 {%- set rest = print_rest(doc) -%}
 {%- set subsidy_items = ["PM Surya Ghar Subsidy Amount", "Effective Price After Subsidy"] -%}
-{%- set panels = components.rows | selectattr("item", "equalto", "Solar Panels") | list -%}
 {%- set validity_days = frappe.db.get_single_value("A3 Sola Settings", "offer_validity_days") -%}
 
 <div id="header-html">
@@ -23,7 +23,6 @@
       </td>
     </tr></table>
     {%- endif %}
-    <div class="pp-rule"></div>
   </div>
 </div>
 
@@ -34,12 +33,12 @@
     <td><strong>To,</strong><br><br>
       <strong class="pp-indent">{{ (cover.customer or "") | upper }}<br>{{ (cover.place or "") | upper }}</strong></td>
     <td class="pp-ref"><br><br>
-      <strong>REF: {{ cover.number }}<br>DATE: {{ frappe.utils.formatdate(doc.proposal_date, "dd/MM/yyyy") }}</strong></td>
+      <div class="pp-ref-box"><strong>REF: {{ cover.number }}<br>DATE: {{ frappe.utils.formatdate(doc.proposal_date, "dd/MM/yyyy") }}</strong></div></td>
   </tr></table>
 
   <p class="pp-sub"><strong>Sub:</strong> <span class="pp-red">Quotation for Supply of
-    {{ "%g KW"|format(doc.capacity_kw or 0) }} {{ doc.connection_type or "" }}
-    {{ rest.system_type or "On-Grid" }} system{% if panels %} with {{ panels[0].nos }} Nos of solar panel{% endif %}.</span></p>
+    {{ "%g KW"|format(pkg.capacity_kw) }} {{ pkg.connection_type }}
+    {{ rest.system_type or "On-Grid" }} system{% if pkg.panels %} with {{ pkg.panels }} Nos of solar panel{% endif %}.</span></p>
 
   {# Solar plant cost: each option as the system prices it, the subsidy as a note under it. #}
   <table class="pp-grid pp-cost">
@@ -47,6 +46,7 @@
     <tbody>
     {%- set subsidy = namespace(amount=0) %}
     {%- for option in rest.cost_options %}
+      {%- set plant_label = pkg.plant_labels[loop.index0] if loop.index0 < pkg.plant_labels|length else "" %}
       {%- if option.label %}<tr><td colspan="3"><strong>{{ option.label }}</strong></td></tr>{% endif %}
       {%- set n = namespace(i=0) %}
       {%- for row in option.rows %}
@@ -54,7 +54,8 @@
         {%- elif row.item not in subsidy_items %}
         <tr class="{{ 'pp-bold' if row.bold else '' }}">
           <td class="pp-c">{% if not row.right %}{% set n.i = n.i + 1 %}{{ n.i }}{% endif %}</td>
-          <td class="{{ 'pp-r' if row.right else 'pp-c pp-red pp-big' }}">{{ row.item }}</td>
+          {#- The plant line as Prime writes it: "8KW (3P) Inverter with 5 Nos of Panel". #}
+          <td class="{{ 'pp-r' if row.right else 'pp-c pp-red pp-big' }}">{{ plant_label if (n.i == 1 and not row.right and plant_label) else row.item }}</td>
           <td class="pp-c {{ 'pp-red pp-big' if row.bold or not row.right else '' }}">{{ row.amount_text }}</td>
         </tr>
         {%- endif %}
@@ -66,20 +67,18 @@
     </tbody>
   </table>
 
-  <p class="pp-label">{{ rest.system_type or "On-Grid" }}:</p>
   <table class="pp-grid pp-items">
     <thead><tr><th>Product</th><th style="width:28%">Brand</th><th style="width:20%">Quantity</th></tr></thead>
     <tbody>
-    {%- for row in components.rows %}
+    {%- for row in pkg.rows %}
       <tr>
-        <td>{{ row.item }}{% if row.spec %}<br><span class="pp-spec">({{ row.spec | replace("\n", "<br>") }})</span>{% endif %}</td>
-        <td>{{ (row.make or "…") | replace("\n", "<br>") }}</td>
-        <td>{{ row.nos or "as per required" }}</td>
+        <td>{{ row.product }}{% if row.spec %}<br><span class="pp-spec">({{ row.spec | replace("\n", "<br>") }})</span>{% endif %}</td>
+        <td>{{ (row.brand or "…") | replace("\n", "<br>") }}</td>
+        <td>{{ row.qty or "as per required" }}</td>
       </tr>
     {%- endfor %}
     </tbody>
   </table>
-  {%- for note in components.notes or [] %}<p class="pp-spec">{{ note }}</p>{% endfor %}
 
   {%- if validity_days and doc.proposal_date %}
   <p><strong>Validity: - <span class="pp-mark">This Offer / Proposal are valid till
@@ -137,7 +136,6 @@
 
 <div id="footer-html" class="visible-pdf">
   <div class="pp-foot">
-    <div class="pp-rule"></div>
     {% if cover.footer_image %}<img class="pp-band" src="{{ cover.footer_image }}" alt="">
     {% else %}<strong>{{ cover.address_lines | join("<br>") }}</strong>{% endif %}
   </div>
@@ -149,13 +147,13 @@
   .pp-logo { height: 52px; }
   .pp-band { display: block; width: 100%; height: 22mm; }
   .pp-contact { text-align: left; width: 32%; border-left: 3px solid #555; padding-left: 8px; font-weight: 600; font-size: 11px; }
-  .pp-rule { border-top: 5px solid #8a8a8a; margin: 6px 0; }
   .pp-foot { text-align: center; font-size: 11px; }
-  .pp h1 { text-align: center; font-size: 15px; text-decoration: underline; margin: 6px 0 14px; }
+  .pp h1 { text-align: center; font-size: 2em; font-weight: 700; text-decoration: underline; margin: 6px 0 14px; }
   .pp-to { width: 100%; margin-bottom: 14px; }
   .pp-to td { vertical-align: top; }
   .pp-indent { display: inline-block; margin-left: 22px; }
   .pp-ref { text-align: right; }
+  .pp-ref-box { display: inline-block; text-align: left; }
   .pp-sub { font-size: 14px; margin: 0 0 12px; }
   .pp-red { color: #e3120b; font-weight: 700; }
   .pp-big { font-size: 14px; font-weight: 700; }
