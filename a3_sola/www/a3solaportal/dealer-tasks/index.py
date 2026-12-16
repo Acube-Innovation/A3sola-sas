@@ -21,5 +21,5 @@ def get_context(context):
 		crumbs=[{"label": "Home", "href": "/a3solaportal/dashboard"}, {"label": "Dealer Tasks"}],
 	)
 	context.csrf_token = frappe.sessions.get_csrf_token()
-	context.update(dealer_tasks.page_data())
+	context.update(dealer_tasks.page_data(frappe.form_dict.get("dealer")))
 	return context

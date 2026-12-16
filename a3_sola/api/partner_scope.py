@@ -168,10 +168,13 @@ def query_conditions(user=None, doctype=None, **kwargs):
 
 
 def has_permission(doc=None, ptype=None, user=None, **kwargs):
-	"""A partner opens only the records `conditions` gives him; a new one he may make."""
+	"""A partner opens only the records `conditions` gives him; a new one he may make - unless
+	his company's dealer settings keep that from him (dealer_refused)."""
 	if doc is None:
 		return True
 	user = user or frappe.session.user
+	if dealer_refused(doc.doctype, ptype, user, doc.get("company")):
+		return False
 	where = conditions(user, doc.doctype)
 	if not where:
 		return True
@@ -189,26 +192,46 @@ DEALER_TASKS = ("DSGN", "SDSGN")
 DEALER_BARRED_TASKS = ("ACPT",)
 
 
-def dealer_off_tasks(company=None):
-	"""The task codes `company` (the session's when not given) keeps from its dealers. Read
-	once a request per company."""
+def dealer_off_tasks(company=None, user=None):
+	"""The task codes `company` (the session's when not given) keeps from dealer `user` (the
+	session's): his own settings when he has them, else the company's. Read once a request."""
+	return _dealer_settings(company, user)["off"]
+
+
+def _dealer_settings(company=None, user=None):
 	from a3_sola.api import dealer_tasks
 
 	company = company or dealer_tasks.session_company()
+	user = user or frappe.session.user
 	cache = frappe.flags.a3s_dealer_off = frappe.flags.a3s_dealer_off or {}
-	if company not in cache:
-		cache[company] = dealer_tasks.unticked(company)
-	return cache[company]
+	if (company, user) not in cache:
+		cache[(company, user)] = dealer_tasks.effective(company, user)
+	return cache[(company, user)]
 
 
 def dealer_barred(code, user=None, company=None):
 	"""Whether `user` is a dealer and task `code` is one `company`'s dealers may not work."""
-	return "dealer" in partner_kinds(user) and code in dealer_off_tasks(company)
+	return "dealer" in partner_kinds(user) and code in dealer_off_tasks(company, user)
 
 
 def dealer_works(code, user=None, company=None):
 	"""Whether `user` is a dealer who may work task `code` on his own projects of `company`."""
-	return "dealer" in partner_kinds(user) and code not in dealer_off_tasks(company)
+	return "dealer" in partner_kinds(user) and code not in dealer_off_tasks(company, user)
+
+
+#: The sales control (Administration > Dealer Tasks) each dealer action on a sale needs.
+DEALER_CONTROL_OF = {
+	("Sales Order", "create"): "sales_order", ("Sales Order", "submit"): "sales_order",
+	("Quotation", "submit"): "submit_quotation",
+	("Quotation", "cancel"): "cancel_delete", ("Quotation", "delete"): "cancel_delete",
+	("Sales Order", "cancel"): "cancel_delete", ("Sales Order", "delete"): "cancel_delete",
+}
+
+
+def dealer_refused(doctype, ptype, user=None, company=None):
+	"""Whether `user` is a dealer whose company's dealer settings keep `ptype` on `doctype` from him."""
+	control = DEALER_CONTROL_OF.get((doctype, ptype))
+	return bool(control) and "dealer" in partner_kinds(user) and not _dealer_settings(company, user)[control]
 
 
 #: How a dealer is named on a project's tasks: by his part, not by name.

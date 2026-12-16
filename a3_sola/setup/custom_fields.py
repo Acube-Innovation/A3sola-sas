@@ -86,6 +86,9 @@ CUSTOM_FIELDS = {
 		# dealers, as a JSON list; blank until an admin saves the page (Accept Customer kept).
 		{"fieldname": "a3s_dealer_off_tasks", "fieldtype": "Small Text", "label": "Tasks Kept from Dealers", "hidden": 1,
 		 "insert_after": "support_contacts"},
+		# Its sales controls and any dealer's own settings, as JSON (api/dealer_tasks.settings).
+		{"fieldname": "a3s_dealer_settings", "fieldtype": "Long Text", "label": "Dealer Settings", "hidden": 1,
+		 "insert_after": "a3s_dealer_off_tasks"},
 	],
 	# --------------------------------------------------------------------- File
 	"File": [
