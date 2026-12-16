@@ -135,6 +135,10 @@
 			cols.appendChild(el("span", "", " · Campaign: "));
 			cols.appendChild(el("strong", "", data.campaign + (data.campaign_is_new ? " (new - made when you import)" : "")));
 		}
+		if ((data.new_campaigns || []).length) {
+			cols.appendChild(el("span", "", " · New campaigns, made when you import: "));
+			cols.appendChild(el("strong", "", data.new_campaigns.join(", ")));
+		}
 
 		var body = $("[data-li-rows]");
 		body.textContent = "";

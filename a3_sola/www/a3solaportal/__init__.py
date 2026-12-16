@@ -110,7 +110,7 @@ NAV_GROUPS = [
 			{"title": "Roof Types", "sub": "Rates and structure BOMs", "ic": "roof", "route": "/a3solaportal/roof-types"},
 			{"title": "Global Catalogue", "sub": "Import ready-made items and packages", "ic": "globe", "route": "/a3solaportal/global-catalogue"},
 			{"title": "Task Assignees", "sub": "Who, when, SLA days", "ic": "clipboard", "route": "/a3solaportal/task-assignees"},
-			{"title": "Dealer Tasks", "sub": "What a dealer may work", "ic": "checklist", "route": "/a3solaportal/dealer-tasks"},
+			{"title": "Dealer Management", "sub": "Each dealer's tasks and sales rights", "ic": "checklist", "route": "/a3solaportal/dealer-tasks"},
 			{"title": "Event Packages", "sub": "Bill and answers to package", "ic": "ticket", "route": "/a3solaportal/event-packages"},
 			{"title": "Menu", "sub": "What the menu shows", "ic": "checklist", "route": "/a3solaportal/menu"},
 			{"title": "Page Layout", "sub": "Hide fields and sections", "ic": "sheet", "route": "/a3solaportal/page-layout"},

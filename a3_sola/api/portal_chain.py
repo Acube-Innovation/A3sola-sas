@@ -667,6 +667,12 @@ def steps_for(doc):
 			blocked = True
 			note = step.get("needs_submit_note", "")
 
+		can_create = frappe.has_permission(step["doctype"], "create") \
+			and not partner_scope.dealer_refused(step["doctype"], "create", company=doc.get("company"))
+		# A partner is not offered staff-only steps at all; staff still see why they can't.
+		if not target and not can_create and partner_scope.is_partner():
+			continue
+
 		out.append({
 			"key": step["key"],
 			"slug": step["slug"],
@@ -678,8 +684,7 @@ def steps_for(doc):
 			"card": _card(step, target) if target else None,
 			"blocked": blocked and not target,
 			"note": note if not target else "",
-			"can_create": frappe.has_permission(step["doctype"], "create")
-				and not partner_scope.dealer_refused(step["doctype"], "create", company=doc.get("company")),
+			"can_create": can_create,
 			# A mapped step is a write, so it is posted rather than followed as a link.
 			"posts": bool(step.get("make") or step.get("prepare")) or (bool(step.get("via")) and not step.get("form")),
 			"create_route": "/a3solaportal/{0}/new?source_dt={1}&source={2}".format(

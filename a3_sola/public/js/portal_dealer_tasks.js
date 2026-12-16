@@ -1,7 +1,7 @@
 /* Copyright (c) 2026, Acube Innovations and contributors
  * For license information, please see license.txt
  *
- * Administration > Dealer Tasks (www/a3solaportal/dealer-tasks, api/dealer_tasks): a tick per
+ * Administration > Dealer Management (www/a3solaportal/dealer-tasks, api/dealer_tasks): a tick per
  * project task, and one that ticks or clears them all. The activity dropdown shows one board
  * column's tasks; tick-all and the count follow it. The dealer dropdown reloads the page with that
  * dealer's settings. Save posts the unticked tasks of every column and the sales controls, for the

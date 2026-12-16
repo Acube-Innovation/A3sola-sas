@@ -21,7 +21,8 @@ twice adds nobody twice. Updating finds each lead by its Lead ID column, else it
 number, else its email; a blank cell leaves the lead's value as it is.
 
 A campaign chosen for the import - one there is, or a new one, made when the import runs -
-goes on every lead added or updated, unless its row names a campaign of its own.
+goes on every lead added or updated, unless its row names a campaign of its own. A campaign a
+row names that there is not yet is made when the import runs too, if the person may make one.
 """
 
 import csv
@@ -216,7 +217,7 @@ def _link(spec, raw, row):
 			found = frappe.get_all(doctype, filters=filters, pluck="name", limit=2)
 		if len(found) == 1:
 			return found[0]
-	frappe.throw(_("{0}: \"{1}\" was not found.").format(spec["label"], raw))
+	frappe.throw(_("{0}: \"{1}\" was not found.").format(spec["label"], raw), frappe.DoesNotExistError)
 
 
 def _date(spec, raw):
@@ -271,6 +272,13 @@ def read_row(cells, cols, specs):
 			continue
 		try:
 			values[field] = value_of(specs[field], text, values)
+		except frappe.DoesNotExistError as e:
+			frappe.clear_messages()
+			if field == "campaign_name" and len(text) <= 140 and frappe.has_permission("Campaign", "create"):
+				# Made when the import runs (`run`); nothing is made by checking the sheet.
+				values[field] = f"{NEW_CAMPAIGN}:{text}"
+			else:
+				errors.append(str(e))
 		except frappe.ValidationError as e:
 			errors.append(str(e))
 			frappe.clear_messages()
@@ -498,10 +506,13 @@ def preview(url=None, mode="add", campaign=None, new_campaign=None):
 	token = frappe.generate_hash(length=16)
 	frappe.cache().set_value(_key(token), json.dumps({"mode": mode, "todo": todo, "new_campaign": to_make}), expires_in_sec=TTL)
 	counts = {a: sum(1 for r in rows if r["action"] == a) for a in ("add", "update", "same", "skip")}
+	marker = NEW_CAMPAIGN + ":"
+	new_campaigns = sorted({t["values"]["campaign_name"][len(marker):] for t in todo
+		if (t["values"].get("campaign_name") or "").startswith(marker)})
 	for r in rows:
 		r.pop("values")
 	return {"token": token, "mode": mode, "rows": rows, "counts": counts, "columns": read, "ignored": ignored,
-		"campaign": campaign_title, "campaign_is_new": bool(to_make)}
+		"campaign": campaign_title, "campaign_is_new": bool(to_make), "new_campaigns": new_campaigns}
 
 
 def _add(values):
@@ -544,20 +555,23 @@ def run(token=None, start=0):
 	_may(data["mode"])
 	start = max(cint(start), 0)
 	batch = data["todo"][start:start + BATCH]
-	# The new campaign, made once - by the first batch - and found by its name after.
-	made = ""
-	if data.get("new_campaign") and batch:
-		made = _campaign_named(data["new_campaign"])
-		if not made:
-			from a3_sola.api.company_defaults import current_company
-			from a3_sola.solar_crm.doctype.solar_event.solar_event import campaign_for
-
-			frappe.has_permission("Campaign", "create", throw=True)
-			made = campaign_for(data["new_campaign"], current_company(), _("Leads imported from a Google Sheet."))
+	# New campaigns - the one chosen (NEW_CAMPAIGN) and any a row names (NEW_CAMPAIGN:title) -
+	# each made once, by the first row that needs it, and found by its name after.
+	made = {}
 	results = []
 	for item in batch:
-		if made and item["values"].get("campaign_name") == NEW_CAMPAIGN:
-			item["values"]["campaign_name"] = made
+		value = item["values"].get("campaign_name") or ""
+		if value == NEW_CAMPAIGN or value.startswith(NEW_CAMPAIGN + ":"):
+			title = data.get("new_campaign") if value == NEW_CAMPAIGN else value[len(NEW_CAMPAIGN) + 1:]
+			if title not in made:
+				made[title] = _campaign_named(title)
+				if not made[title]:
+					from a3_sola.api.company_defaults import current_company
+					from a3_sola.solar_crm.doctype.solar_event.solar_event import campaign_for
+
+					frappe.has_permission("Campaign", "create", throw=True)
+					made[title] = campaign_for(title, current_company(), _("Leads imported from a Google Sheet."))
+			item["values"]["campaign_name"] = made[title]
 		frappe.db.savepoint(SAVEPOINT)
 		try:
 			doc = _add(dict(item["values"])) if data["mode"] == "add" else _update(item["lead"], dict(item["values"]))

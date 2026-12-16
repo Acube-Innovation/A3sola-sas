@@ -298,7 +298,7 @@ def set_task_assignees(installation, task_code, users=None):
 
 	for user in users:
 		if partner_scope.dealer_barred(task_code, user, inst.company):
-			frappe.throw(_("{0} cannot be given to a dealer: it is kept from dealers (Administration > Dealer Tasks).").format(row.stage_name),
+			frappe.throw(_("{0} cannot be given to a dealer: it is kept from dealers (Administration > Dealer Management).").format(row.stage_name),
 				title=_("Not for a Dealer"))
 	before = people(inst, task_code)
 	# Only the project's company's people - one already on the task (its contractor, say) stays.

@@ -219,7 +219,7 @@ def dealer_works(code, user=None, company=None):
 	return "dealer" in partner_kinds(user) and code not in dealer_off_tasks(company, user)
 
 
-#: The sales control (Administration > Dealer Tasks) each dealer action on a sale needs.
+#: The sales control (Administration > Dealer Management) each dealer action on a sale needs.
 DEALER_CONTROL_OF = {
 	("Sales Order", "create"): "sales_order", ("Sales Order", "submit"): "sales_order",
 	("Quotation", "submit"): "submit_quotation",
