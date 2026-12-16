@@ -331,7 +331,7 @@ def pdf(name, download=0, customer_file=0):
 	from a3_sola.solar_crm.doctype.solar_proposal.solar_proposal import proposal_print_format
 
 	doc = load_record(SLUG, name, "read")
-	html = frappe.get_print(doc.doctype, doc.name, print_format=proposal_print_format(), no_letterhead=0)
+	html = frappe.get_print(doc.doctype, doc.name, print_format=proposal_print_format(doc), no_letterhead=0)
 	frappe.local.response.filename = customer_file_name(doc) if frappe.utils.cint(customer_file) \
 		else "{0}.pdf".format(doc.get("proposal_file_name") or doc.name)
 	frappe.local.response.filecontent = get_pdf(html)

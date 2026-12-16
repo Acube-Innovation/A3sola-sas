@@ -46,6 +46,9 @@ def validate(doc, method=None):
 			),
 			title=_("Incomplete Entity Block"),
 		)
+	from a3_sola.api.print_formats import validate_company
+
+	validate_company(doc)
 
 
 @frappe.whitelist()

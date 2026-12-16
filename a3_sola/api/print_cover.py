@@ -12,6 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate
 
+from a3_sola.api.print_formats import letter_head_for
 from a3_sola.solar_crm.doctype.solar_design_estimate.solar_design_estimate import BUILDING_BY_CATEGORY as BUILDING
 
 #: The plant the scope line names, by the estimate's system type.
@@ -71,7 +72,7 @@ def print_cover(doc):
 		plant + " " if plant else "")
 	cover["date"] = getdate(cover["date"]).strftime("%d.%m.%Y") if cover.get("date") else ""
 	cover["customer"] = " ".join(p for p in (_titled(cover.pop("salutation", None)), cover.get("customer")) if p)
-	cover.update(_company(doc.get("company")))
+	cover.update(_company(doc.get("company"), letter_head_for(doc)))
 	return cover
 
 
@@ -141,8 +142,9 @@ def _place(location, district):
 	return ", ".join(parts)
 
 
-def _company(company):
-	"""The logo and address lines: the company's own, else the settings', else the app's."""
+def _company(company, letter_head=None):
+	"""The logo and address lines: the company's own, else the settings', else the app's;
+	the bands of `letter_head`, else of the company's letterhead."""
 	from a3_sola.api.settings import get_value
 
 	logo = (frappe.db.get_value("Company", company, "company_logo") if company else None) \
@@ -160,15 +162,15 @@ def _company(company):
 	if not address:
 		address = get_value("office_address") or ""
 	return {"logo": logo, "address_lines": [line.strip() for line in address.splitlines() if line.strip()],
-		**_letterhead_bands(company)}
+		**_letterhead_bands(company, letter_head)}
 
 
-def _letterhead_bands(company):
+def _letterhead_bands(company, letter_head=None):
 	"""The company letterhead's own header and footer artwork, as data URIs, for the inner
 	pages' frame to print in place of the bands it otherwise draws (print_frame.html)."""
 	from a3_sola.api.documents import image_src
 
-	head = frappe.db.get_value("Company", company, "default_letter_head") if company else None
+	head = letter_head or (frappe.db.get_value("Company", company, "default_letter_head") if company else None)
 	images = frappe.db.get_value("Letter Head", head, ["image", "footer_image"], as_dict=True) if head else None
 	return {"header_image": image_src(images.image) if images else "",
 		"footer_image": image_src(images.footer_image) if images else ""}
@@ -261,7 +263,7 @@ def print_letter(doc):
 		letter["opening"] = ["Further to our proposal No. {0}{1}, we hereby submit our revised proposal{2} as below:".format(
 			proposal_number(doc, cint(doc.get("current_version")) - 1), dated, system)]
 		letter["closing"] = list(REVISED_CLOSING)
-	letter.update(_company(doc.get("company")))
+	letter.update(_company(doc.get("company"), letter_head_for(doc)))
 	letter["font_pt"] = _letter_pt(letter)
 	return letter
 
