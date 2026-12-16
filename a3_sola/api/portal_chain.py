@@ -406,6 +406,23 @@ CHAIN = {
 			"card_subtitle": "status",
 			"card_subtitle_label": "Status",
 		},
+		{
+			"key": "delivery-note",
+			"slug": "delivery-notes",
+			"doctype": "Delivery Note",
+			"label": "Create delivery note",
+			"icon": "truck",
+			# ERPNext's own mapper: the order's items still to deliver, rates and taxes. A note
+			# cannot be saved without items, which the blank form has no way to add.
+			"via": "erpnext.selling.doctype.sales_order.sales_order.make_delivery_note",
+			"form": True,
+			"needs_submit": True,
+			"needs_submit_note": "A delivery note is raised from a submitted sales order, so submit this one first.",
+			"child_link": {"doctype": "Delivery Note Item", "field": "against_sales_order"},
+			"card_title": "name",
+			"card_subtitle": "status",
+			"card_subtitle_label": "Status",
+		},
 	],
 }
 

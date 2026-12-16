@@ -17,8 +17,8 @@
 
 {% if unrenderable %}
 <div class="a3s-notice" role="note">
-	This record also requires {{ unrenderable | join(", ") }}, which must be added from the
-	full record in ERPNext after it is created.
+	A {{ collection.singular }} also needs {{ unrenderable | join(", ") }}, which this form cannot add.
+	{{ create_from_hint | e }}
 </div>
 {% endif %}
 

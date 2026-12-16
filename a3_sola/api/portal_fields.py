@@ -87,6 +87,7 @@ def detail_row(df, value):
 		row["kind"] = "link"
 		row["href"] = url if url.startswith(("http://", "https://")) else "https://" + url
 		row["external"] = True
+		row["copy"] = True
 	elif df.fieldtype in ("Attach", "Attach Image"):
 		row["kind"] = "link"
 		row["href"] = str(value)

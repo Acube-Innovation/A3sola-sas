@@ -49,6 +49,9 @@
 			{%- if base.gst_amount %}
 			<tr class="sub"><td colspan="5">{{ _("GST") }} ({{ "%g" | format(base.gst_percent) }}%)</td><td class="num">{{ money(base.gst_amount) }}</td></tr>
 			{%- endif %}
+			{%- if base.kseb_included %}
+			<tr class="sub"><td colspan="5">{{ _("KSEB Expenses (no GST)") }}</td><td class="num">{{ money(base.kseb_included) }}</td></tr>
+			{%- endif %}
 			<tr class="total"><td colspan="5">{{ _("Total") }}</td><td class="num">{{ money(base.total) }}</td></tr>
 			{%- if base.kseb_amount %}
 			{#- The KSEB fees are paid over and above the total. #}
@@ -81,6 +84,9 @@
 				<td class="num" colspan="2">{{ money(e.total) }}
 					{%- if v.difference %} <span class="{{ 'up' if v.difference > 0 else 'down' }}">({{ '+' if v.difference > 0 else '&minus;' }}{{ money(v.difference | abs) }})</span>{% endif %}</td>
 			</tr>
+			{%- if e.kseb_included %}
+			<tr class="sub"><td colspan="4">{{ _("KSEB Expenses (included in the total)") }}</td><td class="num" colspan="2">{{ money(e.kseb_included) }}</td></tr>
+			{%- endif %}
 			{%- if e.kseb_amount %}
 			<tr class="sub"><td colspan="4">{{ _("KSEB Expenses (over and above the total)") }}</td><td class="num" colspan="2">{{ money(e.kseb_amount) }}</td></tr>
 			{%- endif %}

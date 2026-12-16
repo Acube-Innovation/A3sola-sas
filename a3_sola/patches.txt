@@ -402,3 +402,5 @@ a3_sola.patches.v1_3.company_print_formats
 a3_sola.patches.v1_3.print_letter_head_field
 # Company > Proposal Series Prefix: a company's own proposal prefix in place of the site's.
 a3_sola.patches.v1_3.company_proposal_series_prefix
+# UOM "As per Required": a row whose number of units is not fixed; the proposal prints it in place of the quantity.
+a3_sola.patches.v1_3.as_per_required_uom

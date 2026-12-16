@@ -802,6 +802,8 @@
 		   the total, not in it. */
 		var rows = [];
 		if (Number(c.gst_amount)) rows.push(["GST (" + c.gst_percent + "%)", c.gst_amount, ""]);
+		/* The package includes the KSEB fees: in the total, after GST. */
+		if (Number(c.kseb_included)) rows.push([(c.kseb_label || "KSEB Expenses") + " (no GST)", c.kseb_included, ""]);
 		rows.push(["Total", c.total, "is-grand"]);
 		if (Number(c.kseb_amount)) rows.push([c.kseb_label || "KSEB Expenses", c.kseb_amount, "is-extra"]);
 		rows.forEach(function (t) {
@@ -1039,6 +1041,7 @@
 		});
 		/* GST only where some option carries it; nil everywhere, it is left out like a nil line. */
 		if (cols.some(function (c) { return !c.error && c.gst_amount; })) row("GST", pick(function (c) { return money.format(c.gst_amount); }));
+		if (cols.some(function (c) { return !c.error && Number(c.kseb_included); })) row("KSEB Expenses (in the total)", pick(function (c) { return money.format(c.kseb_included || 0); }));
 		rows.push(el("tr", { class: "is-grand" }, [el("th", { scope: "row", text: "Total" })].concat(cols.map(function (c) {
 			return el("td", { class: "a3s-de-money" + (isLowest(c) ? " is-lowest" : "") },
 				c.error ? [el("small", { class: "a3s-de-compare__error", text: c.error })] : [document.createTextNode(money.format(c.total))]);

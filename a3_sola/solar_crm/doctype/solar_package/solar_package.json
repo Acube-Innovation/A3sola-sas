@@ -42,6 +42,7 @@
   "system_items",
   "tab_kseb",
   "sb_kseb",
+  "exclude_kseb_price",
   "kseb_expenses",
   "tab_mounting",
   "sb_mounting",
@@ -326,6 +327,13 @@
    "description": "Application, registration and net meter fees fill in from the Statutory Fee Schedule, by the package's single or three phase connection, and follow it on every save. Registration is charged on the default inverter's capacity. Add rows for any other KSEB expense.",
    "fieldname": "sb_kseb",
    "fieldtype": "Section Break"
+  },
+  {
+   "default": "1",
+   "description": "Ticked: the KSEB expenses are paid over and above the estimate's total. Unticked: they are added to the total, after GST, with no GST on them.",
+   "fieldname": "exclude_kseb_price",
+   "fieldtype": "Check",
+   "label": "Exclude KSEB expenses from the price"
   },
   {
    "fieldname": "kseb_expenses",

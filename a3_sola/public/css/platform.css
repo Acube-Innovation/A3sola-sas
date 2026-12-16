@@ -2367,6 +2367,10 @@ img.a3s-avatar--sm { width: 1.75rem; height: 1.75rem; }
 }
 .a3s-fact__value { font-size: 0.9375rem; overflow-wrap: anywhere; }
 .a3s-fact__value.is-empty { color: var(--color-text-muted); }
+.a3s-fact__copy { display: inline-flex; vertical-align: middle; margin-left: 0.35rem; padding: 0.2rem; border: 1px solid var(--color-border); border-radius: 6px; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.a3s-fact__copy .a3s-ic { width: 0.95rem; height: 0.95rem; }
+.a3s-fact__copy:hover, .a3s-fact__copy:focus-visible { border-color: var(--color-accent); color: var(--color-accent-hover); }
+.a3s-fact__copy.is-copied { border-color: var(--color-success); color: #1a7a2b; }
 .a3s-fact__value .a3s-pill { display: inline-flex; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; }
 @media (max-width: 640px) { .a3s-facts { grid-template-columns: 1fr; } }
 

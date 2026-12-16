@@ -94,6 +94,7 @@ def estimate_summary(name):
 		"gst_amount": commercials["gst_amount"],
 		"total": commercials["total"],
 		"kseb_amount": commercials["kseb_amount"],
+		"kseb_included": commercials["kseb_included"],
 	}
 
 
