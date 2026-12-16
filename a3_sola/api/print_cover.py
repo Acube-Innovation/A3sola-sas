@@ -1271,3 +1271,79 @@ def plant_description(est):
 	return ("Design, Supply, Installation, Testing and Commissioning of {0:g}kWp {1}{2}Solar Power Plant with "
 		"{3:g} kW Inverter{4} including AC Cabling and earthing from roof to the electrical room").format(
 		kwp, dcr, (system + " ") if system else "", inv_kw, battery_text)
+
+
+# ------------------------------------------------------------------ the package, as Prime prints it
+#: "1P" / "3P": the phase as the Prime Proposal's plant line writes it.
+PHASE_SHORT = {"Single Phase": "1P", "Three Phase": "3P"}
+
+
+def print_package(doc):
+	"""The Prime Proposal's package figures and product table, from each option's Solar Package:
+	{"capacity_kw", "phase", "connection_type", "panels", "plant_labels": [one per option, in
+	print_rest's cost_options order], "rows": [{product, spec, brand, qty}]} - the base option's
+	panels, inverter (a kit's parts named under it), batteries, balance of system, components,
+	mounting and installation. Never the KSEB expenses."""
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import default_inverter, default_module, default_system_items
+
+	out = {"capacity_kw": 0, "phase": "", "connection_type": "", "panels": 0, "plant_labels": [], "rows": []}
+	est = base_estimate(doc)
+	if not est:
+		return out
+
+	def package_of(e):
+		return frappe.get_cached_doc("Solar Package", e.solar_package) if e.get("solar_package") else None
+
+	def figures(e):
+		pkg = package_of(e)
+		module = default_module(pkg) if pkg else None
+		phase = (pkg.get("connection_type") if pkg else None) or e.get("connection_type") or ""
+		return pkg, flt(pkg.capacity_kw if pkg else e.get("final_capacity_kw")), phase, cint(module.module_count) if module else 0
+
+	for e in ([est] if doc.get("quotation") else proposal_estimates(doc, est)):
+		_pkg, kw, phase, panels = figures(e)
+		out["plant_labels"].append("{0:g}KW ({1}) Inverter with {2} Nos of Panel".format(kw, PHASE_SHORT.get(phase, phase), panels)
+			if kw and panels else "")
+
+	pkg, out["capacity_kw"], out["connection_type"], out["panels"] = figures(est)
+	out["phase"] = PHASE_SHORT.get(out["connection_type"], out["connection_type"])
+	if not pkg:
+		return out
+
+	def make(name):
+		return frappe.db.get_value("Component Make", name, "make_name") if name else ""
+
+	def row(product, spec, brand, qty):
+		out["rows"].append({"product": product, "spec": spec or "", "brand": brand or "", "qty": qty if qty not in (None, "", 0) else ""})
+
+	module = default_module(pkg)
+	if module:
+		row("Solar Panel", module.module_specification or module.module_item,
+			module.get("module_alternate_makes") or make(module.module_make), "{0} nos".format(cint(module.module_count)))
+	inverter = default_inverter(pkg)
+	if inverter:
+		# A kit's DTU, connectors and caps are its parts, not inverters of their own.
+		parts = [r for r in pkg.inverters if inverter.get("bundle_key") and r.get("bundle_key") == inverter.bundle_key and r.get("bundle_part")]
+		spec = inverter.inverter_specification or inverter.inverter_item
+		if parts:
+			spec += " (with " + ", ".join("{0} x {1}".format(r.inverter_specification or r.inverter_item, cint(r.inverter_count) or 1) for r in parts) + ")"
+		row("{0:g} KW {1} Inverter".format(flt(inverter.inverter_capacity_kw) * (cint(inverter.inverter_count) or 1), est.system_type or "On-Grid")
+			if flt(inverter.inverter_capacity_kw) else "Inverter", spec, make(inverter.inverter_make), "{0} nos".format(cint(inverter.inverter_count) or 1))
+	for r in pkg.get("batteries") or []:
+		if not r.get("is_option"):
+			row("Battery", r.specification or r.battery_item, make(r.battery_make), "{0} nos".format(cint(r.nos)) if cint(r.nos) else "")
+	for system_type, r in default_system_items(pkg).items():
+		row(system_type, r.specification or r.item, make(r.make), r.qty)
+	for r in sorted(pkg.get("components") or [], key=lambda r: (cint(r.display_order), r.idx)):
+		if r.component_type not in ("Module", "Inverter"):
+			row(r.component_type, r.specification or r.item, r.alternate_makes or make(r.make), "{0:g} {1}".format(flt(r.qty), r.uom or "").strip() if flt(r.qty) else "")
+	seen = set()
+	for r in pkg.get("mounting_expenses") or []:
+		# One structure line: a package can carry the same structure twice (sized two ways).
+		if (r.item or "Mounting Structure") in seen:
+			continue
+		seen.add(r.item or "Mounting Structure")
+		row(r.item or "Solar PV Roof Mounting Structure", r.specification, make(r.make), "{0:g} kWp".format(flt(r.capacity_kw)) if flt(r.capacity_kw) else "")
+	for r in pkg.get("installation_expenses") or []:
+		row(r.item or "Installation, Testing and Commissioning", r.specification, "", "1 set")
+	return out
