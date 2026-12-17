@@ -542,6 +542,11 @@ def save(payload=None, name=None):
 		frappe.has_permission("Quotation", "create", throw=True)
 		doc = frappe.new_doc("Quotation")
 	_apply(doc, payload)
+	if doc.is_new() and not doc.payment_terms_template:
+		# The desk fills this from the party, else the Company default; a server-made quotation must too.
+		from erpnext.accounts.party import get_payment_terms_template
+
+		doc.payment_terms_template = get_payment_terms_template(doc.party_name, doc.quotation_to, doc.company)
 	doc.save()
 	return summary(doc)
 

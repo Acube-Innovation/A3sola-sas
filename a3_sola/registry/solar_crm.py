@@ -83,7 +83,11 @@ PERMISSION_DOCTYPES = [
 DOC_EVENTS = {
 	# Every doctype: a site default (tariff, fee schedule, subsidy scheme) that is another
 	# company's record becomes the record's own company's one (api/company_defaults).
-	"*": {"before_validate": ["a3_sola.api.company_defaults.localise_defaults"]},
+	"*": {
+		"before_validate": ["a3_sola.api.company_defaults.localise_defaults"],
+		# A record numbered by its naming series counts in its company's own series (api/naming).
+		"autoname": ["a3_sola.api.naming.company_series"],
+	},
 	"Lead": {
 		"before_insert": ["a3_sola.api.partner_scope.stamp_dealer"],
 		"validate": ["a3_sola.overrides.lead.validate"],

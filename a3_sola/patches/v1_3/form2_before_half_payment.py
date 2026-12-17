@@ -11,10 +11,13 @@ fee follows Form 2 (seed_stages.NEXT_AFTER_FORM1).
 import frappe
 
 from a3_sola.api import stages, tasks
+from a3_sola.setup.install import install_custom_fields
 from a3_sola.setup.seed_stages import NEXT_AFTER_FORM1
 
 
 def execute():
+	# Starting a task reads custom fields (Company.a3s_dealer_settings) that after_migrate adds only after patches.
+	install_custom_fields()
 	for code, (before,) in NEXT_AFTER_FORM1.items():
 		frappe.db.sql(
 			"""update `tabInstallation Stage Template Detail`

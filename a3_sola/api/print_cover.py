@@ -675,7 +675,7 @@ CHARGES = (("Additional Structure", 1), ("Additional Cable", 1), ("Special Disco
 #: How a charge line is named on the proposal and the quotation, where its type is not what the
 #: customer is told: an elevated structure is charged as the additional cost for the structure.
 PRINTED_AS = {"Elevated Structure": "Additional Cost for Structure"}
-#: The client's payment terms. Nothing on file holds them yet, so they are printed as standing.
+#: The payment terms printed for a company with no Default Payment Terms Template of its own.
 PAYMENT_TERMS = (
 	"70% as advance with PO.",
 	"20% after delivery and installation.",
@@ -812,7 +812,13 @@ def print_rest(doc):
 	out["cost_pages"] = cost_pages(out["cost_options"], len(kseb), bool(out["kseb_note"]), len(out["add_ons"]))
 
 	# The terms and offer validity; the payment terms and the bank details from the Company.
-	out["terms_html"] = settings.get("terms_and_conditions_text") or ""
+	# The company's own terms (Company > Default Selling Terms), delivery included, else the site's.
+	own_terms = company.get("default_selling_terms")
+	if own_terms:
+		out["terms_html"] = frappe.db.get_value("Terms and Conditions", own_terms, "terms") or ""
+		out["schedule_html"] = ""
+	else:
+		out["terms_html"] = settings.get("terms_and_conditions_text") or ""
 	if cint(settings.get("offer_validity_days")) and "validity" not in out["terms_html"].lower():
 		out["validity"] = "Offer Validity: {0} days from the date of offer.".format(cint(settings.offer_validity_days))
 	out["bank"] = [
@@ -820,7 +826,11 @@ def print_rest(doc):
 		("PAN", company.get("payee_pan") or company.get("pan") or ""),
 		("GST", company.get("payee_gstin") or company.get("gstin") or settings.get("company_gstin") or ""),
 	]
-	out["bank_credentials"] = [("Bank", company.get("payee_bank_name") or ""), ("A/c No.", company.get("payee_bank_account_no") or ""),
+	# The company's own payment terms (Company > Default Payment Terms Template), else PAYMENT_TERMS.
+	if company.get("payment_terms"):
+		terms = frappe.get_cached_doc("Payment Terms Template", company.payment_terms).terms
+		out["payment_terms"] = [t.description or t.payment_term for t in terms] or out["payment_terms"]
+	out["bank_credentials"] = [("Bank", company.get("payee_bank_name") or ""),("A/c No.", company.get("payee_bank_account_no") or ""),
 		("Branch", company.get("payee_bank_branch") or ""), ("IFS Code", company.get("payee_bank_ifsc") or "")]
 	# The company's payment QR (Company > Payee Bank > Payment QR Code): a column of its own
 	# beside the bank details, for the customer to scan and pay. Carried in the page, as the

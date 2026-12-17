@@ -16,6 +16,7 @@ from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 from frappe.utils import flt, getdate, now_datetime, today
 
+from a3_sola.api.naming import with_company
 from a3_sola.api.stages import MANAGER_ROLES, _get_stage
 
 #: Who pays a claim once it is approved.
@@ -30,7 +31,7 @@ PAYMENT_MODES = ("Cash", "Bank Transfer", "UPI", "Cheque")
 
 class ExpenseReimbursement(Document):
 	def autoname(self):
-		self.name = make_autoname("SOL-REIMB-.YYYY.-.#####", doc=self)
+		self.name = make_autoname(with_company("SOL-REIMB-.YYYY.-.#####", self), doc=self)
 
 	def validate(self):
 		if flt(self.amount) <= 0:
