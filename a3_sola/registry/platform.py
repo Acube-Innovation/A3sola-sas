@@ -163,6 +163,8 @@ DOC_EVENTS = {
 	"User": {
 		"validate": [
 			"a3_sola.api.entitlements.before_user_save",
+			# A company's admin holds every role its admin profile gives.
+			"a3_sola.api.memberships.complete_admin_roles",
 			# A login shared between companies keeps the roles of the one it is working in.
 			"a3_sola.api.memberships.reconcile_user_roles",
 		],

@@ -404,3 +404,5 @@ a3_sola.patches.v1_3.print_letter_head_field
 a3_sola.patches.v1_3.company_proposal_series_prefix
 # UOM "As per Required": a row whose number of units is not fixed; the proposal prints it in place of the quantity.
 a3_sola.patches.v1_3.as_per_required_uom
+# Every company admin holds the whole admin profile (ERPNext's Sales, Stock, Purchase, Accounts roles too).
+a3_sola.patches.v1_3.complete_admin_roles
