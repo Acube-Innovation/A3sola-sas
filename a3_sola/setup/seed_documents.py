@@ -82,7 +82,7 @@ _BANK_VENDOR_FEASIBILITY = """<p style="text-align:center;font-size:16pt;font-we
   <li>Pin Code of Installation<strong>:</strong> {{ loan.pincode or "" }}</li>
   <li>Name of the Bank Branch from where finance for SRT is sought<strong>:</strong>
       <div style="text-align:center">{{ loan.lender or "" }}{% if loan.lender_branch %}, {{ loan.lender_branch }}{% endif %}</div></li>
-  <li style="margin-top:6pt">OEM Name<strong>: {{ company.registered_vendor_name or "" }}</strong></li>
+  <li style="margin-top:6pt">OEM Name<strong>:</strong> {{ company.registered_vendor_name or "" }}</li>
   <li>EPC Contractor Name &amp; Address<strong>: {{ company.epc_name or "" }}</strong>,
       <div style="padding-left:52mm">{{ (company.epc_address or "") | replace("\\n", "<br>") }}</div></li>
   <li style="margin-top:6pt">EPC Contractor Bank Details<strong>:</strong> {{ company.payee_bank_name or "" }}{% if company.payee_bank_branch %}, {{ company.payee_bank_branch }} Branch{% endif %}<br>
