@@ -54,6 +54,15 @@ PLATFORM_CUSTOM_FIELDS = {
 			"depends_on": "a3s_own_catalogue",
 			"description": "Pending: the company's admin is asked the catalogue setup questions on sign-in.",
 		},
+		{
+			"fieldname": "a3s_share_messages",
+			"label": "Share Messages",
+			"fieldtype": "Long Text",
+			"insert_after": "a3s_catalogue_setup",
+			"hidden": 1,
+			"no_copy": 1,
+			"description": "JSON: the company's own WhatsApp/email texts (Administration > Share messages).",
+		},
 	],
 	"User": [
 		{

@@ -1,0 +1,80 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- Administration > Share messages (api/share_messages): each document's WhatsApp/email text
+    and email subject, and the signature under them all - the company's own, else the built-in.
+    Saved by portal_share_messages.js. -#}
+<style>
+	.a3s-sharemsg.a3s-edit { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); max-width: 60rem; }
+	.a3s-sharemsg__head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+	.a3s-sharemsg__head .a3s-edit__card-title { margin: 0; flex: 1; }
+	.a3s-sharemsg textarea { font: inherit; font-size: 0.875rem; line-height: 1.5; resize: vertical; min-height: 9rem; }
+	.a3s-sharemsg__tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.15rem 0 0; padding: 0; list-style: none; }
+	.a3s-sharemsg__tag { font: 700 0.75rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0.3rem 0.5rem; border-radius: 0.5rem;
+		border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); cursor: pointer; }
+	.a3s-sharemsg__tag:hover, .a3s-sharemsg__tag:focus-visible { border-color: var(--color-accent); color: var(--color-accent-hover); }
+	.a3s-sharemsg__own { font-size: 0.75rem; font-weight: 700; color: var(--color-accent-hover); }
+</style>
+
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Share Messages</h2>
+		<p class="a3s-main__sub">The text your team's WhatsApp and email shares start with. Click a placeholder to put it where the cursor is - it is filled in when the message is sent.</p>
+	</div>
+	<button type="button" class="a3s-btn a3s-btn--primary" data-sm-save>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg>
+		<span>Save</span>
+	</button>
+</div>
+
+<p class="a3s-attach__status" data-sm-status role="status" aria-live="polite" hidden></p>
+
+<div class="a3s-sharemsg a3s-edit" data-sm-form>
+	<section class="a3s-card a3s-edit__card" data-sm-signature>
+		<div class="a3s-sharemsg__head">
+			<h3 class="a3s-edit__card-title">Signature</h3>
+			<span class="a3s-sharemsg__own" data-sm-own{% if not texts.signature_custom %} hidden{% endif %}>Your own</span>
+			<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-sm-reset>Restore default</button>
+		</div>
+		<div class="a3s-field">
+			<label for="sm-signature">Under every message</label>
+			<textarea id="sm-signature" rows="8" data-sm-text data-default="{{ texts.default_signature | e }}">{{ texts.signature | e }}</textarea>
+			<ul class="a3s-sharemsg__tags" aria-label="Placeholders">
+				{%- for p in texts.signature_placeholders %}
+				<li><button type="button" class="a3s-sharemsg__tag" data-sm-tag="{{ p }}" title="{{ texts.hints[p] | e }}">{{ '{' ~ p ~ '}' }}</button></li>
+				{%- endfor %}
+			</ul>
+		</div>
+	</section>
+
+	{%- for k in texts.kinds %}
+	<section class="a3s-card a3s-edit__card" data-sm-kind="{{ k.key | e }}">
+		<div class="a3s-sharemsg__head">
+			<h3 class="a3s-edit__card-title">{{ k.title | e }}</h3>
+			<span class="a3s-sharemsg__own" data-sm-own{% if not k.custom %} hidden{% endif %}>Your own</span>
+			<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-sm-reset>Restore default</button>
+		</div>
+		<div class="a3s-form__grid">
+			<div class="a3s-field a3s-field--wide">
+				<label for="sm-{{ loop.index }}-subject">Email subject</label>
+				<input id="sm-{{ loop.index }}-subject" data-sm-subject data-default="{{ k.default_subject | e }}" value="{{ k.subject | e }}">
+			</div>
+			<div class="a3s-field a3s-field--wide">
+				<label for="sm-{{ loop.index }}-message">Message</label>
+				<textarea id="sm-{{ loop.index }}-message" rows="12" data-sm-text data-default="{{ k.default_message | e }}">{{ k.message | e }}</textarea>
+				<p class="a3s-field__hint">*Stars* make text bold in WhatsApp. The signature is added below.</p>
+				<ul class="a3s-sharemsg__tags" aria-label="Placeholders">
+					{%- for p in k.placeholders %}
+					<li><button type="button" class="a3s-sharemsg__tag" data-sm-tag="{{ p }}" title="{{ texts.hints[p] | e }}">{{ '{' ~ p ~ '}' }}</button></li>
+					{%- endfor %}
+				</ul>
+			</div>
+		</div>
+	</section>
+	{%- endfor %}
+</div>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_share_messages.js?v={{ a3s_asset_version('js/portal_share_messages.js') }}"></script>
+{% endblock %}

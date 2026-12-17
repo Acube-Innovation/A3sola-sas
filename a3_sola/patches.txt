@@ -408,3 +408,5 @@ a3_sola.patches.v1_3.as_per_required_uom
 a3_sola.patches.v1_3.complete_admin_roles
 # Vendor Feasibility Report: the OEM's name in plain type, as the report's other points.
 a3_sola.patches.v1_3.feasibility_oem_name_plain
+# Share messages per company (Administration > Share messages); Renewcore keeps its signature.
+a3_sola.patches.v1_3.share_messages_per_company

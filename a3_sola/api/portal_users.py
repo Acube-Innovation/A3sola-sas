@@ -701,7 +701,7 @@ def set_password(name, password):
 
 
 def welcome_text(user, link):
-	from a3_sola.api.portal_share import DEFAULT_SENDER, SIGNATURE
+	from a3_sola.api.portal_share import DEFAULT_SENDER, signature
 
 	first = user.first_name or user.full_name or ""
 	company = _company() or "Renewcore Innovations LLP"
@@ -711,7 +711,7 @@ def welcome_text(user, link):
 		_("*Sign in:* {0}").format(get_url(LOGIN_PATH)),
 		_("*Login:* {0}").format(user.name), "",
 		_("Set your password here first (the link works once):"), link, "",
-		SIGNATURE.format(sender=DEFAULT_SENDER[0], phone=DEFAULT_SENDER[1]),
+		signature(_company(), *DEFAULT_SENDER),
 	])
 
 
