@@ -73,5 +73,5 @@ def render(inst, notice=None, letterhead=1):
 	on_letterhead = frappe.utils.cint(letterhead)
 	return file_name(inst), documents.letterhead_pdf(
 		html, inst.company, letterhead=bool(on_letterhead), margins=None if on_letterhead else MARGINS,
-		letter_head=get_value("completion_report_letter_head") or None,
+		letter_head=documents.own_letter_head(get_value("completion_report_letter_head") or None, inst.company),
 	)

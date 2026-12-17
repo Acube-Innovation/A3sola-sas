@@ -1734,6 +1734,17 @@ def detail_context(context, slug, name):
 	context.item_table = item_table(slug, doc)
 	if context.item_table:
 		context.extra_template = "templates/includes/portal_item_table.html"
+	elif doc.doctype == "Solar Billing Plan":
+		# Each milestone's Sales Invoice, or a button that makes it once the milestone is due or paid.
+		from a3_sola.api import billing
+
+		context.milestone_invoices = [{
+			"name": r.milestone_name, "amount": r.milestone_amount, "received": r.get("received_amount"),
+			"invoice": r.sales_invoice, "invoice_status": r.invoice_status,
+			"invoice_route": record_route("sales-invoices", r.sales_invoice) if r.sales_invoice else None,
+			"can_invoice": not r.sales_invoice and billing.invoiceable(r) and doc.docstatus == 1 and doc.has_permission("write"),
+		} for r in doc.milestones]
+		context.extra_template = "templates/includes/portal_billing_invoices.html"
 	elif doc.doctype == "Subsidy Eligibility Check":
 		# The rules the check ran and what each found, warnings first in the reader's eye.
 		context.extra_template = "templates/includes/portal_eligibility_rules.html"
