@@ -72,7 +72,7 @@ def share_link(installation, task_code, url):
 	"""A link that opens this one document of the task without a login, for DAYS days, and the
 	message to send it with."""
 	from a3_sola.api.portal_tasks import _job
-	from a3_sola.api.portal_share import SIGNATURE, _sender
+	from a3_sola.api.portal_share import signature
 
 
 	inst = _job(installation, "read")
@@ -82,9 +82,8 @@ def share_link(installation, task_code, url):
 	link = _link(installation, task_code, url, expires)
 	name = _name(inst, task_code, url)
 	customer = inst.get("consumer_name") or inst.get("lead_name") or inst.name
-	sender, phone = _sender()
 	message = _("Dear Sir/Madam,\n\nPlease find the {0} for {1} at the link below. It opens until {2}.\n\n{3}\n\n").format(
-		name, customer, frappe.utils.formatdate(expires, "dd MMM yyyy"), link) + SIGNATURE.format(sender=sender, phone=phone)
+		name, customer, frappe.utils.formatdate(expires, "dd MMM yyyy"), link) + signature(inst.get("company"))
 	return {"link": link, "name": name, "subject": _("{0} - {1}").format(name, customer), "message": message,
 		"expires": expires, "file_name": _file_name(name, url)}
 
@@ -94,7 +93,7 @@ def share_links(installation, task_code, urls):
 	"""Links for several of the task's documents at once - the panel's Share, every document
 	ticked - and one message that lists them, each opening for DAYS days without a login."""
 	from a3_sola.api.portal_tasks import _job
-	from a3_sola.api.portal_share import SIGNATURE, _sender
+	from a3_sola.api.portal_share import signature
 
 	urls = frappe.parse_json(urls) if isinstance(urls, str) else urls
 	urls = list(dict.fromkeys(u for u in urls or [] if u))
@@ -109,10 +108,9 @@ def share_links(installation, task_code, urls):
 		"file_name": _file_name(names[u], u)} for u in urls]
 	customer = inst.get("consumer_name") or inst.get("lead_name") or inst.name
 	task = frappe.db.get_value("Installation Task", {"solar_installation": inst.name, "task_code": task_code}, "task_name")
-	sender, phone = _sender()
 	listed = "\n\n".join("{0}. {1}\n{2}".format(i, d["name"], d["link"]) for i, d in enumerate(docs, 1))
 	message = _("Dear Sir/Madam,\n\nPlease find the documents for {0} at the links below. They open until {1}.\n\n{2}\n\n").format(
-		customer, frappe.utils.formatdate(expires, "dd MMM yyyy"), listed) + SIGNATURE.format(sender=sender, phone=phone)
+		customer, frappe.utils.formatdate(expires, "dd MMM yyyy"), listed) + signature(inst.get("company"))
 	subject = _("{0} - {1}").format(task or _("Documents"), customer)
 	return {"documents": docs, "subject": subject, "message": message, "expires": expires}
 

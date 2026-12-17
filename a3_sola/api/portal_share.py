@@ -14,6 +14,8 @@ document so it opens that one document and cannot be guessed.
 
 import hashlib
 import hmac
+import json
+from string import Formatter
 from urllib.parse import quote
 
 import frappe
@@ -27,23 +29,16 @@ DEFAULT_SENDER = ("Shiju N K", "+91 9895778516")
 SIGNATURE = """Best regards,
 
 {sender}
-Renewcore Innovations LLP
-\U0001F4DE {phone}
-Web: \U0001F310 www.renewcoreinnovations.com
-- Facebook: https://www.facebook.com/renewcoreinnovations/
-- Instagram: https://www.instagram.com/renewcoreinnovations/
-- LinkedIn: https://www.linkedin.com/company/renewcore-innovations-llp
-- Pinterest: https://www.pinterest.com/renewcoreinnovations/
-- X: https://x.com/renewcore
-- Tumblr: https://www.tumblr.com/blog/renewcoreinnovations
-- Threads: https://www.threads.com/@renewcoreinnovations"""
+{company}
+\U0001F4DE {phone}"""
+
 
 #: The greetings, in WhatsApp's *bold*. {document} is how the PDF reaches them: attached,
 #: or attached with its link as well.
 MESSAGES = {
 	"Solar Proposal": """Hi {name},
 
-*Thank you for your interest in Renewcore Innovations LLP.* It was a pleasure discussing your solar requirements with you.
+*Thank you for your interest in {company}.* It was a pleasure discussing your solar requirements with you.
 
 As promised, please find our formal *Solar Project Proposal* {document}
 
@@ -53,10 +48,10 @@ This proposal includes:
 *End-to-End Support:* We handle all KSEB documentation, installation, and commissioning.
 *Smart Monitoring:* Integrated remote monitoring to track your savings in real-time.
 
-At *Renewcore*, we pride ourselves on delivering sustainable, long-term value and energy independence.
+At *{company}*, we pride ourselves on delivering sustainable, long-term value and energy independence.
 Please review the attached document. I will follow up with you shortly to answer any technical questions and discuss the next steps for your installation.
 
-""" + SIGNATURE,
+""",
 	"Subsidy Eligibility Check": """Hi {name},
 
 Thank you for sharing your documents for the *PM Surya Ghar solar subsidy*.
@@ -65,10 +60,10 @@ Please find the *Customer Document Check* {document}
 
 It shows what each of your documents says - the Aadhaar card, the KSEB bill and the bank proof. The subsidy is paid only when these documents agree, so *where the check shows a difference, the subsidy may not be approved until it is corrected.* Please look through it and send us the corrected or clearer documents where needed.
 
-""" + SIGNATURE,
+""",
 	"Quotation": """Hi {name},
 
-*Thank you for your interest in Renewcore Innovations LLP.* It was a pleasure discussing your solar requirements with you.
+*Thank you for your interest in {company}.* It was a pleasure discussing your solar requirements with you.
 
 As promised, please find our formal *Quotation {number}* {document}
 
@@ -78,10 +73,10 @@ This quotation includes:
 *End-to-End Support:* We handle all KSEB documentation, installation, and commissioning.
 *Smart Monitoring:* Integrated remote monitoring to track your savings in real-time.
 
-At *Renewcore*, we pride ourselves on delivering sustainable, long-term value and energy independence.
+At *{company}*, we pride ourselves on delivering sustainable, long-term value and energy independence.
 Please review the attached document. I will follow up with you shortly to answer any technical questions and discuss the next steps for your installation.
 
-""" + SIGNATURE,
+""",
 }
 
 # A procurement task's purchase list, to the supplier.
@@ -91,7 +86,7 @@ Please find our *{list} purchase list* for the solar project *{project}* ({place
 
 Kindly confirm availability, price and the delivery date.
 
-""" + SIGNATURE
+"""
 
 # A work order, to its contractor (api/work_order_print).
 MESSAGES["Installation Work Order"] = """Hello {name},
@@ -100,7 +95,7 @@ Please find *work order {number} - {kind}* for the solar project *{project}* ({p
 
 It has the customer's details, the site location, the system and the material - and, for an installation, the single line diagram. Kindly confirm the date you will start.
 
-""" + SIGNATURE
+"""
 
 #: The other papers a document sends besides its own: a purchase list's pending items - what
 #: the first supplier could not give, for the next.
@@ -113,30 +108,102 @@ Please find the *pending items* of our *{list} purchase list* for the solar proj
 
 These are the items still to be supplied. Kindly confirm availability, price and the delivery date.
 
-""" + SIGNATURE
+"""
 
 #: A design estimate's Compare options: every option side by side, to the customer to choose.
 COMPARISON = "comparison"
 
 MESSAGES[COMPARISON] = """Hi {name},
 
-*Thank you for your interest in Renewcore Innovations LLP.* As discussed, please find the *solar system options* we have worked out for you {document}
+*Thank you for your interest in {company}.* As discussed, please find the *solar system options* we have worked out for you {document}
 
 Each option shows the system, the panels and inverters with their quantities, and the full price. Every option includes KSEB documentation, installation, and commissioning.
 
 Please let us know the option that suits you best, and we will prepare the detailed proposal.
 
-""" + SIGNATURE
+"""
 
 SUBJECTS = {
-	"Subsidy Eligibility Check": "Your documents for the solar subsidy - {number} - Renewcore Innovations LLP",
-	"Installation Work Order": "Work Order {number} - {kind} - {project} - Renewcore Innovations LLP",
-	"Solar Proposal": "Solar Project Proposal {number} - Renewcore Innovations LLP",
-	"Quotation": "Quotation {number} - Renewcore Innovations LLP",
-	"Installation Task": "{list} Purchase List - {project} - Renewcore Innovations LLP",
-	PENDING: "{list} Pending Items - {project} - Renewcore Innovations LLP",
-	COMPARISON: "Solar System Options {number} - Renewcore Innovations LLP",
+	"Subsidy Eligibility Check": "Your documents for the solar subsidy - {number} - {company}",
+	"Installation Work Order": "Work Order {number} - {kind} - {project} - {company}",
+	"Solar Proposal": "Solar Project Proposal {number} - {company}",
+	"Quotation": "Quotation {number} - {company}",
+	"Installation Task": "{list} Purchase List - {project} - {company}",
+	PENDING: "{list} Pending Items - {project} - {company}",
+	COMPARISON: "Solar System Options {number} - {company}",
 }
+
+#: Each message a company may word its own way (Administration > Share messages), in the
+#: page's order: its title there and the placeholders it may use besides COMMON.
+KINDS = {
+	"Solar Proposal": ("Solar Design Proposal", ()),
+	"Quotation": ("Quotation", ()),
+	COMPARISON: ("Design options", ()),
+	"Subsidy Eligibility Check": ("Subsidy document check", ()),
+	"Installation Work Order": ("Work order", ("kind", "project", "place")),
+	"Installation Task": ("Purchase list", ("list", "project", "place")),
+	PENDING: ("Pending items", ("list", "project", "place")),
+}
+COMMON = ("name", "number", "amount", "company", "sender", "phone", "document")
+SIGNATURE_FIELDS = ("sender", "phone", "company")
+#: Company field the company's own texts are kept in, as JSON: {kind: {message, subject}, signature}.
+FIELD = "a3s_share_messages"
+
+
+def bad_placeholders(template, allowed):
+	"""The {placeholders} of `template` not in `allowed` - an attribute, index or format spec
+	counts as one, so a saved text can never reach into the values. ValueError: a stray brace."""
+	return [field for _text, field, spec, conv in Formatter().parse(template or "")
+		if field is not None and (field not in allowed or spec or conv)]
+
+
+def stored(company):
+	"""The texts `company` has saved; {} for none."""
+	raw = frappe.db.get_value("Company", company, FIELD) if company else None
+	try:
+		data = json.loads(raw) if raw else {}
+	except ValueError:
+		data = {}
+	return data if isinstance(data, dict) else {}
+
+
+def texts(company):
+	"""{kind: {message, subject}} and the signature: the company's own where saved, else the built-in."""
+	own = stored(company)
+	out = {}
+	for kind in KINDS:
+		mine = own.get(kind) if isinstance(own.get(kind), dict) else {}
+		out[kind] = {"message": mine.get("message") or MESSAGES[kind], "subject": mine.get("subject") or SUBJECTS[kind]}
+	out["signature"] = own.get("signature") or SIGNATURE
+	return out
+
+
+def _fill(template, fallback, values):
+	"""`template` filled in; the built-in `fallback` when the saved text no longer fits."""
+	try:
+		if not bad_placeholders(template, values):
+			return template.format(**values)
+	except (ValueError, KeyError, IndexError):
+		pass
+	return fallback.format(**values)
+
+
+def company_name(company):
+	return (frappe.db.get_value("Company", company, "company_name") if company else None) or company or ""
+
+
+def signature(company=None, sender=None, phone=None):
+	"""The sign-off of every message sent from `company` (the session's when not given): its
+	own signature, signed by the person sharing unless `sender` is given."""
+	if sender is None:
+		sender, phone = _sender()
+	if not company:
+		from a3_sola.api.portal_users import _company
+
+		company = _company()
+	values = {"sender": sender or "", "phone": phone or "", "company": company_name(company)}
+	return _fill(texts(company)["signature"], SIGNATURE, values)
+
 
 #: Procurement tasks whose purchase list can be sent (api/purchase_list).
 PURCHASE_TASKS = ("SPROC", "PROC")
@@ -434,6 +501,18 @@ def _recipient(doc, part=""):
 	return name or doc.get("customer_name") or "", mobile, email
 
 
+def _company_of(doc):
+	"""The company a document is sent from: its own, its project's, else the session's."""
+	company = doc.get("company")
+	if not company and doc.get("solar_installation"):
+		company = frappe.db.get_value("Solar Installation", doc.solar_installation, "company")
+	if not company:
+		from a3_sola.api.portal_users import _company
+
+		company = _company()
+	return company
+
+
 def share_links(doc, pdf_route, part=""):
 	"""The share buttons' routes and the greeting, for a Solar Proposal or a Quotation.
 
@@ -463,13 +542,19 @@ def share_links(doc, pdf_route, part=""):
 		place = frappe.db.get_value("Solar Consumer", inst.solar_consumer, "site_city") if inst.solar_consumer else None
 		values.update(list=TITLES[doc.task_code], project=inst.name,
 			place=", ".join(filter(None, [inst.consumer_name, place])) or inst.name)
-	template = MESSAGES[part or doc.doctype]
+	kind = part or doc.doctype
+	company = _company_of(doc)
+	values["company"] = company_name(company)
+	own = texts(company)
+	# The company's own wording, signed with its own signature; the built-in where it no longer fits.
+	template = own[kind]["message"].rstrip() + "\n\n" + own["signature"]
+	fallback = MESSAGES[kind].rstrip() + "\n\n" + SIGNATURE
 	link = share_url(doc.doctype, doc.name, part)
-	attached = template.format(document="attached.", **values)
+	attached = _fill(template, fallback, dict(values, document="attached."))
 	# Sent with the PDF dropped in beside it, and its link as well, for a phone that will
 	# not open the file.
-	linked = template.format(document="attached.\nYou can also open it here: " + link, **values)
-	subject = SUBJECTS[part or doc.doctype].format(**values)
+	linked = _fill(template, fallback, dict(values, document="attached.\nYou can also open it here: " + link))
+	subject = _fill(own[kind]["subject"], SUBJECTS[kind], dict(values, document=""))
 	whatsapp = whatsapp_link(mobile, linked)
 	return {
 		"doctype": doc.doctype,

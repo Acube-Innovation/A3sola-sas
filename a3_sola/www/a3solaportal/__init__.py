@@ -112,6 +112,7 @@ NAV_GROUPS = [
 			{"title": "Task Assignees", "sub": "Who, when, SLA days", "ic": "clipboard", "route": "/a3solaportal/task-assignees"},
 			{"title": "Dealer Management", "sub": "Each dealer's tasks and sales rights", "ic": "checklist", "route": "/a3solaportal/dealer-tasks"},
 			{"title": "Event Packages", "sub": "Bill and answers to package", "ic": "ticket", "route": "/a3solaportal/event-packages"},
+			{"title": "Share Messages", "sub": "WhatsApp and email texts", "ic": "whatsapp", "route": "/a3solaportal/share-messages"},
 			{"title": "Menu", "sub": "What the menu shows", "ic": "checklist", "route": "/a3solaportal/menu"},
 			{"title": "Page Layout", "sub": "Hide fields and sections", "ic": "sheet", "route": "/a3solaportal/page-layout"},
 			{"title": "Support", "sub": "Log in as any user", "ic": "eye", "route": "/a3solaportal/support"},
@@ -120,7 +121,7 @@ NAV_GROUPS = [
 ]
 
 #: Menu items for admins alone: the page refuses anyone else too.
-ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/dealer-tasks", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue", "/a3solaportal/roof-types"}
+ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/dealer-tasks", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/share-messages", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue", "/a3solaportal/roof-types"}
 #: Menu items for our own platform staff alone ("Log in as" across every company).
 PLATFORM_NAV = {"/a3solaportal/support"}
 

@@ -1602,7 +1602,8 @@ def whatsapp_link(name):
 	lines = [
 		"Hi {0},".format(person or _("Sir/Madam")),
 		"",
-		_("*Thank you for your interest in Renewcore Innovations LLP.* It was a pleasure discussing your solar requirements with you."),
+		_("*Thank you for your interest in {0}.* It was a pleasure discussing your solar requirements with you.").format(
+			portal_share.company_name(doc.company)),
 		"",
 		_("Here is the solar design estimate *{0}* prepared for you.").format(doc.name),
 		_("*System:* {0:g} kW, {1}, {2}").format(flt(doc.final_capacity_kw), doc.connection_type or "", doc.system_type or "").strip(", "),
@@ -1614,7 +1615,7 @@ def whatsapp_link(name):
 		"",
 		_("The detailed estimate PDF follows. I will follow up with you shortly to answer any technical questions and discuss the next steps for your installation."),
 		"",
-		portal_share.SIGNATURE.format(**dict(zip(("sender", "phone"), portal_share._sender()))),
+		portal_share.signature(doc.company),
 	]
 	return outreach.whatsapp_link(mobile, "\n".join(lines).strip())
 
