@@ -49,6 +49,9 @@ AUTOMATIC_ROLES = {"All", "Guest", "Desk User"}
 PROTECTED = {"System Manager", "Administrator"}
 TYPES = ("Admin", "Employee", "Contractor", "Dealer")
 SKIP_FLAG = "a3s_applying_membership"
+ADMIN_PROFILE = "Solar Tenant Administrator"
+#: The role that makes a company's user its admin (portal_users.ADMIN_ROLES, less the instance's).
+ADMIN_ROLE = "Solar CRM Manager"
 
 
 # ------------------------------------------------------------------ roles
@@ -89,6 +92,9 @@ def membership_roles(m):
 	roles = [r.get("role") for r in (m.get("roles") or [])]
 	if not roles:
 		roles = profile_roles(m.get("role_profile"))
+	if m.get("is_admin"):
+		# A company's admin does every job on its portal, whatever roles were picked by hand.
+		roles = roles + profile_roles(ADMIN_PROFILE)
 	roles = clean_roles(roles)
 	if m.get("tenant"):
 		from a3_sola.api.entitlements import forbidden_roles
@@ -437,6 +443,26 @@ def reconcile_user_roles(doc, method=None):
 		doc.role_profile_name = None
 	frappe.msgprint(_("{0} works in more than one company, so their roles are set per company on the portal's Users "
 		"page. These were not kept: {1}").format(doc.name, ", ".join(stray)), indicator="orange", alert=True)
+
+
+def complete_admin_roles(doc, method=None):
+	"""User `validate`: a company's admin holds every role of the admin profile (less what the
+	company's plan leaves out), so no portal action is refused to him for a role picked by hand -
+	ERPNext's Sales, Stock, Purchase and Accounts roles above all."""
+	if doc.flags.get(SKIP_FLAG) or frappe.flags.in_install or doc.is_new():
+		return
+	company = doc.get(ACTIVE_FIELD)
+	m = get_membership(doc.name, company) if company else None
+	if not m:
+		names = frappe.get_all(DOCTYPE, filters={"user": doc.name}, pluck="name")
+		m = frappe.get_doc(DOCTYPE, names[0]) if len(names) == 1 else None
+	have = {r.role for r in doc.roles}
+	if not m or not (m.is_admin or ADMIN_ROLE in have):
+		return  # platform staff and the instance's own users have no membership
+	m.is_admin = 1
+	missing = [r for r in membership_roles(m) if r not in have]
+	if missing:
+		doc.append_roles(*missing)
 
 
 def sync_membership(doc, method=None):
