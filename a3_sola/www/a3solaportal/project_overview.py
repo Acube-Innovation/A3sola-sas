@@ -27,7 +27,7 @@ BOARD_COLUMNS = (
 #: The column a job shows only when it is financed: without a loan there is no bank work.
 FINANCED_ONLY = "Bank Activity"
 #: Loan tasks in other columns, likewise left off the board of a job without a loan.
-FINANCED_ONLY_TASKS = {"ACPT", "DAL"}
+FINANCED_ONLY_TASKS = {"DAL"}
 
 
 #: The icon for a task, by the document it is carried out in - the same icons the menu uses.

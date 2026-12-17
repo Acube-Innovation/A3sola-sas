@@ -20,7 +20,7 @@ Date : 28 October 2026
 class TestApprovalLetter(FrappeTestCase):
 	def test_the_letter_gives_the_reference_and_date(self):
 		read = approval_letter.parse(LETTER)
-		self.assertEqual(read, {"name": "Anna Varghese", "reference": "ANS-SOLAR-10000001-2000002", "date": "2026-10-28"})
+		self.assertEqual(read, {"name": "Anna Varghese", "reference": "ANS-SOLAR-10000001-2000002", "date": "2026-10-28", "lender": "Canara Bank"})
 		self.assertEqual(approval_letter.task_values(read),
 			{"approval_reference": "ANS-SOLAR-10000001-2000002", "approval_received_on": "2026-10-28"})
 
@@ -37,3 +37,9 @@ class TestApprovalLetter(FrappeTestCase):
 
 	def test_another_document_gives_nothing(self):
 		self.assertEqual(approval_letter.parse("KERALA STATE ELECTRICITY BOARD\nBill Date 20-07-2026"), {})
+
+	def test_the_lender_and_branch_fill_the_loan(self):
+		read = approval_letter.parse(LETTER + "\n    Bank Branch Details\n    Branch Name      CHALAKUDY\n")
+		self.assertEqual((read["lender"], read["branch_name"]), ("Canara Bank", "CHALAKUDY"))
+		values = approval_letter.loan_values(read)
+		self.assertEqual((values["lender"], values["lender_branch"]), ("Canara Bank", "CHALAKUDY"))

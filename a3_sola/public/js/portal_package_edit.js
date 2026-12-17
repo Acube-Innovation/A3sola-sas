@@ -42,8 +42,13 @@
 		return oneLine(r.specification) || [Number(r.battery_voltage) ? Number(r.battery_voltage) + " V" : "",
 			Number(r.battery_capacity_ah) ? Number(r.battery_capacity_ah) + " Ah" : ""].filter(Boolean).join(" x ");
 	}
+	/* A panel option by its specification and count, "... (5)": as solar_package.panel_name. */
+	function panelName(r) {
+		var spec = oneLine(r.module_specification), n = Number(r.module_count) || 0;
+		return spec && n ? spec + " (" + n + ")" : spec;
+	}
 	var ROW_SOURCES = {
-		"pricing_options.panel": ["modules", function (r) { return oneLine(r.module_specification); }],
+		"pricing_options.panel": ["modules", panelName],
 		"pricing_options.inverter": ["inverters", function (r) { return oneLine(r.inverter_specification); }],
 		"pricing_options.battery": ["batteries", batteryName]
 	};
@@ -230,7 +235,7 @@
 		function rows(f) { return (pkg.tables[f] && pkg.tables[f].rows) || []; }
 		function n(x) { return Number(x) || 0; }
 		function sum(list, amount) { return list.reduce(function (total, x) { return total + amount(x); }, 0); }
-		var panel = rows("modules").find(function (x) { return !isPart(x) && oneLine(x.module_specification) && oneLine(x.module_specification) === oneLine(r.panel); });
+		var panel = rows("modules").find(function (x) { return !isPart(x) && panelName(x) && panelName(x) === oneLine(r.panel); });
 		var inverter = rows("inverters").find(function (x) { return !isPart(x) && oneLine(x.inverter_specification) && oneLine(x.inverter_specification) === oneLine(r.inverter); });
 		var battery = r.battery && hasBatteries() ? rows("batteries").find(function (x) { return batteryName(x) === oneLine(r.battery); }) : null;
 		var panels = panel ? kitOf(rows("modules"), panel) : [], inverters = inverter ? kitOf(rows("inverters"), inverter) : [];

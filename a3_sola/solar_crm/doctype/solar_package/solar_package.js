@@ -37,12 +37,18 @@ const battery_name = (row) => one_line(row.specification) || [
 	flt(row.battery_capacity_ah) ? `${flt(row.battery_capacity_ah)} Ah` : "",
 ].filter(Boolean).join(" x ");
 
+// A panel option by its specification and count, "... (5)": as solar_package.py panel_name.
+function panel_name(r) {
+	const spec = one_line(r.module_specification), n = flt(r.module_count);
+	return spec && n ? `${spec} (${n})` : spec;
+}
+
 function refresh_pricing_choices(frm) {
 	const grid = frm.fields_dict.pricing_options && frm.fields_dict.pricing_options.grid;
 	if (!grid) return;
 	const names = (rows, name) => [...new Set((rows || []).map(name).filter(Boolean))];
 	grid.update_docfield_property("panel", "options",
-		[""].concat(names(frm.doc.modules, (r) => one_line(r.module_specification))).join("\n"));
+		[""].concat(names((frm.doc.modules || []).filter((r) => !r.bundle_part), panel_name)).join("\n"));
 	grid.update_docfield_property("inverter", "options",
 		[""].concat(names(frm.doc.inverters, (r) => one_line(r.inverter_specification))).join("\n"));
 	grid.update_docfield_property("battery", "options", [""].concat(names(frm.doc.batteries, battery_name)).join("\n"));

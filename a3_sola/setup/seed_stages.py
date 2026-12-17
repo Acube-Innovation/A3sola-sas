@@ -134,12 +134,12 @@ TASKS = [
 	                 ("E-Token", 0, None),
 	                 ("Net Meter Agreement", 0, None)],
 	      description="Consumer registered on the national portal; application id recorded."),
-	# The customer accepted on the PM Surya Ghar portal for a loan, with the quotation in the
-	# RIM format (api/loan_print.quotation) and the consumer-vendor agreement word for word
-	# (api/vendor_agreement_print). Second in the PM Surya Ghar column, shown only on a job
-	# that takes a loan. (No Net Metering Agreement: the team does not use it here.)
+	# The customer accepted on the PM Surya Ghar portal, with the quotation in the RIM format
+	# (api/loan_print.quotation) and the consumer-vendor agreement word for word
+	# (api/vendor_agreement_print). Second in the PM Surya Ghar column, on every subsidised job,
+	# loan or not. (No Net Metering Agreement: the team does not use it here.)
 	_task("ACPT", "Accept Customer", "Internal", 1, "Installation Task", role=DOCS, task_type="ACPT",
-	      applicability="Financed Sales Only",
+	      applicability="Subsidised Only",
 	      # The site photo is fetched where it already is, as one picture - a collage when the
 	      # site has several (api/portal_tasks.site_photo_rows).
 	      documents=[("Bank Quotation", 1, "BANK-QUOTATION"),

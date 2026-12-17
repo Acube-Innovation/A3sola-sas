@@ -659,7 +659,10 @@ def _name(text):
 
 
 def panel_name(row):
-	return _name(row.get("module_specification")) if row else ""
+	"""A panel option as a Pricing Option names it: its specification and its count, "... (5)", so
+	two rows of one panel at different counts are two options."""
+	spec = _name(row.get("module_specification")) if row else ""
+	return "{0} ({1:g})".format(spec, flt(row.get("module_count"))) if spec and flt(row.get("module_count")) else spec
 
 
 def inverter_name(row):
@@ -982,7 +985,7 @@ def inverter_panel(package, inverter):
 	paired = [r for r in doc.get("pricing_options") or [] if spec and same(r.inverter, spec)]
 	paired.sort(key=lambda r: not cint(r.is_default))
 	for row in paired:
-		module = next((m for m in options(doc, "modules") if same(m.module_specification, row.panel)), None)
+		module = next((m for m in options(doc, "modules") if same(panel_name(m), row.panel)), None)
 		if module:
 			return module
 	return default_module(doc)
