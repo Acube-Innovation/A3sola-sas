@@ -601,8 +601,8 @@ def create_milestone_invoice(billing_plan, milestone_name):
 		frappe.throw(_("Milestone {0} is not on this plan.").format(milestone_name))
 	if row.sales_invoice and frappe.db.exists("Sales Invoice", row.sales_invoice):
 		return row.sales_invoice
-	if not row.is_triggered:
-		frappe.throw(_("Milestone {0} has not been triggered yet.").format(milestone_name))
+	if not invoiceable(row):
+		frappe.throw(_("Milestone {0} is not due yet and nothing has been received against it.").format(milestone_name))
 
 	_check_predecessors(plan, row)
 
@@ -613,6 +613,9 @@ def create_milestone_invoice(billing_plan, milestone_name):
 		else None
 	)
 	items = gst.build_invoice_items(plan.project, row.milestone_amount, rule, capacity_kw=capacity)
+	if not all(i.get("item_code") for i in items):
+		frappe.throw(_("Choose the Item the invoice bills on GST Valuation Rule {0} (its Goods Item, and Services Item "
+			"for separate lines), then create the invoice again.").format(rule), title=_("Invoice Item Missing"))
 
 	invoice = frappe.get_doc(
 		{
@@ -620,7 +623,8 @@ def create_milestone_invoice(billing_plan, milestone_name):
 			"company": plan.company,
 			"customer": plan.customer,
 			"posting_date": today(),
-			"due_date": row.due_date or today(),
+			# ERPNext refuses a due date before the posting date: an overdue milestone is due today.
+			"due_date": max(getdate(row.due_date or today()), getdate(today())),
 			"project": plan.project or None,
 			"solar_installation": plan.solar_installation,
 			"solar_billing_plan": plan.name,
@@ -645,10 +649,15 @@ def create_milestone_invoice(billing_plan, milestone_name):
 	return invoice.name
 
 
+def invoiceable(row):
+	"""A milestone may be invoiced once it is due, or once money has come in against it."""
+	return bool(row.is_triggered or flt(row.get("received_amount")))
+
+
 def _check_predecessors(plan, row):
 	"""Block a milestone whose predecessor is untriggered, unless a manager overrides."""
 	index = plan.milestones.index(row)
-	pending = [r.milestone_name for r in plan.milestones[:index] if not r.is_triggered]
+	pending = [r.milestone_name for r in plan.milestones[:index] if not invoiceable(r)]
 	if not pending:
 		return
 	if not set(frappe.get_roles()).intersection(("Accounts Manager", "System Manager")):

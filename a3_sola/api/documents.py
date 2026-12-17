@@ -282,6 +282,12 @@ def rim_letter_head(company=None):
 	head = get_value("vendor_letter_head")
 	if not (head and frappe.db.exists("Letter Head", head)):
 		head = RIM_LETTER_HEAD if frappe.db.exists("Letter Head", RIM_LETTER_HEAD) else None
+	return own_letter_head(head, company)
+
+
+def own_letter_head(head, company):
+	"""`head` when `company` may print on it, else None (the company's own default): a letterhead
+	that belongs to another company is never used for this one's documents."""
 	if head and company:
 		owner = frappe.db.get_value("Letter Head", head, "company")
 		if owner and owner != company:

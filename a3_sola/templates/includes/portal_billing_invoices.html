@@ -1,0 +1,67 @@
+{#- A billing plan's milestones and their Sales Invoices (api/billing.create_milestone_invoice):
+    a milestone due, or paid against, gets a Create invoice button that makes a DRAFT invoice. -#}
+<section class="a3s-card a3s-edit__card" id="sec-milestone-invoices">
+	<h3 class="a3s-edit__card-title">Milestone invoices</h3>
+	<div class="a3s-tablewrap">
+		<table class="a3s-table">
+			<thead><tr><th>Milestone</th><th>Amount</th><th>Received</th><th>Invoice</th></tr></thead>
+			<tbody>
+				{%- for m in milestone_invoices %}
+				<tr>
+					<td>{{ m.name | e }}</td>
+					<td>{{ frappe.utils.fmt_money(m.amount or 0, currency="INR") }}</td>
+					<td>{% if m.received %}{{ frappe.utils.fmt_money(m.received, currency="INR") }}{% else %}<span class="a3s-table__muted">&mdash;</span>{% endif %}</td>
+					<td class="a3s-table__status">
+						{%- if m.invoice %}
+						<a href="{{ m.invoice_route | e }}">{{ m.invoice | e }}</a> <span class="a3s-badge a3s-badge--{{ (m.invoice_status or 'draft') | lower | replace(' ', '-') }}">{{ (m.invoice_status or "Draft") | e }}</span>
+						{%- elif m.can_invoice %}
+						<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-make-invoice="{{ m.name | e }}">Create invoice</button>
+						{%- else %}
+						<span class="a3s-table__muted">Not due yet</span>
+						{%- endif %}
+					</td>
+				</tr>
+				{%- endfor %}
+			</tbody>
+		</table>
+	</div>
+	<p class="a3s-form__status" data-invoice-status role="status" aria-live="polite" hidden></p>
+</section>
+<script>
+(function () {
+	"use strict";
+	var meta = document.querySelector('meta[name="csrf-token"]');
+	var csrf = meta ? meta.getAttribute("content") : "{{ csrf_token or '' }}";
+	var status = document.querySelector("[data-invoice-status]");
+	function serverMessage(body) {
+		try {
+			var msgs = JSON.parse((body && body._server_messages) || "[]");
+			if (msgs.length) return String(JSON.parse(msgs[0]).message || "").replace(/<[^>]*>/g, "");
+		} catch (e) { /* fall through */ }
+		return (body && body.exception) ? String(body.exception).split(":").slice(1).join(":").trim() : "";
+	}
+	document.querySelectorAll("[data-make-invoice]").forEach(function (btn) {
+		btn.addEventListener("click", function () {
+			btn.disabled = true;
+			btn.classList.add("is-busy");
+			status.hidden = true;
+			fetch("/api/method/a3_sola.api.billing.create_milestone_invoice", {
+				method: "POST", credentials: "same-origin",
+				headers: { "X-Frappe-CSRF-Token": csrf, "Accept": "application/json", "Content-Type": "application/json" },
+				body: JSON.stringify({ billing_plan: {{ record.name | tojson }}, milestone_name: btn.dataset.makeInvoice })
+			}).then(function (r) {
+				return r.json().catch(function () { return {}; }).then(function (body) {
+					if (!r.ok) throw new Error(serverMessage(body) || "The invoice was not made. Try again.");
+					window.location.reload();
+				});
+			}).catch(function (err) {
+				btn.disabled = false;
+				btn.classList.remove("is-busy");
+				status.textContent = err.message;
+				status.dataset.tone = "error";
+				status.hidden = false;
+			});
+		});
+	});
+})();
+</script>
