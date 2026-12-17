@@ -1084,10 +1084,18 @@ def create_item_and_bom(solar_package):
 
 	if not doc.item:
 		_ensure_item_group("Solar Packages")
+		# Item codes are site-wide: another company's package of the same specification owns it.
+		code = (doc.specification_code or doc.package_name).strip()
+		if frappe.db.exists("Item", code):
+			abbr = frappe.get_cached_value("Company", doc.company, "abbr") if doc.company else None
+			base = f"{code} - {abbr}" if abbr else code
+			code, n = base, 2
+			while frappe.db.exists("Item", code):
+				code, n = f"{base} {n}", n + 1
 		item = frappe.get_doc(
 			{
 				"doctype": "Item",
-				"item_code": doc.specification_code or doc.package_name,
+				"item_code": code,
 				"item_name": doc.package_name,
 				"item_group": "Solar Packages",
 				"stock_uom": "Nos",

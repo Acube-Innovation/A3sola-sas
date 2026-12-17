@@ -7,6 +7,8 @@
 {%- set pkg = print_package(doc) -%}
 {%- set rest = print_rest(doc) -%}
 {%- set subsidy_items = ["PM Surya Ghar Subsidy Amount", "Effective Price After Subsidy"] -%}
+{#- Prime prints the plant price alone: no total lines under it. -#}
+{%- set hidden_items = ["Total", "Customer Payable Final Project Price"] -%}
 {%- set validity_days = frappe.db.get_single_value("A3 Sola Settings", "offer_validity_days") -%}
 
 <div id="header-html">
@@ -51,7 +53,7 @@
       {%- set n = namespace(i=0) %}
       {%- for row in option.rows %}
         {%- if row.item == subsidy_items[0] %}{% set subsidy.amount = -row.amount %}
-        {%- elif row.item not in subsidy_items %}
+        {%- elif row.item not in subsidy_items and row.item not in hidden_items %}
         <tr class="{{ 'pp-bold' if row.bold else '' }}">
           <td class="pp-c">{% if not row.right %}{% set n.i = n.i + 1 %}{{ n.i }}{% endif %}</td>
           {#- The plant line as Prime writes it: "8KW (3P) Inverter with 5 Nos of Panel". #}
@@ -151,7 +153,8 @@
   .pp h1 { text-align: center; font-size: 2em; font-weight: 700; text-decoration: underline; margin: 6px 0 14px; }
   .pp-to { width: 100%; margin-bottom: 14px; }
   .pp-to td { vertical-align: top; }
-  .pp-indent { display: inline-block; margin-left: 22px; }
+  .pp-to td:first-child { width: 60%; }
+  .pp-indent { display: inline-block; margin-left: 22px; white-space: nowrap; }
   .pp-ref { text-align: right; }
   .pp-ref-box { display: inline-block; text-align: left; }
   .pp-sub { font-size: 14px; margin: 0 0 12px; }
@@ -171,6 +174,8 @@
   .pp-list { margin: 4px 0 10px 28px; padding: 0; }
   .pp-list li { margin-bottom: 3px; }
   .pp-terms ul, .pp-terms ol { margin: 4px 0 8px 28px; padding: 0; }
+  /* Indented lines as ERPNext's text editor writes them (Terms and Conditions). */
+  .pp-terms .ql-indent-1 { margin: 0 0 3px 56px; }
   .pp-bank { margin: 14px 0 0 22px; }
   .pp-bank p { margin: 0 0 4px; line-height: 1.6; }
   .pp-bank-lines span { display: inline-block; width: 70px; }
