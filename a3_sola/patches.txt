@@ -410,3 +410,7 @@ a3_sola.patches.v1_3.complete_admin_roles
 a3_sola.patches.v1_3.feasibility_oem_name_plain
 # Share messages per company (Administration > Share messages); Renewcore keeps its signature.
 a3_sola.patches.v1_3.share_messages_per_company
+# Pricing Options name their panel with its count, "... (5)": two counts of one panel are two options.
+a3_sola.patches.v1_3.pricing_panel_with_count
+# Accept Customer is on every subsidised job, not only those with a loan.
+a3_sola.patches.v1_3.accept_customer_without_loan

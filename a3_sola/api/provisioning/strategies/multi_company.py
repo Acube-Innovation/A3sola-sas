@@ -44,7 +44,7 @@ ITEM_GROUPS = (
 	"Cables and BOS", "Meters", "Solar Consumables", "Solar Services",
 )
 
-UOMS = ("kW", "kWp", "kWh", "Nos", "Metre", "Set")
+UOMS = ("kW", "kWp", "Wp", "kWh", "Nos", "Metre", "Set")
 
 
 class MultiCompanyStrategy(TenancyStrategy):

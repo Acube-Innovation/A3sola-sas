@@ -7,8 +7,8 @@ reference and its date the day the approval came:
 	Digital Sanction for your application : ANS-SOLAR-18883537-6148915
 	Date : 28 October 2026
 
-It also gives the loan's tentative terms and the bank branch, which the Loan Application takes
-(loan_values): the interest rate, the tenure, the amount and the branch's address.
+It also gives the lender, the loan's tentative terms and the bank branch, which the Loan Application
+takes (loan_values): the lender and branch, the interest rate, the tenure and the branch's address.
 """
 
 import re
@@ -62,6 +62,9 @@ def _terms(text):
 	amount = re.search(r"Loan\s*Amount\s*:?\s*(?:₹|Rs\.?|INR)?\s*([\d,]{4,})", text, re.IGNORECASE)
 	if amount:
 		out["loan_amount"] = float(amount.group(1).replace(",", ""))
+	lender = re.search(r"digital\s*sanction\s*from\s+([A-Za-z][A-Za-z .&()'-]{2,60}?)\s*$", text, re.IGNORECASE | re.MULTILINE)
+	if lender:
+		out["lender"] = lender.group(1).strip()
 	for key, label in (("branch_name", r"Branch\s*Name"), ("ifsc", r"IFSC\s*Code"), ("bank_code", r"Bank\s*Code")):
 		found = re.search(label + r"\s*:?\s*([A-Z0-9][A-Z0-9 .&()-]*?)\s*$", text, re.IGNORECASE | re.MULTILINE)
 		if found:
@@ -111,7 +114,7 @@ def task_values(read):
 
 #: The Loan Application fields the letter fills: (field, what is read). The letter's date is the
 #: day the loan was applied for and approved in principle on Jan Samarth.
-LOAN_FIELDS = (("branch_address", "branch_address"), ("interest_rate", "interest_rate"),
+LOAN_FIELDS = (("lender", "lender"), ("lender_branch", "branch_name"), ("branch_address", "branch_address"), ("interest_rate", "interest_rate"),
 	("tenure_months", "tenure_months"), ("applied_on", "date"), ("jan_samarth_id", "reference"))
 #: Where a loan stands once the bank has approved it in principle: with the bank, under review.
 LOAN_STATUS = "Under Review"
@@ -143,7 +146,8 @@ def job_letter(installation):
 
 
 def _read_file(file_url):
-	key = "a3s_approval_letter::" + (file_url or "")
+	# v2: the lender and branch are read too; a letter read before is read again.
+	key = "a3s_approval_letter::v2::" + (file_url or "")
 	cached = frappe.cache.get_value(key)
 	if cached is not None:
 		return cached

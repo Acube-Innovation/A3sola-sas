@@ -438,7 +438,8 @@ def _merge_rows(doc, fieldname, posted):
 	had = {row.name: row for row in doc.get(fieldname) or []}
 	out = []
 	for row in posted or []:
-		base = had[row["name"]].as_dict() if row.get("name") in had else {}
+		# A duplicated package's rows are new here: a computed row keeps its `source`, or the save adds the set again.
+		base = had[row["name"]].as_dict() if row.get("name") in had else ({"source": row["source"]} if row.get("source") else {})
 		for key in ("parent", "parenttype", "parentfield", "idx", "creation", "modified", "owner", "modified_by", "docstatus"):
 			base.pop(key, None)
 		base.update({k: row.get(k) for k in editable if k in row})

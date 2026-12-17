@@ -17,6 +17,22 @@ def validate(doc, method=None):
 
 def on_update(doc, method=None):
 	sync_customer_name(doc)
+	sync_project_loan(doc)
+
+
+def sync_project_loan(doc):
+	"""Loan Required answered again after the project was made: the running project takes it, and
+	its tasks follow (SolarInstallation.reapply_task_rules), the Bank Activity coming or going."""
+	if doc.get("loan_required") not in ("Yes", "No") or not doc.has_value_changed("loan_required"):
+		return
+	financed = 1 if doc.loan_required == "Yes" else 0
+	for name in frappe.get_all("Solar Installation", filters={"lead": doc.name, "is_financed": 1 - financed,
+			"docstatus": ["<", 2], "status": ["not in", ("Closed", "Cancelled")]}, pluck="name"):
+		project = frappe.get_doc("Solar Installation", name)
+		project.is_financed = financed
+		project.flags.ignore_validate_update_after_submit = True
+		project.flags.ignore_permissions = True
+		project.save()
 
 
 def sync_customer_name(doc):
