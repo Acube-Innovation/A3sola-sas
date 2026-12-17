@@ -406,3 +406,5 @@ a3_sola.patches.v1_3.company_proposal_series_prefix
 a3_sola.patches.v1_3.as_per_required_uom
 # Every company admin holds the whole admin profile (ERPNext's Sales, Stock, Purchase, Accounts roles too).
 a3_sola.patches.v1_3.complete_admin_roles
+# Vendor Feasibility Report: the OEM's name in plain type, as the report's other points.
+a3_sola.patches.v1_3.feasibility_oem_name_plain
