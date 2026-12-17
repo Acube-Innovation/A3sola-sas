@@ -12,7 +12,7 @@
 {%- set validity_days = frappe.db.get_single_value("A3 Sola Settings", "offer_validity_days") -%}
 
 <div id="header-html">
-  <div class="pp-head">
+  <div class="pp-head letter-head">
     {%- if cover.header_image %}
     <img class="pp-band" src="{{ cover.header_image }}" alt="">
     {%- else %}
@@ -89,7 +89,6 @@
   <p><strong>Validity: - <span class="pp-mark">{{ rest.validity }}</span></strong></p>
   {%- endif %}
 
-  <div class="pp-break"></div>
 
   {%- if rest.warranty %}
   <p><strong>Warranty: -</strong> Warranty is provided directly by the manufacturer as per terms and conditions
@@ -137,19 +136,21 @@
 </div>
 
 <div id="footer-html" class="visible-pdf">
-  <div class="pp-foot">
+  <div class="pp-foot letter-head-footer">
     {% if cover.footer_image %}<img class="pp-band" src="{{ cover.footer_image }}" alt="">
     {% else %}<strong>{{ cover.address_lines | join("<br>") }}</strong>{% endif %}
   </div>
 </div>
 
 <style>
-  .pp, .pp-head, .pp-foot { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 12px; color: #000; }
+  .pp, .pp-head, .pp-foot { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 12px; color: #000; }
   .pp-head-table { width: 100%; }
   .pp-logo { height: 52px; }
-  .pp-band { display: block; width: 100%; height: 22mm; }
+  /* The letter head's own proportions: a fixed height stretched it. */
+  .pp-band { display: block; width: 100%; height: auto; }
   .pp-contact { text-align: left; width: 32%; border-left: 3px solid #555; padding-left: 8px; font-weight: 600; font-size: 11px; }
-  .pp-foot { text-align: center; font-size: 11px; }
+  /* The PDF footer sits bottom-anchored with Frappe's padding under it; down to where the letter head has it. */
+  .pp-foot { text-align: center; font-size: 11px; margin-bottom: -15mm; }
   .pp h1 { text-align: center; font-size: 2em; font-weight: 700; text-decoration: underline; margin: 6px 0 14px; }
   .pp-to { width: 100%; margin-bottom: 14px; }
   .pp-to td { vertical-align: top; }
@@ -180,5 +181,6 @@
   .pp-bank p { margin: 0 0 4px; line-height: 1.6; }
   .pp-bank-lines span { display: inline-block; width: 70px; }
   .pp-qr { float: right; height: 90px; }
-  .pp-break { page-break-before: always; }
+  /* The content runs on from page to page; only a row is never split. */
+  .pp-grid tr, .pp-list li { page-break-inside: avoid; }
 </style>
