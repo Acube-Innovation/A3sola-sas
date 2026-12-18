@@ -127,14 +127,14 @@ class TestPendingItems(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			portal_share.shared_pdf("Installation Task", name, pending_key, part="something-else")
 
-	def test_the_task_waits_for_the_pending_items(self):
-		from a3_sola.api import purchase_list
+	def test_the_task_does_not_wait_for_the_pending_items(self):
+		from a3_sola.api import purchase_list, tasks
 
 		self.mark(0, 3)
-		self.task.status = "Completed"
-		with self.assertRaises(frappe.ValidationError):
-			self.task.save(ignore_permissions=True)
+		tasks.complete_from_page("installation-tasks", self.task.name)
 		self.task.reload()
+		# Done, its record a draft still: what is awaited can be ticked Received when it comes.
+		self.assertEqual((self.task.docstatus, self.task.status), (0, "Completed"))
 		purchase_list.receive_pending(self.task.name, self.task.pending_items[0].name, 1)
 		self.task.reload()
 		self.task.status = "Completed"

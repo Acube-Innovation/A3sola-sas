@@ -10,6 +10,8 @@ once. Nothing here is `allow_guest`: a signed-in user with permission on Lead an
 CSRF token are both required before any endpoint is reached.
 """
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import cint, date_diff, flt, fmt_money, format_date, format_datetime, quote, today
@@ -36,7 +38,9 @@ LEAD_SECTIONS = [
 	{
 		"key": "lead",
 		"label": "Lead",
-		"fields": ["status", "source", "type", "request_type", "qualification_status", "lead_owner", "territory", "industry", "market_segment", "campaign_name"],
+		# ERPNext's own status is for the sheet import (api/lead_import) only: the pages show and
+		# edit the Lead Status in its place, so there is one status to choose.
+		"fields": ["status", "solar_lead_status", "source", "type", "request_type", "qualification_status", "lead_owner", "territory", "industry", "market_segment", "campaign_name"],
 	},
 	{
 		"key": "address",
@@ -57,7 +61,7 @@ LEAD_SECTIONS = [
 		"key": "outreach",
 		"label": "Outreach",
 		"fields": [
-			"call_status", "outreach_stage", "solar_lead_status", "last_message_date",
+			"call_status", "outreach_stage", "last_message_date",
 			"next_followup_date", "followup_status", "consecutive_non_connects", "outreach_notes",
 		],
 	},
@@ -94,6 +98,38 @@ def select_options(fieldname):
 	"""A Select field's options on Lead, without the blank."""
 	df = frappe.get_meta("Lead").get_field(fieldname)
 	return [o for o in (df.options or "").split("\n") if o] if df else []
+
+
+# ------------------------------------------------------------------- the status people see
+CONVERTED, WON = "Converted", "Converted / Won"
+
+
+def shown_status(lead):
+	"""The status a lead is shown with: Converted once it is, whatever its Lead Status still
+	says, else the Lead Status the team sets - ERPNext's own where that is blank."""
+	lead_status = lead.get("solar_lead_status")
+	if lead.get("status") == CONVERTED or lead_status == WON:
+		return CONVERTED
+	return lead_status or lead.get("status") or ""
+
+
+def status_slug(text):
+	"""A status as its badge's CSS key: "Closed / Unresponsive" is closed-unresponsive."""
+	return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+
+
+def shown_status_options():
+	"""The statuses `shown_status` gives, in the Lead Status field's order."""
+	return [CONVERTED if o == WON else o for o in select_options("solar_lead_status")]
+
+
+def shown_status_filter(status):
+	"""The Lead filters that list the leads shown with this status."""
+	if status == CONVERTED:
+		return {"name": ["in", frappe.get_all("Lead", or_filters={"status": CONVERTED, "solar_lead_status": WON},
+			pluck="name") or [""]]}
+	return {"solar_lead_status": status, "status": ["!=", CONVERTED]}
+
 
 # ------------------------------------------------------------------- routes and loading
 def lead_route(name):
@@ -136,7 +172,8 @@ def detail_sections(doc):
 	meta = doc.meta
 	sections = []
 	for section in LEAD_SECTIONS:
-		rows = [detail_row(df, doc.get(df.fieldname)) for df in _visible_fields(meta, section)]
+		rows = [detail_row(df, doc.get(df.fieldname)) for df in _visible_fields(meta, section)
+			if df.fieldname != "status"]
 		if rows:
 			sections.append({"key": section["key"], "label": section["label"], "rows": rows})
 	return sections

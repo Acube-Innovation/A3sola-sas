@@ -16,6 +16,7 @@ from frappe import _
 from frappe.utils import cint, format_datetime, getdate, today
 
 from a3_sola.api import event_registration as reg
+from a3_sola.api.leads import shown_status
 
 EVENT = "Solar Event"
 LEAD = "Lead"
@@ -206,7 +207,7 @@ def registrations(event):
 			"registered_on": str(l.a3s_registered_on or ""),
 			"sent": format_datetime(l.a3s_brochure_sent_on, "d MMM, h:mm a") if l.a3s_brochure_sent_on else "",
 			"sent_via": l.a3s_brochure_sent_via or "", "hidden": cint(l.a3s_hide_on_screen),
-			"papers": papers.get(l.name, 0), "status": l.solar_lead_status or l.status or "",
+			"papers": papers.get(l.name, 0), "status": shown_status(l),
 			"proposal": proposals.get(l.name) or "",
 			# The welcome, one tap from the visitor's chat: their proposal link and estimate in it.
 			"whatsapp": whatsapp_link(number, reg.welcome_text(event, l)) if number else "",

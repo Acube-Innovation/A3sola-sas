@@ -18,6 +18,8 @@ from frappe.utils import format_datetime, strip_html
 from a3_sola.www.a3solaportal import fill_shell, require_login
 from a3_sola.api import assignments, cascade_delete, kyc, portal_chain
 from a3_sola.api.leads import (
+	shown_status,
+	status_slug,
 	detail_sections, display_name, glance_rows, lead_route, lead_snapshot, lead_story, load_lead,
 )
 
@@ -43,7 +45,8 @@ def get_context(context):
 
 	context.lead = doc
 	context.title = title
-	context.status_slug = (doc.status or "").lower().replace(" ", "-")
+	context.shown_status = shown_status(doc)
+	context.status_slug = status_slug(context.shown_status)
 	context.subline = [
 		v for v in (
 			doc.company_name if doc.company_name != title else None,

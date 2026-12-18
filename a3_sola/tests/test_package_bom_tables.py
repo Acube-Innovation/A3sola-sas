@@ -5,6 +5,7 @@ Item it depends on (or always), into the package's BOM, and from Excel (api/pack
 
 import base64
 import unittest
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -103,6 +104,17 @@ class TestMaterialBOM(FrappeTestCase):
 		self.assertEqual([(r["item"], r["qty"], r["rate"], r["description"], r["depends_on"]) for r in read["rows"]],
 			[(pipe, 4, 250, "", ""), ("_Test MB New Clamp", 6, 20, "Galvanised clamp", inverter)])
 		self.assertEqual(frappe.db.get_value("Item", "_Test MB New Clamp", "item_group"), group)
+
+	def test_an_item_another_company_has_is_made_afresh_under_a_code_of_its_own(self):
+		theirs, company = _item("_Test MB Their Connector"), frappe.db.get_value("Company", {}, "name")
+		abbr = frappe.db.get_value("Company", company, "abbr")
+		content, name = _sheet([tables.columns(), [theirs, "", _group(), "Nos", 2, 10, None, ""]])
+		with patch("a3_sola.api.catalogue.item_filter", return_value=["in", [""]]), \
+				patch("a3_sola.api.catalogue.user_company", return_value=company):
+			read = tables.read_sheet(content, name, "material_bom", [], company)
+		code = f"{theirs} - {abbr}"
+		self.assertEqual((read["created"], read["rows"][0]["item"]), ([code], code))
+		self.assertEqual(frappe.db.get_value("Item", code, "item_name"), theirs)
 
 	def test_an_older_sheet_reads_its_inverters_as_depends_on(self):
 		rail, inverter = _item("_Test SB Rail"), _item("_Test MB Micro 1 kW")

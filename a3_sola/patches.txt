@@ -414,3 +414,7 @@ a3_sola.patches.v1_3.share_messages_per_company
 a3_sola.patches.v1_3.pricing_panel_with_count
 # Accept Customer is on every subsidised job, not only those with a loan.
 a3_sola.patches.v1_3.accept_customer_without_loan
+# The company always supplies the solar meter: its mode is not asked, Form 2 prints Yes.
+a3_sola.patches.v1_3.drop_solar_meter_mode
+# "No Feasibility" is a lost lead status: the pipeline card leaves it out.
+a3_sola.patches.v1_3.pipeline_without_no_feasibility

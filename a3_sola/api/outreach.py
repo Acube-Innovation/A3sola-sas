@@ -23,7 +23,7 @@ CADENCE_ORDER = [
 	"Step 4: Breakup/Close",
 	"Completed: Proposal Sent",
 ]
-TERMINAL_LEAD_STATUS = ("Converted / Won", "Closed / Unresponsive", "Not Interested")
+TERMINAL_LEAD_STATUS = ("Converted / Won", "Closed / Unresponsive", "Not Interested", "No Feasibility")
 
 
 def get_cadence():

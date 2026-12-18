@@ -57,16 +57,11 @@ class TestForm2Form3(FrappeTestCase):
 		pack = make_pack(self.installation, "KSEB Form 2")
 		self.assertEqual((pack.ae_name, pack.ae_phone), ("Smt. Latha K.", "9447000001"))
 
-	def test_form2_pack_takes_meter_modes_from_the_installation(self):
-		frappe.db.set_value("Solar Installation", self.installation.name, {
-			"net_meter_mode": "Availed from DISCOM on Rental",
-			"solar_meter_mode": "Not Installed",
-		})
+	def test_form2_pack_takes_the_net_meter_mode_from_the_installation(self):
+		frappe.db.set_value("Solar Installation", self.installation.name,
+			"net_meter_mode", "Availed from DISCOM on Rental")
 		pack = make_pack(self.installation, "KSEB Form 2")
-		self.assertEqual(
-			(pack.net_meter_mode, pack.solar_meter_mode),
-			("Availed from DISCOM on Rental", "Not Installed"),
-		)
+		self.assertEqual(pack.net_meter_mode, "Availed from DISCOM on Rental")
 
 	def test_an_engineer_named_on_the_pack_fills_a_blank_section_only(self):
 		frappe.db.set_value("DISCOM Section", self.section,
@@ -91,7 +86,7 @@ class TestForm2Form3(FrappeTestCase):
 		self.assertEqual(spec["solar_agreement"]["show_when"], "pack_type=KSEB Form 3")
 		self.assertEqual((spec["ae_name"].get("prefill"), spec["ae_phone"].get("prefill")), ("Smt. Latha K.", "9447000001"))
 		self.assertEqual(spec["net_meter_mode"]["prefill"], "Not Installed")
-		self.assertEqual(spec["solar_meter_mode"]["prefill"], "Purchased by Customer")
+		self.assertNotIn("solar_meter_mode", spec)
 
 	def test_the_patch_adds_form2_to_a_running_job(self):
 		inst = frappe.get_doc("Solar Installation", self.installation.name)

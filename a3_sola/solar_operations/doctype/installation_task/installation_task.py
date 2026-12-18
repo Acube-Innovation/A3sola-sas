@@ -58,16 +58,13 @@ class InstallationTask(Document):
 		self.validate_one_open()
 		self.set_defaults()
 		self.stamp_uploads()
-		self.check_pending()
-		if self.status == "Completed":
-			self.require_evidence()
+		self.take_pending()
 
-	def check_pending(self):
+	def take_pending(self):
 		"""What the supplier could not give. A row's Pending Qty - between nothing and the row's
 		own quantity - moves that much off the list into Pending Items, to be sent to the next
-		supplier; it comes back when ticked Received (api/purchase_list). The task is not done
-		while anything is still pending."""
-		from a3_sola.api.purchase_list import move_to_pending, pending_rows
+		supplier; it comes back when ticked Received (api/purchase_list)."""
+		from a3_sola.api.purchase_list import move_to_pending
 		from a3_sola.api.structure_bom import MATERIAL_LISTS
 
 		if self.task_code not in MATERIAL_LISTS:
@@ -79,8 +76,13 @@ class InstallationTask(Document):
 				frappe.throw(_("Row {0} ({1}): the pending quantity {2:g} is more than the {3:g} on the list.").format(
 					row.idx, row.material, flt(row.pending_qty), flt(row.qty)), title=_("Pending Quantity"))
 		move_to_pending(self)
-		pending = pending_rows(self)
-		if pending and self.status == "Completed":
+
+	def require_nothing_pending(self):
+		from a3_sola.api.purchase_list import pending_rows
+		from a3_sola.api.structure_bom import MATERIAL_LISTS
+
+		pending = pending_rows(self) if self.task_code in MATERIAL_LISTS else []
+		if pending:
 			names = ", ".join(r.material for r in pending[:5]) + (_(" and {0} more").format(len(pending) - 5) if len(pending) > 5 else "")
 			frappe.throw(_("{0} item(s) are still pending: {1}. Tick them Received when they arrive, before completing the task.").format(
 				len(pending), names), title=_("Items Still Pending"))
@@ -233,11 +235,16 @@ class InstallationTask(Document):
 			)
 
 	def before_submit(self):
+		"""What the record needs to be submitted. Its task completes without it, the record then
+		staying a draft (api/tasks.complete_from_page)."""
 		if self.status not in ("Completed", "Skipped"):
 			frappe.throw(
 				_("Set the status to Completed (or Skipped, with a reason) before submitting."),
 				title=_("Not Finished"),
 			)
+		if self.status == "Completed":
+			self.require_nothing_pending()
+			self.require_evidence()
 
 	def on_submit(self):
 		"""A bank-funded advance or balance settles the lender's milestone on the plan."""

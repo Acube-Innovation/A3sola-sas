@@ -57,14 +57,13 @@ class TestForm2Print(FrappeTestCase):
 		self.assertEqual(form2_print.context(inst).meters,
 			["Solar Meter – Yes", "Net Meter – From KSEBL", "(Request Attached)"])
 
-	def test_pack_meter_modes_override_the_project_values_on_the_print(self):
+	def test_the_packs_net_meter_overrides_the_projects_and_the_solar_meter_is_always_yes(self):
 		inst = self.job()
 		inst.net_meter_mode = "Purchased by Customer"
-		inst.solar_meter_mode = "Purchased by Customer"
-		pack = frappe._dict(net_meter_mode="Not Installed", solar_meter_mode="Not Installed")
+		pack = frappe._dict(net_meter_mode="Not Installed")
 		self.assertEqual(
 			form2_print.context(inst, pack=pack).meters,
-			["Solar Meter – No", "Net Meter – No"],
+			["Solar Meter – Yes", "Net Meter – No"],
 		)
 
 	def test_row_7_is_when_the_installation_is_done(self):

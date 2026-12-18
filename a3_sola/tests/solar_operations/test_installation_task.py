@@ -57,6 +57,7 @@ class TestInstallationTask(FrappeTestCase):
 			ctl.complete(task.name)
 		self.assertIn("Meter", str(ctx.exception))
 
+		task.reload()
 		task.meter_serial = "NM-9"
 		task.save(ignore_permissions=True)
 		ctl.complete(task.name)

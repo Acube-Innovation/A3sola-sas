@@ -84,16 +84,8 @@
 			{#- Where the lead stands. -#}
 			<fieldset class="a3s-lead-col">
 				<legend class="a3s-lead-col__title">Qualification</legend>
-				<div class="a3s-field" id="f-status">
-					<label for="status">Status</label>
-					<select id="status" name="status">
-						{%- for opt in status_options %}
-						<option value="{{ opt }}"{% if opt == "Lead" %} selected{% endif %}>{{ opt }}</option>
-						{%- endfor %}
-					</select>
-				</div>
-				{{- pick(choice.qualification_status) }}
 				{{- pick(choice.solar_lead_status) }}
+				{{- pick(choice.qualification_status) }}
 			</fieldset>
 
 			{#- The outreach it starts on: step 1, the call connected, the last message today. -#}

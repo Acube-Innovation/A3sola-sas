@@ -12,7 +12,7 @@ import frappe
 
 from a3_sola.www.a3solaportal import fill_shell, require_login
 from a3_sola.www.a3solaportal.collections import initials
-from a3_sola.api.leads import LEAD_STATUSES, lead_route
+from a3_sola.api.leads import lead_route, shown_status, shown_status_filter, shown_status_options, status_slug
 from a3_sola.api.outreach import CADENCE_ORDER
 
 #: The follow-up view colours each row by its outreach stage; these are the CSS keys, in the
@@ -71,9 +71,10 @@ def get_context(context):
 	# Follow Up ticked: the Assignment column shows the outreach stage and next follow-up.
 	followup = (frappe.form_dict.get("followup") or "") == "1"
 
-	filters = {}
-	if status in LEAD_STATUSES:
-		filters["status"] = status
+	# The statuses the Status column shows (api/leads.shown_status).
+	context.status_options = shown_status_options()
+	status = status if status in context.status_options else ""
+	filters = shown_status_filter(status) if status else {}
 
 	or_filters = None
 	if q:
@@ -138,11 +139,6 @@ def get_context(context):
 	context.q = q
 	context.status_filter = status
 	context.followup_view = followup
-	# Ordered for the dropdown; the set is unordered.
-	context.status_options = [
-		"Lead", "Open", "Replied", "Opportunity", "Quotation",
-		"Lost Quotation", "Interested", "Converted", "Do Not Contact",
-	]
 	# A list runs the full width of the page.
 	context.main_wide = True
 	# Leads from a Google Sheet (api/lead_import): added, or updated, as the person may.
@@ -170,7 +166,7 @@ def lead_rows(filters=None, or_filters=None, limit=LIMIT):
 	# so the list still renders on a site where the fixtures have not run yet.
 	meta = frappe.get_meta("Lead")
 	extra = [f for f in ("city", "state", "subsidy_scheme", "approx_capacity_kw", "outreach_stage", "next_followup_date",
-		"followup_status", "a3s_dealer") if meta.has_field(f)]
+		"followup_status", "a3s_dealer", "solar_lead_status") if meta.has_field(f)]
 
 	leads = frappe.get_list(
 		"Lead",
@@ -197,6 +193,8 @@ def lead_rows(filters=None, or_filters=None, limit=LIMIT):
 		lead["display"] = lead.get("lead_name") or lead.get("company_name") or lead["name"]
 		lead["initials"] = initials(lead["display"])
 		lead["route"] = lead_route(lead["name"])
+		lead["shown_status"] = shown_status(lead)
+		lead["status_slug"] = status_slug(lead["shown_status"])
 		# "City, State" under the name; "Scheme, 3 kW" above the status. Either half may
 		# be missing, so each line is joined from whatever is present.
 		lead["place"] = [p for p in (lead.get("city"), lead.get("state")) if p]

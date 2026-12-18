@@ -25,7 +25,7 @@ SYSTEM_TYPE = "On-grid\nOff-grid\nHybrid\nNot sure"
 CALL_TIME = "Morning\nAfternoon\nEvening\nAny time"
 LEAD_STATUS = (
 	"New\nContacted\nIn Discussion\nSite Visit Scheduled\nConverted / Won\n"
-	"Closed / Unresponsive\nNot Interested"
+	"Closed / Unresponsive\nNot Interested\nNo Feasibility"
 )
 
 CUSTOM_FIELDS = {
@@ -77,10 +77,7 @@ CUSTOM_FIELDS = {
 		# Where a new job's contractors start; each job may name others (or one for both).
 		{"fieldname": "default_electrical_contractor", "fieldtype": "Link", "options": "Solar Contractor", "label": "Default Electrical Contractor", "insert_after": "google_review_url"},
 		{"fieldname": "default_structure_contractor", "fieldtype": "Link", "options": "Solar Contractor", "label": "Default Structure Contractor", "insert_after": "default_electrical_contractor"},
-		{"fieldname": "default_solar_meter_mode", "fieldtype": "Select", "label": "Default Solar Meter Mode",
-		 "options": "Purchased by Customer\nNot Installed", "default": "Purchased by Customer",
-		 "insert_after": "default_structure_contractor"},
-		{"fieldname": "a3s_customer_care_cb", "fieldtype": "Column Break", "insert_after": "default_solar_meter_mode"},
+		{"fieldname": "a3s_customer_care_cb", "fieldtype": "Column Break", "insert_after": "default_structure_contractor"},
 		{"fieldname": "support_contacts", "fieldtype": "Table", "options": "Company Support Contact", "label": "Support Contacts", "insert_after": "a3s_customer_care_cb"},
 		# Administration > Dealer Management (api/dealer_tasks): the task codes kept from this company's
 		# dealers, as a JSON list; blank until an admin saves the page (Accept Customer kept).

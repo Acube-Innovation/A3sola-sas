@@ -201,11 +201,11 @@ def read_sheet(content, filename, table, items=None, company=None):
 		frappe.throw("<br>".join(errors), title=_("The Sheet Has Mistakes"))
 	if not rows:
 		frappe.throw(_("The sheet has headings and no rows."), title=_("Nothing to Read"))
-	made = [_new_item(*spec) for spec in to_make.values()]
+	made = {key: _new_item(*spec, company) for key, spec in to_make.items()}
 	for row in rows:
 		if row.get("_new"):
-			row["item"] = to_make[row.pop("_new")][0]
-	return {"rows": rows, "created": made}
+			row["item"] = made[row.pop("_new")]
+	return {"rows": rows, "created": list(made.values())}
 
 
 def _read_row(values, keys, to_make):
@@ -265,8 +265,12 @@ def _find_item(name, category):
 	return (in_category or matches or [frappe._dict(name=None)])[0].name
 
 
-def _new_item(name, group, uom):
-	item = frappe.get_doc({"doctype": "Item", "item_code": name, "item_name": name, "description": name,
+def _new_item(name, group, uom, company=None):
+	from a3_sola.api.catalogue import free_item_code, user_company
+
+	# The name may be the code of another company's Item, which _find_item does not give.
+	code = free_item_code(name, user_company() or company)
+	item = frappe.get_doc({"doctype": "Item", "item_code": code, "item_name": name, "description": name,
 		"item_group": group, "stock_uom": uom, "is_stock_item": 1, "is_purchase_item": 1, "is_sales_item": 1})
 	hsn = _hsn(group)
 	if hsn and item.meta.has_field("gst_hsn_code"):

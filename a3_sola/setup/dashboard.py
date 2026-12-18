@@ -19,7 +19,7 @@ NUMBER_CARDS = [
 	("Total Leads Ingested", "Lead", "Count", None, [], "Blue"),
 	("Converted / Won", "Lead", "Count", None, [["solar_lead_status", "=", "Converted / Won"]], "Green"),
 	("Overdue Follow-ups", "Lead", "Count", None, [["followup_status", "=", "FOLLOW UP DUE"]], "Red"),
-	("Total Pipeline kW", "Lead", "Sum", "approx_capacity_kw", [["solar_lead_status", "not in", ["Closed / Unresponsive", "Not Interested"]]], "Purple"),
+	("Total Pipeline kW", "Lead", "Sum", "approx_capacity_kw", [["solar_lead_status", "not in", ["Closed / Unresponsive", "Not Interested", "No Feasibility"]]], "Purple"),
 	("Surveys Pending Review", "Site Survey", "Count", None, [["docstatus", "=", 0]], "Orange"),
 	("Designs Awaiting Proposal", "Solar Design Estimate", "Count", None, [["docstatus", "=", 1]], "Blue"),
 	("Proposals Sent This Month", "Solar Proposal", "Count", None, [["status", "=", "Sent"]], "Green"),

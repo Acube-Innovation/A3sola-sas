@@ -31,10 +31,6 @@ def get_context(context):
 	# it needs a CSRF token. Generated here and read back from a meta tag by the form JS.
 	context.csrf_token = frappe.sessions.get_csrf_token()
 
-	context.status_options = [
-		"Lead", "Open", "Replied", "Opportunity", "Quotation",
-		"Lost Quotation", "Interested", "Converted", "Do Not Contact",
-	]
 	# Existing Lead Sources for the optional dropdown; empty is fine.
 	context.sources = frappe.get_all("Lead Source", pluck="name", order_by="name")
 	# Lead Type, Qualification Status and Request Type, each starting on Lead's default - as

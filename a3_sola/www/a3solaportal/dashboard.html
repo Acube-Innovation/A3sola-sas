@@ -42,7 +42,7 @@
 			<td>{{ r.form }}</td>
 			<td>{{ frappe.utils.formatdate(r.due) }}</td>
 			<td><span class="a3s-expiring__days{% if r.urgent %} is-urgent{% endif %}">{{ r.days if r.days >= 0 else "Lapsed" }}</span></td>
-			<td>Submit {{ r.next }}</td>
+			<td>{% if r.next_url %}<a class="a3s-btn a3s-btn--secondary a3s-btn--sm" href="{{ r.next_url | e }}">Submit {{ r.next }}</a>{% else %}Submit {{ r.next }}{% endif %}</td>
 		</tr>
 		{%- endfor %}
 		</tbody>

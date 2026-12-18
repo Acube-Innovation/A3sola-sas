@@ -172,6 +172,8 @@ def expiring(user=None, limit=20):
 	"""The dashboard card: the user's jobs with a form inside its warning window or lapsed,
 	soonest first. Jobs are read with the user's own permissions: his company's, and a
 	dealer's own only."""
+	from a3_sola.api import partner_scope
+
 	user = user or frappe.session.user
 	if not may_see_card(user):
 		return None
@@ -187,11 +189,15 @@ def expiring(user=None, limit=20):
 	for job in jobs:
 		for row in status(job.name):
 			if row.alerting:
+				url = "/a3solaportal/projects/{0}".format(frappe.utils.quote(job.name))
 				out.append({
 					"installation": job.name, "customer": job.consumer_name or job.name,
 					"form": row.label, "next": row.next, "due": row.due, "days": row.days,
 					"urgent": row.urgent, "text": row.text,
-					"url": "/a3solaportal/projects/{0}".format(frappe.utils.quote(job.name)),
+					"url": url,
+					# None for a dealer the task is kept from.
+					"next_url": "{0}/tasks/{1}".format(url, row.next_code)
+						if partner_scope.may_open_task(job.name, row.next_code, user) else None,
 				})
 	out.sort(key=lambda r: r["days"])
 	return out[:limit]

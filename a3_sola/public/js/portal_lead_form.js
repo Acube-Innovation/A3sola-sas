@@ -59,7 +59,6 @@
 			company_name: value("company_name"),
 			email_id: value("email_id"),
 			mobile_no: value("mobile_no"),
-			status: value("status"),
 			source: value("source"),
 			type: value("type"),
 			qualification_status: value("qualification_status"),

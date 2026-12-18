@@ -770,6 +770,20 @@ def check_editable(item, user=None):
 		frappe.throw(_("{0} is used by the app itself, so it cannot be changed.").format(item), title=_("System Item"))
 
 
+def free_item_code(code, company=None):
+	"""This code, or where an Item already has it (codes are site-wide, so it may be another
+	company's) "<code> - <abbr>", numbered from 2 when that is taken too."""
+	if not frappe.db.exists("Item", code):
+		return code
+	abbr = frappe.get_cached_value("Company", company, "abbr") if company else None
+	suffix = f" - {abbr}" if abbr else ""
+	free, n = code[:140 - len(suffix)] + suffix, 2
+	while frappe.db.exists("Item", free):
+		tail = f"{suffix} {n}"
+		free, n = code[:140 - len(tail)] + tail, n + 1
+	return free
+
+
 def item_label(code, item_name):
 	"""How an Item is shown: its name, with its code where that says more than the copy suffix."""
 	name = item_name or code

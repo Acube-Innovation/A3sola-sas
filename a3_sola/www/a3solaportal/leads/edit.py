@@ -37,7 +37,8 @@ def get_context(context):
 
 	context.lead = doc
 	context.title = title
-	context.sections = edit_fields(doc)
+	# ERPNext's own status is not edited here: the Lead Status is the one the team sets.
+	context.sections = [{**s, "fields": [f for f in s["fields"] if f["fieldname"] != "status"]} for s in edit_fields(doc)]
 	context.view_route = lead_route(doc.name)
 	context.back_link = {"href": context.view_route, "label": "Back to lead"}
 	# The POST to the update endpoint is an unsafe method on an authenticated session, so
