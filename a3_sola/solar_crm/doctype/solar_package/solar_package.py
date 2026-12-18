@@ -1086,15 +1086,11 @@ def create_item_and_bom(solar_package):
 	created = {}
 
 	if not doc.item:
+		from a3_sola.api.catalogue import free_item_code
+
 		_ensure_item_group("Solar Packages")
 		# Item codes are site-wide: another company's package of the same specification owns it.
-		code = (doc.specification_code or doc.package_name).strip()
-		if frappe.db.exists("Item", code):
-			abbr = frappe.get_cached_value("Company", doc.company, "abbr") if doc.company else None
-			base = f"{code} - {abbr}" if abbr else code
-			code, n = base, 2
-			while frappe.db.exists("Item", code):
-				code, n = f"{base} {n}", n + 1
+		code = free_item_code((doc.specification_code or doc.package_name).strip(), doc.company)
 		item = frappe.get_doc(
 			{
 				"doctype": "Item",

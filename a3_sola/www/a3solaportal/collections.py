@@ -1377,7 +1377,7 @@ EDITABLE_AFTER_SUBMIT = {
 		# Its contractors: work orders, the dispatch notice and the certificate go to them.
 		"structure_contractor", "electrical_contractor",
 		# Printed on KSEBL Form 2; the net meter also decides which tasks apply.
-		"net_meter_mode", "solar_meter_mode",
+		"net_meter_mode",
 	),
 	# What the bank's covering letter and feasibility report print, corrected before a reprint.
 	"Loan Application": (
@@ -1768,9 +1768,6 @@ def _section_engineer(doc):
 		inst = frappe.get_cached_doc("Solar Installation", doc.solar_installation)
 		values.update({
 			"net_meter_mode": inst.get("net_meter_mode") or "Not Installed",
-			"solar_meter_mode": inst.get("solar_meter_mode")
-			or frappe.db.get_value("Company", inst.company, "default_solar_meter_mode")
-			or "Purchased by Customer",
 		})
 	section = frappe.db.get_value("Solar Installation", doc.get("solar_installation"), "discom_section") \
 		if doc.get("solar_installation") else None
@@ -1847,12 +1844,8 @@ def edit_fields_for(doc, first_label=None):
 						or (only is not None and df.fieldname not in only)):
 					continue
 				spec = edit_spec(df, doc.get(df.fieldname), doc)
-				if doc.doctype == "Solar Installation" and not doc.get(df.fieldname):
-					if df.fieldname == "net_meter_mode":
-						spec["value"] = "Not Installed"
-					elif df.fieldname == "solar_meter_mode":
-						spec["value"] = frappe.db.get_value(
-							"Company", doc.company, "default_solar_meter_mode") or "Purchased by Customer"
+				if doc.doctype == "Solar Installation" and df.fieldname == "net_meter_mode" and not doc.net_meter_mode:
+					spec["value"] = "Not Installed"
 				# Shown only with the answer it belongs to, as the desk's depends_on does - the
 				# field's own rule, else its section's.
 				spec["show_when"] = (

@@ -58,6 +58,18 @@ class TestMyWork(FrappeTestCase):
 		self.assertTrue(my_work._is_duplicate(digest))
 		self.assertFalse(my_work._is_duplicate(survey))
 
+	def test_a_survey_todo_opens_the_survey_for_its_assignee(self):
+		todo = frappe._dict(reference_type="Solar Consumer", reference_name="CON-1", allocated_to="me@x",
+			description="<p>Site survey for Anna</p>")
+		with patch.object(frappe.db, "get_value", return_value=None):
+			self.assertEqual(my_work._survey_url(todo, "me@x"),
+				"/a3solaportal/site-surveys/new?source_dt=Solar+Consumer&source=CON-1")
+			# Only its assignee may create it: the rest go to the customer, to reassign it.
+			self.assertIsNone(my_work._survey_url(todo, "boss@x"))
+			self.assertIsNone(my_work._survey_url(frappe._dict(todo, description="Call the customer"), "me@x"))
+		with patch.object(frappe.db, "get_value", return_value="SURV-1"):
+			self.assertTrue(my_work._survey_url(todo, "boss@x").endswith("/site-surveys/SURV-1"))
+
 	def test_the_team_is_a_managers(self):
 		with patch.object(frappe, "get_roles", return_value=["Solar Sales Coordinator", "Employee"]):
 			self.assertFalse(my_work.is_manager("someone@x"))

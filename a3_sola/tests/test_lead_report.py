@@ -11,6 +11,7 @@ class TestLeadOutcome(unittest.TestCase):
 	def test_buckets(self):
 		self.assertEqual(outcome({"status": "Lead", "solar_lead_status": "In Discussion"}), "pending")
 		self.assertEqual(outcome({"status": "Lead", "solar_lead_status": "Not Interested"}), "lost")
+		self.assertEqual(outcome({"status": "Lead", "solar_lead_status": "No Feasibility"}), "lost")
 		self.assertEqual(outcome({"status": "Do Not Contact"}), "lost")
 		self.assertEqual(outcome({"status": "Converted", "solar_lead_status": "New"}), "converted")
 		# A customer record wins over a later "lost" status.

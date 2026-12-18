@@ -40,7 +40,7 @@
 					{%- if lead.solar %}
 					<span class="a3s-table__meta a3s-table__solar">{{ lead.solar | map("e") | join(", ") }}</span>
 					{%- endif %}
-					<span class="a3s-badge a3s-badge--lead-status a3s-badge--{{ lead.status | lower | replace(' ', '-') }}">{{ lead.status | e }}</span>
+					<span class="a3s-badge a3s-badge--lead-status a3s-badge--{{ lead.status_slug }}">{{ lead.shown_status | e }}</span>
 				</td>
 				<td>
 					{%- if followup_view %}

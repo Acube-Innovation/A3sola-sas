@@ -5,7 +5,7 @@
 	<p class="a3s-detail__eyebrow">{{ lead.name | e }}</p>
 	<h2 class="a3s-main__title a3s-detail__title">
 		<span>{{ title | e }}</span>
-		<span class="a3s-badge a3s-badge--lead-status a3s-badge--{{ status_slug }}">{{ lead.status | e }}</span>
+		<span class="a3s-badge a3s-badge--lead-status a3s-badge--{{ status_slug }}">{{ shown_status | e }}</span>
 	</h2>
 	{%- if can_write or can_delete %}
 	<div class="a3s-detail__actions">
@@ -176,7 +176,7 @@
 					<dt>{{ g.label | e }}</dt>
 					<dd>
 						{%- if g.kind == "badge" %}
-						<span class="a3s-badge a3s-badge--lead-status a3s-badge--{{ status_slug }}">{{ g.text | e }}</span>
+						<span class="a3s-badge a3s-badge--lead-status a3s-badge--{{ status_slug }}">{{ shown_status | e }}</span>
 						{%- elif g.kind == "followup" %}
 						<span class="a3s-pill {{ 'a3s-pill--red' if snapshot.followup_status == 'FOLLOW UP DUE' else 'a3s-pill--green' }}">
 							<span class="a3s-dot {{ 'a3s-dot--red' if snapshot.followup_status == 'FOLLOW UP DUE' else 'a3s-dot--green' }}" aria-hidden="true"></span>

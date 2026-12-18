@@ -114,6 +114,23 @@ def _task_of(todo):
 	return task_for_todo(text)
 
 
+def _survey_url(todo, user):
+	"""Where a customer's site-survey to-do is carried out: the survey once there is one, else
+	its new form, filled in from the customer. None for another to-do, and for anyone but its
+	assignee, who alone may create the survey (api/survey_assignment.check_create)."""
+	from a3_sola.api.survey_assignment import CONSUMER, MARKER
+
+	if todo.reference_type != CONSUMER or not todo.reference_name \
+			or not strip_html(todo.description or "").strip().startswith(MARKER):
+		return None
+	survey = frappe.db.get_value("Site Survey", {"solar_consumer": todo.reference_name, "docstatus": ["<", 2]}, "name")
+	if survey:
+		return _route("site-surveys", survey)
+	if todo.allocated_to != user:
+		return None
+	return "/a3solaportal/site-surveys/new?source_dt=Solar+Consumer&source={0}".format(frappe.utils.quote(todo.reference_name))
+
+
 def assignments(user, team=False):
 	"""Open ToDos: a survey to do, a record handed to the person, an escalation, a snag."""
 	from a3_sola.www.a3solaportal.collections import SLUG_OF_DOCTYPE
@@ -131,6 +148,8 @@ def assignments(user, team=False):
 		if task_code:
 			# A job's task to-do opens the task itself, not the job.
 			url = "{0}/tasks/{1}".format(_route("projects", r.reference_name), frappe.utils.quote(task_code))
+		elif survey_url := _survey_url(r, user):
+			url = survey_url
 		elif r.reference_type and r.reference_name:
 			slug = "leads" if r.reference_type == "Lead" else SLUG_OF_DOCTYPE.get(r.reference_type)
 			# A record the portal has no page for is listed without a link: never to the desk.

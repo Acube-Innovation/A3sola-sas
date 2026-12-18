@@ -27,7 +27,7 @@ STEPS = [
 ]
 STATUSES = [
 	"New", "Contacted", "In Discussion", "Site Visit Scheduled",
-	"Converted / Won", "Closed / Unresponsive", "Not Interested",
+	"Converted / Won", "Closed / Unresponsive", "Not Interested", "No Feasibility",
 ]
 
 

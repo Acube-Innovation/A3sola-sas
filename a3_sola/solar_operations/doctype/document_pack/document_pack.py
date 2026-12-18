@@ -122,12 +122,6 @@ class DocumentPack(Document):
 		if self.pack_type == "KSEB Form 2":
 			self.form2_due_date = installation.get("form2_due_on")
 			self.net_meter_mode = self.net_meter_mode or installation.get("net_meter_mode") or "Not Installed"
-			self.solar_meter_mode = (
-				self.solar_meter_mode
-				or installation.get("solar_meter_mode")
-				or frappe.db.get_value("Company", installation.company, "default_solar_meter_mode")
-				or "Purchased by Customer"
-			)
 		elif self.pack_type == "KSEB Form 3":
 			if not self.solar_agreement:
 				self.solar_agreement = frappe.db.get_value(

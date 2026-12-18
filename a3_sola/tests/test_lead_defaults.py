@@ -127,6 +127,26 @@ class TestLeadListFollowUp(FrappeTestCase):
 		self.assertFalse(row["followup_due"])
 
 
+class TestShownStatus(FrappeTestCase):
+	"""The Leads list shows and filters by the Lead Status the team sets; a converted lead is
+	Converted whatever that still says."""
+
+	def test_the_list_shows_and_filters_by_the_lead_status(self):
+		from a3_sola.www.a3solaportal.leads.index import lead_rows
+
+		frappe.set_user("Administrator")
+		name = leads.create_lead(lead_name="Shown Status Test", mobile_no="9000000016", loan_required="No")["name"]
+		for status, lead_status, shown in (("Lead", "Not Interested", "Not Interested"), ("Lead", "", "Lead"),
+				("Converted", "In Discussion", "Converted"), ("Lead", "Converted / Won", "Converted")):
+			frappe.db.set_value("Lead", name, {"status": status, "solar_lead_status": lead_status})
+			self.assertEqual(lead_rows({"name": name})[0]["shown_status"], shown)
+			listed = [o for o in leads.shown_status_options()
+				if frappe.get_all("Lead", filters=[["name", "=", name]] + [[k, *(v if isinstance(v, list) else ["=", v])]
+					for k, v in leads.shown_status_filter(o).items()])]
+			self.assertEqual(listed, [shown] if lead_status else [])
+		self.assertEqual(leads.status_slug("Closed / Unresponsive"), "closed-unresponsive")
+
+
 class TestLoanMayWait(FrappeTestCase):
 	"""Whether the customer needs a loan may not be known on the first call: a lead is made
 	without it, and given it, it is Yes or No."""

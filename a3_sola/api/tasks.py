@@ -15,7 +15,7 @@ advances a task any more; the eight hand-rolled guards that used to are gone.
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, flt, getdate, now_datetime, today
+from frappe.utils import add_days, cint, flt, getdate, now_datetime, strip_html, today
 
 from a3_sola.api import partner_scope, stages
 from a3_sola.api.settings import get_value
@@ -772,15 +772,6 @@ def complete_from_board(installation, task_code=None, remarks=None, confirmed=0)
 		names = ", ".join(frappe.db.get_value("User", u, "full_name") or u for u in task_assignees.people(doc, task_code))
 		frappe.throw(_("Only the task's assignee ({0}) or a manager can complete it.").format(names or _("none set")),
 			frappe.PermissionError)
-	if task_code in ("SPROC", "PROC"):
-		# What a supplier has not given yet holds the procurement open, however it is completed.
-		pending = frappe.db.sql("""select count(*) from `tabInstallation Task Pending Item` p
-			join `tabInstallation Task` t on t.name = p.parent
-			where t.solar_installation = %s and t.task_code = %s and t.docstatus < 2 and ifnull(p.received, 0) = 0""",
-			(doc.name, task_code))[0][0]
-		if pending:
-			frappe.throw(_("{0} pending item(s) are still awaited on this task. Tick them Received first.").format(pending),
-				title=_("Items Still Pending"))
 	row.status = "Completed"
 	row.actual_start_date = row.actual_start_date or today()
 	row.actual_completion_date = today()
@@ -837,7 +828,11 @@ def missing_documents(inst, task_code):
 def complete_from_page(slug, name):
 	"""Complete a task from its document's own page, once the page has saved it: the document completed as its task reads it (its status Completed, its
 	completion date, submitted where it is submittable) - and the task itself, where the
-	document alone does not complete it (a stamp paper's task). Returns where to go next."""
+	document alone does not complete it (a stamp paper's task).
+
+	A document that is not ready to be submitted - an empty pack, evidence not attached - never
+	holds the task: the task completes and the document stays a draft, so its papers can still
+	be added. Returns where to go next."""
 	from a3_sola.www.a3solaportal.collections import get_collection, record_route
 
 	doctype = get_collection(slug)["doctype"]
@@ -858,19 +853,28 @@ def complete_from_page(slug, name):
 	# The checklist is what the register expects, not a gate: the task completes, and the page
 	# says which of its documents are still to be added.
 	missing = missing_documents(inst, code)
+	left_draft = ""
 	if cint(doc.docstatus) == 0:
+		frappe.db.savepoint("a3s_complete_from_page")
 		status = doc.meta.get_field("status")
 		if status and "Completed" in (status.options or "").split("\n"):
 			doc.status = "Completed"
 		for field in COMPLETED_ON_FIELDS:
 			if doc.meta.has_field(field) and not doc.get(field):
 				doc.set(field, today())
-		doc.save()
-		if doc.meta.is_submittable:
-			doc.submit()
+		try:
+			doc.save()
+			if doc.meta.is_submittable:
+				doc.submit()
+		except frappe.ValidationError as e:
+			frappe.db.rollback(save_point="a3s_complete_from_page")
+			frappe.clear_messages()
+			left_draft = strip_html(str(e))
 	inst = frappe.get_doc("Solar Installation", installation, for_update=True)
 	row = _get_stage(inst, code)
 	if row.status not in DONE:
+		if left_draft:
+			_half_paid(inst, code)  # the half payment is not a document's check: it still holds
 		# The document is done but its task reads something more (a stamp paper's purchase):
 		# the person completing it says it is done.
 		row.status = "Completed"
@@ -878,8 +882,11 @@ def complete_from_page(slug, name):
 		row.actual_completion_date = today()
 		row.completed_by = frappe.session.user
 		row.blocked_reason = row.skip_reason = None
-		_save(inst, _("Task {0} completed by {1} from {2}.").format(row.stage_name,
-			frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user, doc.name))
+		message = _("Task {0} completed by {1} from {2}.").format(row.stage_name,
+			frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user, doc.name)
+		if left_draft:
+			message += " " + _("{0} is still a draft: {1}").format(doc.name, left_draft)
+		_save(inst, message)
 		notify_task_completed(inst, code)
 	return {"route": record_route("projects", inst.name), "missing": missing}
 

@@ -186,7 +186,6 @@
   "payment_followups",
   "sb_28",
   "net_meter_mode",
-  "solar_meter_mode",
   "kseb_application_fee",
   "kseb_registration_fee",
   "cb_29",
@@ -1396,14 +1395,6 @@
    "allow_on_submit": 1
   },
   {
-   "description": "Shown on KSEBL Form 2: Solar Meter – Yes / No",
-   "fieldname": "solar_meter_mode",
-   "fieldtype": "Select",
-   "label": "Solar Meter Mode",
-   "options": "Purchased by Customer\nNot Installed",
-   "allow_on_submit": 1
-  },
-  {
    "fieldname": "kseb_application_fee",
    "fieldtype": "Currency",
    "label": "Application Fee",
@@ -1690,7 +1681,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-14 12:00:00.000000",
+ "modified": "2026-12-18 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solar Operations",
  "name": "Solar Installation",

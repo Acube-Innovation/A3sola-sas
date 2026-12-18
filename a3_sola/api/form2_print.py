@@ -11,7 +11,7 @@ beside the customer's answers:
 3. Capacity of the solar plant - the panels' kWp
 4. Panel, grid-tied inverter and interlock specifications attached
 5. Solar meter and net meter bought by the consumer, their specifications attached - or the
-   net meter is KSEBL's, its request attached
+   net meter is KSEBL's, its request attached. The solar meter is always Yes: the company supplies it
 6. Technical drawings of the plant attached
 7. Date by which the installation is to be completed
 
@@ -93,12 +93,10 @@ def context(inst, pack=None):
 	kwp = _kwp(inst)
 
 	net_meter_mode = (pack.get("net_meter_mode") if pack else None) or inst.get("net_meter_mode")
-	solar_meter_mode = (pack.get("solar_meter_mode") if pack else None) or inst.get("solar_meter_mode")
 	rental = net_meter_mode == "Availed from DISCOM on Rental"
-	solar = "No" if solar_meter_mode == "Not Installed" else "Yes"
 	net = (["Net Meter – From KSEBL", "(Request Attached)"] if rental
 		else ["Net Meter – No"] if net_meter_mode == "Not Installed" else ["Net Meter – Yes"])
-	meters = ["Solar Meter – " + solar] + net
+	meters = ["Solar Meter – Yes"] + net  # the company always supplies the solar meter
 	complete_by = _completion_date(inst)
 
 	return frappe._dict({
