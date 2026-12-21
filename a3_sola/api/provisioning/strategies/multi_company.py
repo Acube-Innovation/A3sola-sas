@@ -501,7 +501,7 @@ def _verify_essential_masters(company):
 			continue
 		# A master with no company field (DISCOM) is one record for every company.
 		if not frappe.get_meta(doctype).has_field("company"):
-			if frappe.db.exists(doctype):
+			if frappe.db.count(doctype):
 				continue
 		elif frappe.db.exists(doctype, {"company": company}):
 			continue
