@@ -57,6 +57,7 @@
 		status.textContent = text || "";
 		status.dataset.tone = tone || "";
 		status.hidden = !text;
+		if (text && tone) status.scrollIntoView({ block: "nearest", behavior: "smooth" }); // the button may be far from it
 	}
 
 	function num(v) { var n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(n) ? 0 : n; }
