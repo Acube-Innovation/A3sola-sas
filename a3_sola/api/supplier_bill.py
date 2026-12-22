@@ -510,8 +510,15 @@ def _job(installation, ptype="read"):
 	if not installation or not frappe.db.exists(INSTALLATION, installation):
 		frappe.throw(_("No such project."), frappe.DoesNotExistError)
 	inst = frappe.get_doc(INSTALLATION, installation)
-	inst.check_permission(ptype)
+	if ptype == "read" or not _accounts():
+		inst.check_permission(ptype)
+	else:  # Accounts enters the supplier bills though the project is not theirs to edit
+		inst.check_permission("read")
 	return inst
+
+
+def _accounts():
+	return bool({"Solar Accounts Executive", "Accounts Manager", "Accounts User"} & set(frappe.get_roles()))
 
 
 def is_supplier_bill_task(code):
@@ -667,7 +674,11 @@ def create_supplier(installation, details=None):
 	account where the bill gives one. A supplier already holding that GSTIN is returned, not made
 	twice. Returns {supplier, name, gstin}."""
 	inst = _job(installation, "write")
-	if not frappe.has_permission("Supplier", "create"):
+	# A company admin may add a supplier without the Accounts role: the job's write check above is the gate.
+	from a3_sola.api.portal_estimate import is_admin
+
+	ign = not frappe.has_permission("Supplier", "create")
+	if ign and not (is_admin() or _accounts()):
 		frappe.throw(_("You may not add suppliers. Ask Accounts to add it."), frappe.PermissionError)
 	d = frappe._dict(frappe.parse_json(details) if isinstance(details, str) else (details or {}))
 	title = (d.get("supplier_name") or "").strip()
@@ -696,8 +707,8 @@ def create_supplier(installation, details=None):
 		values["tax_category"] = "Out-State" if out_state else "In-State"
 	doc = frappe.get_doc(values)
 	# Another supplier of that name, with another GSTIN, is another firm: named apart by its GSTIN.
-	name = doc.insert(set_name="{0} - {1}".format(title, gstin or frappe.generate_hash(length=5))).name \
-		if frappe.db.exists("Supplier", title) else doc.insert().name
+	name = doc.insert(set_name="{0} - {1}".format(title, gstin or frappe.generate_hash(length=5)), ignore_permissions=ign).name \
+		if frappe.db.exists("Supplier", title) else doc.insert(ignore_permissions=ign).name
 	link = [{"link_doctype": "Supplier", "link_name": name}]
 	if d.get("address_line1") or d.get("city"):
 		address = {"doctype": "Address", "address_title": title, "address_type": "Billing",
@@ -711,28 +722,28 @@ def create_supplier(installation, details=None):
 		field = amed.get_field("gst_state")
 		if field and d.get("state") and d.state in (field.options or "").split("\n"):
 			address["gst_state"] = d.state
-		frappe.db.set_value("Supplier", name, "supplier_primary_address", frappe.get_doc(address).insert().name)
+		frappe.db.set_value("Supplier", name, "supplier_primary_address", frappe.get_doc(address).insert(ignore_permissions=ign).name)
 	if d.get("phone") or d.get("email"):
 		contact = frappe.get_doc({"doctype": "Contact", "first_name": title[:140], "is_primary_contact": 1, "links": link,
 			"phone_nos": [{"phone": d.phone, "is_primary_phone": 1, "is_primary_mobile_no": 1}] if d.get("phone") else [],
-			"email_ids": [{"email_id": d.email, "is_primary": 1}] if d.get("email") else []}).insert()
+			"email_ids": [{"email_id": d.email, "is_primary": 1}] if d.get("email") else []}).insert(ignore_permissions=ign)
 		frappe.db.set_value("Supplier", name, "supplier_primary_contact", contact.name)
 	if d.get("account_no") and d.get("bank_name"):
 		if not frappe.db.exists("Bank", d.bank_name):
-			frappe.get_doc({"doctype": "Bank", "bank_name": d.bank_name, "swift_number": d.get("swift") or None}).insert()
+			frappe.get_doc({"doctype": "Bank", "bank_name": d.bank_name, "swift_number": d.get("swift") or None}).insert(ignore_permissions=ign)
 		_insert_bank_account(frappe.get_doc({"doctype": "Bank Account", "account_name": (d.get("account_holder") or title)[:140],
 			"bank": d.bank_name, "party_type": "Supplier", "party": name, "bank_account_no": d.account_no,
-			"branch_code": d.get("ifsc") or None, "is_default": 1, "is_company_account": 0}))
+			"branch_code": d.get("ifsc") or None, "is_default": 1, "is_company_account": 0}), ign)
 	return {"supplier": name, "name": title, "gstin": gstin, "existed": False}
 
 
-def _insert_bank_account(account):
+def _insert_bank_account(account, ign=False):
 	"""ERPNext names a bank account "<holder> - <bank>": another supplier's account of that holder and
 	bank is told apart by its supplier."""
 	default = "{0} - {1}".format(account.account_name, account.bank)
 	if frappe.db.exists("Bank Account", default):
-		return account.insert(set_name="{0} - {1}".format(default, account.party))
-	return account.insert()
+		return account.insert(set_name="{0} - {1}".format(default, account.party), ignore_permissions=ign)
+	return account.insert(ignore_permissions=ign)
 
 
 def _digits(value):
@@ -925,7 +936,7 @@ def _build(inst, data, supplier=None):
 	template (its CGST + SGST, or IGST, rows "On Net Total"), each line's item tax template
 	setting that line's rates, and ERPNext's calculation of every line's tax, the totals and
 	the rounding. The page's preview and the invoice entered are the same build."""
-	from erpnext.controllers.accounts_controller import get_taxes_and_charges
+	from erpnext.controllers.accounts_controller import _get_taxes_and_charges as get_taxes_and_charges
 	from erpnext.stock.get_item_details import get_item_tax_map
 
 	company = inst.company
@@ -1093,11 +1104,26 @@ def _party_account(supplier, chosen=None):
 
 
 def _pay(pi, payment, proof=None):
+	"""ERPNext's payment helpers check the role themselves, so Accounts without the Payment Entry
+	role has it built and booked as Administrator, the entry then owned by the real user."""
+	user = frappe.session.user
+	if not (_accounts() and not frappe.has_permission("Payment Entry", "create")):
+		return _pay_as_user(pi, payment, proof)
+	frappe.set_user("Administrator")
+	try:
+		name = _pay_as_user(pi, payment, proof)
+	finally:
+		frappe.set_user(user)
+	frappe.db.set_value("Payment Entry", name, {"owner": user, "modified_by": user}, update_modified=False)
+	return name
+
+
+def _pay_as_user(pi, payment, proof=None):
 	"""Pay the bill in ERPNext's way: a Payment Entry against it, submitted - the invoice is then
 	Paid. A bank payment needs a reference; a proof alone stands as one."""
 	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
-	if not frappe.has_permission("Payment Entry", "create"):
+	if not (frappe.has_permission("Payment Entry", "create") or _accounts()):
 		frappe.throw(_("You may not enter payments."), frappe.PermissionError)
 	paid_on = payment.get("paid_on") or today()
 	reference = (payment.get("reference_no") or "").strip() or _("Proof attached: {0}").format(proof[0])[:140]
@@ -1122,6 +1148,7 @@ def _pay(pi, payment, proof=None):
 	pe.remarks = _("Supplier bill {0} ({1}) for {2}: paid by {3}, reference {4}.").format(
 		pi.bill_no or pi.name, pi.name, pi.get("solar_installation") or "",
 		_("{0}, to be reimbursed").format(who) if reimbursed else payment.mode, reference)
+	pe.flags.ignore_permissions = _accounts()  # Accounts books the payment whatever the role grants
 	pe.insert()
 	pe.submit()
 	file_url = None
@@ -1228,7 +1255,7 @@ def create(installation, data=None):
 	lines with their item tax templates), entered as a submitted Purchase Invoice on the job -
 	the PDF posted as `file` attached. One bill no. is entered once per supplier."""
 	inst = _job(installation, "write")
-	if not frappe.has_permission("Purchase Invoice", "create"):
+	if not (frappe.has_permission("Purchase Invoice", "create") or _accounts()):
 		frappe.throw(_("You may not enter purchase invoices."), frappe.PermissionError)
 	data = frappe._dict(frappe.parse_json(data) if isinstance(data, str) else (data or {}))
 	if not _rows(data):
@@ -1250,6 +1277,7 @@ def create(installation, data=None):
 	if not check["matches"]:
 		pi.remarks = (pi.remarks or "") + "\n" + _("The bill is for {0}; entered on {1}'s project on {2}'s confirmation.").format(
 			check["bill_name"], check["customer"], frappe.session.user)
+	pi.flags.ignore_permissions = _accounts()  # likewise the bill
 	pi.insert()
 	pi.submit()
 
@@ -1293,7 +1321,7 @@ def state(installation):
 		"installation": inst.name, "consumer_name": inst.get("consumer_name"), "company": inst.company,
 		"task": {"code": CODE, "name": row.stage_name if row else _("Supplier Invoice")},
 		"status": row.status if row else None, "bills": bills, "payment_choices": payment_choices(inst.company),
-		"can_pay": bool(frappe.has_permission("Payment Entry", "create")) and bool(frappe.has_permission(INSTALLATION, "write", inst.name)),
+		"can_pay": bool(frappe.has_permission("Payment Entry", "create") or _accounts()) and bool(frappe.has_permission(INSTALLATION, "write", inst.name)),
 		"statement": _statement_summary(bills),
 		"suppliers": project_suppliers(inst, bills),
 
@@ -1337,7 +1365,7 @@ def pay_supplier(installation, supplier, payment=None):
 	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 	inst = _job(installation, "write")
-	if not frappe.has_permission("Payment Entry", "create"):
+	if not (frappe.has_permission("Payment Entry", "create") or _accounts()):
 		frappe.throw(_("You may not enter payments."), frappe.PermissionError)
 	unpaid = frappe.get_all("Purchase Invoice", filters={"solar_installation": inst.name, "a3s_material_bill": 1,
 		"docstatus": 1, "supplier": supplier, "outstanding_amount": [">", 0]}, fields=["name", "outstanding_amount", "bill_no"],
@@ -1370,6 +1398,7 @@ def pay_supplier(installation, supplier, payment=None):
 	pe.reference_no = reference
 	pe.remarks = _("Supplier bills {0} for {1}: paid by {2}, reference {3}.").format(
 		", ".join(b.bill_no or b.name for b in unpaid), inst.name, payment.mode, reference)
+	pe.flags.ignore_permissions = _accounts()  # Accounts books the payment whatever the role grants
 	pe.insert()
 	pe.submit()
 	if proof:
