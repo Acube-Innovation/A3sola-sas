@@ -147,6 +147,18 @@
 		state.available = (data.available || []).slice();
 		state.existing = data.existing || null;
 		paint();
+		openEmpty();
+	}
+	/* Required customer fields still empty; their card is opened so they can be typed in. */
+	function emptyRequired() {
+		return CUSTOMER.filter(function (f) {
+			var el = field(f), box = document.getElementById("f-" + f);
+			return el && box && box.querySelector(".a3s-req") && !String(el.value || "").trim();
+		});
+	}
+	function openEmpty() {
+		var m = emptyRequired();
+		if (m.length && lead.value && window.a3sReveal) window.a3sReveal(field(m[0]));
 	}
 	lead.addEventListener("change", function () { fill(false); });
 	consumer.addEventListener("change", function () { if (lead.value) fill(true); else narrow(); });
@@ -243,6 +255,8 @@
 		box.innerHTML = "";
 		box.hidden = !state.existing;
 		if (!state.existing) return;
+		// A lead has one proposal: creating a second is never possible, so go to the first.
+		if (!name) { window.location.replace(state.existing.route); return; }
 		box.appendChild(document.createTextNode("This lead already has proposal "));
 		var a = node("a", "", state.existing.name); a.href = state.existing.route;
 		box.appendChild(a);
@@ -311,6 +325,14 @@
 			if (window.a3sReveal) window.a3sReveal(lead);
 			return;
 		}
+		var missing = emptyRequired();
+		if (missing.length) {
+			say("Fill in " + missing.map(function (f) { return document.querySelector("#f-" + f + " label").textContent.replace("*", "").trim(); }).join(", ") + ".", "error");
+			showTab("details");
+			if (window.a3sReveal) window.a3sReveal(field(missing[0]));
+			field(missing[0]).focus();
+			return;
+		}
 		var values = {};
 		["lead", "solar_consumer", "site_survey", "proposal_date", "remarks"].concat(CUSTOMER).forEach(function (f) {
 			var el = field(f);
@@ -320,6 +342,13 @@
 		say(name ? "Saving…" : "Creating the proposal…");
 		call("save_proposal", { values: values, estimates: state.rows.map(function (r) { return r.name; }), name: name }, true)
 			.then(function (res) {
+				/* A new proposal with no design estimate yet: carry on to make one, from the survey (else the lead). */
+				if (!name && !state.rows.length) {
+					var sv = field("site_survey").value;
+					say("Created. Opening a new design estimate…", "success");
+					window.location.assign("/a3solaportal/design-estimates/new?source_dt=" + (sv ? "Site%20Survey&source=" + encodeURIComponent(sv) : "Lead&source=" + encodeURIComponent(lead.value)));
+					return;
+				}
 				say(name ? "Saved. Opening the proposal…" : "Created. Opening the proposal…", "success");
 				window.location.assign(res.route);
 			})
@@ -331,4 +360,5 @@
 
 	narrow();
 	paint();
+	openEmpty();
 })();
