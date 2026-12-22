@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils import now_datetime, today
 
 from a3_sola.api import completion_print, partner_scope, portal_share, stages
+from a3_sola.api.serials import expected_modules
 from a3_sola.api.dispatch_task import SERIAL_TYPES, _set_serials
 from a3_sola.api.settings import get_value
 from a3_sola.api.stages import _get_stage
@@ -82,7 +83,7 @@ def state(installation):
 		"contractor": contractor,
 		"project_route": "/a3solaportal/projects/" + frappe.utils.quote(inst.name),
 		"serials": serials,
-		"expected_modules": int(inst.get("modules_expected") or inst.get("module_count") or 0),
+		"expected_modules": expected_modules(inst),
 		"prints": prints,
 		"ready": ready,
 		"email": {"to": (contractor or {}).get("email_id") or "", "subject": subject, "message": body},

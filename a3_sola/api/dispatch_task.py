@@ -15,6 +15,7 @@ from frappe import _
 from frappe.utils import getdate, today
 
 from a3_sola.api import material_delivery, partner_scope, stages
+from a3_sola.api.serials import expected_modules
 from a3_sola.api.stages import _get_stage
 
 DISPATCH = material_delivery.DISPATCH
@@ -72,7 +73,7 @@ def state(installation):
 		"dispatch": {f: str(inst.get(f) or "") for f in FIELDS},
 		"serials": {t: [r.serial_no for r in inst.get("serials") or [] if r.component_type == t and not r.is_replaced]
 			for t in SERIAL_TYPES},
-		"expected_modules": int(inst.get("modules_expected") or inst.get("module_count") or 0),
+		"expected_modules": expected_modules(inst),
 		"slip": {"row": slip.name if slip else None, "name": SLIP, "file_url": slip.attachment if slip else None},
 		"can_edit": bool(inst.has_permission("write")) and row.status not in ("Skipped",),
 		"can_complete": bool(inst.has_permission("write")) and row.status not in ("Completed", "Skipped"),

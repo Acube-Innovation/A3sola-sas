@@ -20,8 +20,8 @@
 	var status = root.querySelector("[data-serent-status]");
 	var picker = root.querySelector("[data-serent-file]");
 	var state = JSON.parse(root.querySelector("[data-serent-data]").textContent);
-	var FIELDS = { Module: "module_serials", Inverter: "inverter_serials", Optimiser: "optimiser_serials", Other: "other_serials" };
-	var LABELS = { Module: "Modules", Inverter: "Inverters", Optimiser: "Optimisers", Other: "Other (meter, boxes, ...)" };
+	var FIELDS = { Module: "module_serials", Inverter: "inverter_serials", Optimiser: "optimiser_serials" };
+	var LABELS = { Module: "Modules", Inverter: "Inverters", Optimiser: "Optimisers" };
 	/* What the last photo read: its serials, to tick into `kind`. */
 	var read = null, busy = false, dirty = false;
 
