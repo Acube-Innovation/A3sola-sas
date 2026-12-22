@@ -1,0 +1,53 @@
+{#- A read-only ERPNext report. Everything comes from context set by api/portal_reports. -#}
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">{{ report.title }}</h2>
+		<p class="a3s-main__sub">{{ report.subtitle }} &middot; {{ report.company }}.</p>
+	</div>
+	<button type="button" class="a3s-btn a3s-btn--ghost" data-report-csv="{{ report.slug }}"{% if not rows %} disabled{% endif %}>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-download"></use></svg><span>Download CSV</span>
+	</button>
+</div>
+<form class="a3s-list__filters" method="get" action="{{ report.route }}">
+	<div class="a3s-toolbar">
+		{%- if shown.report_date is defined %}
+		<label class="a3s-toolbar__select">As on <input type="date" name="report_date" value="{{ shown.report_date }}" onchange="this.form.submit()"></label>
+		{%- else %}
+		<input class="a3s-toolbar__select" type="date" name="from_date" value="{{ shown.from_date }}" aria-label="From date" onchange="this.form.submit()">
+		<span aria-hidden="true">to</span>
+		<input class="a3s-toolbar__select" type="date" name="to_date" value="{{ shown.to_date }}" aria-label="To date" onchange="this.form.submit()">
+		{%- endif %}
+	</div>
+</form>
+{% if rows %}
+<div class="a3s-card a3s-tablewrap">
+	<table class="a3s-table" data-report-table>
+		<thead><tr>{%- for h in headers %}<th{% if h.num %} class="a3s-table__num"{% endif %}>{{ h.label }}</th>{%- endfor %}</tr></thead>
+		<tbody>
+			{%- for row in rows %}
+			<tr{% if row.total %} style="font-weight:700"{% endif %}>{%- for c in row.cells %}<td{% if c.num %} class="a3s-table__num"{% endif %}>{% if c.route %}<a class="a3s-table__link" href="{{ c.route }}">{{ c.text }}</a>{% else %}{{ c.text }}{% endif %}</td>{%- endfor %}</tr>
+			{%- endfor %}
+		</tbody>
+	</table>
+</div>
+{% else %}
+<div class="a3s-card a3s-empty">
+	<h3 class="a3s-empty__title">Nothing to report</h3>
+	<p class="a3s-empty__text">There is nothing for {{ report.title | lower }} on these dates.</p>
+</div>
+{% endif %}
+<script>
+document.querySelectorAll("[data-report-csv]").forEach(function (b) {
+	b.addEventListener("click", function () {
+		var t = document.querySelector("[data-report-table]");
+		if (!t) return;
+		var csv = Array.from(t.rows).map(function (r) {
+			return Array.from(r.cells).map(function (c) { return '"' + c.textContent.trim().replace(/"/g, '""') + '"'; }).join(",");
+		}).join("\n");
+		var a = document.createElement("a");
+		a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+		a.download = b.getAttribute("data-report-csv") + ".csv";
+		a.click();
+	});
+});
+</script>

@@ -5,10 +5,12 @@
 		<p class="a3s-main__sub">{{ collection.subtitle }} &middot; stored in ERPNext.</p>
 	</div>
 	{#- A collection made from another's page (a proposal from a design estimate) names where New goes. -#}
+	{% if not collection.read_only %}
 	<a class="a3s-btn a3s-btn--primary" href="{{ collection.new_route or ('/a3solaportal/' ~ collection.slug ~ '/new') }}">
 		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-{{ collection.icon }}"></use></svg>
 		<span>New {{ collection.singular }}</span>
 	</a>
+	{% endif %}
 </div>
 
 {%- set filters_on = (list_filters or []) | selectattr("value") | list | length > 0 %}
@@ -92,6 +94,16 @@
 							<svg class="a3s-ic" aria-hidden="true"><use href="#ic-whatsapp"></use></svg>
 						</a>
 						{%- else %}<span class="a3s-table__muted" title="No mobile number">&mdash;</span>{% endif -%}
+					{%- elif cell.pdf -%}
+						{#- The record's PDF: opened in the browser, or saved (api/portal_print). -#}
+						<span style="display:inline-flex;align-items:center;gap:.25rem">
+							<a class="a3s-icon-btn" href="{{ cell.pdf }}&view=1" target="_blank" rel="noopener" title="View PDF" aria-label="View PDF">
+								<svg class="a3s-ic" aria-hidden="true"><use href="#ic-eye"></use></svg>
+							</a>
+							<a class="a3s-icon-btn" href="{{ cell.pdf }}" download title="Download PDF" aria-label="Download PDF">
+								<svg class="a3s-ic" aria-hidden="true"><use href="#ic-download"></use></svg>
+							</a>
+						</span>
 					{%- elif cell.lines -%}
 						{#- Stacked lines, the first the cell's value and those under it smaller; a pill line in its pill. -#}
 						<span class="a3s-table__lines">
@@ -103,6 +115,8 @@
 						<span class="a3s-badge a3s-badge--{{ cell.text | string | lower | replace(' ', '-') | e }}">{{ cell.text }}</span>
 					{%- elif cell.text == "—" -%}
 						<span class="a3s-table__muted">&mdash;</span>
+					{%- elif cell.route -%}
+						<a class="a3s-table__link" href="{{ cell.route }}">{{ cell.text }}</a>
 					{%- else -%}
 						{{ cell.text }}
 					{%- endif -%}
@@ -159,8 +173,11 @@ document.addEventListener("click", function (e) {
 	<p class="a3s-empty__text">Nothing matches that search. <a href="/a3solaportal/{{ collection.slug }}">Clear the search</a> to see everything.</p>
 	{%- else %}
 	<h3 class="a3s-empty__title">No {{ collection.title | lower }} yet</h3>
+	{% if collection.read_only %}<p class="a3s-empty__text">Nothing to show yet.</p>
+	{% else %}
 	<p class="a3s-empty__text">Create the first one and it will appear here.</p>
 	<a class="a3s-btn a3s-btn--primary" href="{{ collection.new_route or ('/a3solaportal/' ~ collection.slug ~ '/new') }}">New {{ collection.singular }}</a>
+	{% endif %}
 	{%- endif %}
 </div>
 {% endif %}

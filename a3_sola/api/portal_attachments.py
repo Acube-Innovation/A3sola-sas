@@ -68,6 +68,11 @@ OFFERED = {
 	# data sheet and the BIS/IEC test certificates from here (api/portal_tasks.component_files).
 	"Item": ("Data Sheet", "Test Certificate", "Warranty Card", "Other"),
 }
+#: Stores & Accounts: the papers behind a stock or ledger entry, not the customer's KYC or KSEB forms.
+ACCOUNTS_PAPERS = ("Supplier Invoice", "Payment Receipt", "Delivery Challan", "Bank Statement", "GST Document", "Other")
+for _dt in ("Material Request", "Purchase Receipt", "Stock Entry", "Serial No", "Journal Entry",
+		"Sales Invoice", "Purchase Invoice", "Payment Entry"):
+	OFFERED[_dt] = ACCOUNTS_PAPERS
 
 
 #: PM Surya Ghar registration (a National Portal application, task NPA): the papers the portal

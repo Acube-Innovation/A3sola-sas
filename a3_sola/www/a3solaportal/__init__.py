@@ -93,7 +93,12 @@ NAV_GROUPS = [
 			{"title": "Purchase Receipt", "sub": "Goods received", "ic": "inbox", "route": "/a3solaportal/purchase-receipts"},
 			{"title": "Stock Entry", "sub": "Issued to site", "ic": "transfer", "route": "/a3solaportal/stock-entries"},
 			{"title": "Serial No", "sub": "Modules and inverters", "ic": "barcode", "route": "/a3solaportal/serial-numbers"},
+			{"title": "Chart of Accounts", "sub": "Ledger heads", "ic": "ledger", "route": "/a3solaportal/accounts"},
+			{"title": "General Ledger", "sub": "Posted transactions", "ic": "ledger", "route": "/a3solaportal/gl-entries"},
 			{"title": "Journal Entry", "sub": "Accounting adjustments", "ic": "ledger", "route": "/a3solaportal/journal-entries"},
+			{"title": "Receivables Ageing", "sub": "Who owes us, by how long", "ic": "wallet", "route": "/a3solaportal/reports/receivables"},
+			{"title": "Trial Balance", "sub": "Debit and credit by account", "ic": "ledger", "route": "/a3solaportal/reports/trial-balance"},
+			{"title": "Stock Balance", "sub": "Quantity and value in each store", "ic": "inbox", "route": "/a3solaportal/reports/stock-balance"},
 		],
 	},
 	{
@@ -168,8 +173,11 @@ def route_doctype(route):
 	"""The doctype a menu item lists, or None for a page of its own (Users, Menu)."""
 	if route in PARTNER_NAV:
 		return PARTNER_NAV[route]
+	from a3_sola.api.portal_reports import route_doctypes
 	from a3_sola.www.a3solaportal.collections import COLLECTIONS
 
+	if route in route_doctypes():
+		return route_doctypes()[route]
 	return (COLLECTIONS.get(route.rsplit("/", 1)[-1]) or {}).get("doctype")
 
 
