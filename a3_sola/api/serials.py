@@ -44,6 +44,12 @@ def validate_serial_uniqueness(serial_no, installation, company=None):
 	)
 
 
+def expected_modules(inst):
+	"""Modules the job carries: the estimate's panel rows first (what was sold), else the package's."""
+	panels = sum(int(r.nos or r.panel_count or 0) for r in inst.get("panels") or [])
+	return panels or int(inst.get("modules_expected") or inst.get("module_count") or 0)
+
+
 def validate_register(installation):
 	"""Guard uniqueness within the document and across installations, then roll counts."""
 	seen = set()
@@ -69,7 +75,7 @@ def validate_register(installation):
 		# The count now lives on the package's default module option, not on the package.
 		module = default_module(installation.solar_package)
 		expected = flt(module.module_count) if module else 0
-	installation.modules_expected = int(expected or installation.module_count or 0)
+	installation.modules_expected = expected_modules(installation) or int(expected or 0)
 	installation.modules_captured = modules
 	installation.inverters_captured = inverters
 	installation.serial_capture_complete = (
@@ -178,39 +184,47 @@ def get_completion_report_data(installation):
 	doc = frappe.get_doc("Solar Installation", installation)
 	doc.check_permission("read")
 	consumer = frappe.get_doc("Solar Consumer", doc.solar_consumer)
-	section = frappe.db.get_value("DISCOM Section", doc.discom_section, "section_name") if doc.discom_section else ""
+	section_id = doc.discom_section or consumer.get("discom_section")
+	section = frappe.db.get_value("DISCOM Section", section_id, "section_name") if section_id else ""
+	# The project page reads the estimate's panel and inverter rows; the flat fields can be stale.
+	panel = doc.panels[0] if doc.panels else None
+	inverter = doc.inverters[0] if doc.inverters else None
+	module_make = (panel.panel_make if panel else None) or doc.module_make
+	module_wp = flt(panel.panel_capacity_wp if panel else 0) or flt(doc.module_wattage)
+	inverter_make = (inverter.inverter_make if inverter else None) or doc.inverter_make
+	inverter_kw = flt(sum(flt(r.nos or r.inverter_count or 1) * flt(r.inverter_capacity_kw) for r in doc.inverters)) or flt(doc.inverter_capacity_kw)
 
 	modules = [r for r in doc.serials if r.component_type == "Module"]
-	inverters = [r for r in doc.serials if r.component_type == "Inverter"]
+	inverters = [r for r in doc.serials if r.component_type == "Inverter" and not r.serial_no.upper().startswith("DTU")]
 
 	return {
 		"consumer_name": consumer.consumer_name,
 		# The installation site as typed on the customer, else its Address record's first line.
-		"address": consumer.get("installation_site_address") or (
+		"address": (consumer.get("installation_site_address") or (
 			frappe.db.get_value("Address", consumer.installation_address, "address_line1")
 			if consumer.installation_address else ""
-		),
+		)).replace("<br>", ", "),
 		"consumer_number": consumer.consumer_number,
 		"electrical_section": section,
 		"service_connection_type": consumer.connection_type,
 		"plant_capacity": f"{flt(doc.capacity_kw):g} kW {doc.system_type or ''}".strip(),
 		"module_make_and_wattage": (
-			f"{frappe.db.get_value('Component Make', doc.module_make, 'make_name') or ''} "
-			f"{flt(doc.module_wattage):g}Wp"
+			f"{frappe.db.get_value('Component Make', module_make, 'make_name') or ''} "
+			f"{module_wp:g}Wp"
 		).strip(),
 		"module_serial_numbers": [r.serial_no for r in modules],
 		"module_count": len(modules),
 		"inverter_make_and_capacity": (
-			f"{frappe.db.get_value('Component Make', doc.inverter_make, 'make_name') or ''} "
-			f"{flt(doc.inverter_capacity_kw):g}kW {doc.system_type or ''}"
+			f"{frappe.db.get_value('Component Make', inverter_make, 'make_name') or ''} "
+			f"{inverter_kw:g}kW {doc.system_type or ''}"
 		).strip(),
 		"inverter_serial_number": inverters[0].serial_no if inverters else "",
 		# The parts, for a sheet that lays them out its own way (Data for Completion Report).
 		"capacity_kw": flt(doc.capacity_kw),
 		"system_type": doc.system_type or "",
-		"module_make": frappe.db.get_value("Component Make", doc.module_make, "make_name") or "",
-		"module_wattage": flt(doc.module_wattage),
-		"inverter_make": frappe.db.get_value("Component Make", doc.inverter_make, "make_name") or "",
-		"inverter_capacity_kw": flt(doc.inverter_capacity_kw),
+		"module_make": frappe.db.get_value("Component Make", module_make, "make_name") or "",
+		"module_wattage": module_wp,
+		"inverter_make": frappe.db.get_value("Component Make", inverter_make, "make_name") or "",
+		"inverter_capacity_kw": inverter_kw,
 		"inverter_serial_numbers": [r.serial_no for r in inverters],
 	}

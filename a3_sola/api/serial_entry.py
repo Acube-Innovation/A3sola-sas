@@ -22,11 +22,13 @@ from frappe.utils import today
 from frappe.utils.file_manager import get_max_file_size
 
 from a3_sola.api import stages
+from a3_sola.api.serials import expected_modules
 from a3_sola.api.stages import _get_stage
 
 CODE = "SERIAL"
 INSTALLATION = "Solar Installation"
-TYPES = ("Module", "Inverter", "Optimiser", "Other")
+# Meters, boxes and a kit's DTU are not serial-documented: only these three types are kept.
+TYPES = ("Module", "Inverter", "Optimiser")
 #: The page's field for each type's serials, one a line.
 FIELDS = {"Module": "module_serials", "Inverter": "inverter_serials", "Optimiser": "optimiser_serials",
 	"Other": "other_serials"}
@@ -62,6 +64,10 @@ def kind_of(hsn=None, name=None):
 	return "Other"
 
 
+def is_dtu(serial):
+	return (serial or "").strip().upper().startswith("DTU")
+
+
 def from_bills(inst):
 	"""The serials the job's supplier bills list, each with its type, item and bill."""
 	if not frappe.get_meta("Purchase Invoice").has_field("a3s_material_bill"):
@@ -77,9 +83,11 @@ def from_bills(inst):
 		if not match:
 			continue
 		kind = kind_of(row.gst_hsn_code, row.item_name)
+		if kind == "Other":
+			continue
 		for serial in re.split(r"[,\s]+", match.group(1).split("\n")[0]):
 			serial = serial.strip().strip(".")
-			if serial and serial.upper() not in seen:
+			if serial and not is_dtu(serial) and serial.upper() not in seen:
 				seen.add(serial.upper())
 				out.append({"serial_no": serial, "component_type": kind, "item_name": row.item_name,
 					"item_code": row.item_code, "bill_no": row.bill_no, "invoice": row.invoice})
@@ -108,7 +116,7 @@ def serial_tokens(text):
 
 
 def _register(inst):
-	return {t: [r.serial_no for r in inst.get("serials") or [] if r.component_type == t and not r.is_replaced]
+	return {t: [r.serial_no for r in inst.get("serials") or [] if r.component_type == t and not r.is_replaced and not is_dtu(r.serial_no)]
 		for t in TYPES}
 
 
@@ -121,7 +129,7 @@ def state(installation):
 	bills = from_bills(inst)
 	for b in bills:
 		b["in_register"] = b["serial_no"].upper() in have
-	expected = int(inst.get("modules_expected") or inst.get("module_count") or 0)
+	expected = expected_modules(inst)
 	return {
 		"task": {"code": row.stage_code, "name": row.stage_name, "status": row.status,
 			"completed_on": frappe.utils.format_date(row.actual_completion_date, "d MMM yyyy") if row.actual_completion_date else ""},
@@ -158,8 +166,7 @@ def save(installation, module_serials=None, inverter_serials=None, optimiser_ser
 	row = _get_stage(inst, CODE)
 	if row.status == "Skipped":
 		frappe.throw(_("{0} is skipped.").format(row.stage_name))
-	_write(inst, {"Module": module_serials, "Inverter": inverter_serials, "Optimiser": optimiser_serials,
-		"Other": other_serials})
+	_write(inst, {"Module": module_serials, "Inverter": inverter_serials, "Optimiser": optimiser_serials})
 	if row.status == "Pending":
 		row.status = "In Progress"
 	stages._save(inst, _("{0}: serial numbers saved.").format(row.stage_name))
@@ -211,7 +218,7 @@ def mark_done(installation):
 	if row.status in ("Completed", "Skipped"):
 		frappe.throw(_("{0} is already {1}.").format(row.stage_name, row.status.lower()))
 	counts = {t: len(v) for t, v in _register(inst).items()}
-	expected = int(inst.get("modules_expected") or inst.get("module_count") or 0)
+	expected = expected_modules(inst)
 	if expected and (counts["Module"] < expected or not counts["Inverter"]):
 		frappe.throw(_("{0} of {1} module serials and {2} inverter serials entered: enter every module's and the inverter's first.").format(
 			counts["Module"], expected, counts["Inverter"]), title=_("Serial Numbers Missing"))
