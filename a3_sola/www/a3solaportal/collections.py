@@ -128,11 +128,17 @@ COLLECTIONS = {
 	# Standard ERPNext documents the operations team works in daily. The app puts its
 	# own fields on each of these, which is what makes them part of a solar job
 	# rather than generic stock movements.
-	"material-requests": {"doctype": "Material Request", "title": "Material Request", "singular": "material request", "subtitle": "Procurement raised", "icon": "request"},
-	"purchase-receipts": {"doctype": "Purchase Receipt", "title": "Purchase Receipt", "singular": "purchase receipt", "subtitle": "Goods received", "icon": "inbox"},
-	"stock-entries": {"doctype": "Stock Entry", "title": "Stock Entry", "singular": "stock entry", "subtitle": "Issued to site", "icon": "transfer"},
+	"material-requests": {"doctype": "Material Request", "title": "Material Request", "singular": "material request", "subtitle": "Procurement raised", "icon": "request",
+	                     "item_table": "items", "item_columns": ("item_code", "qty", "warehouse"), "item_total": False},
+	"purchase-receipts": {"doctype": "Purchase Receipt", "title": "Purchase Receipt", "singular": "purchase receipt", "subtitle": "Goods received", "icon": "inbox",
+	                     "item_table": "items", "item_columns": ("item_code", "qty", "rate", "warehouse"),
+	                     "row_amount": "qty*rate", "item_total": False},
+	"stock-entries": {"doctype": "Stock Entry", "title": "Stock Entry", "singular": "stock entry", "subtitle": "Issued to site", "icon": "transfer",
+	                     "item_table": "items", "item_columns": ("item_code", "qty", "s_warehouse", "t_warehouse"), "item_total": False},
 	"serial-numbers": {"doctype": "Serial No", "title": "Serial No", "singular": "serial number", "subtitle": "Modules and inverters", "icon": "barcode"},
-	"journal-entries": {"doctype": "Journal Entry", "title": "Journal Entry", "singular": "journal entry", "subtitle": "Accounting adjustments", "icon": "ledger"},
+	"journal-entries": {"doctype": "Journal Entry", "title": "Journal Entry", "singular": "journal entry", "subtitle": "Accounting adjustments", "icon": "ledger",
+	                     "item_table": "accounts", "item_columns": ("account", "debit_in_account_currency", "credit_in_account_currency"),
+	                     "item_total": False},
 
 	# ----------------------------------------------------- Solar Projects
 	# What the portal calls a project is the Solar Installation - the job, as the desk keeps
@@ -144,6 +150,10 @@ COLLECTIONS = {
 	"sales-invoices": {"doctype": "Sales Invoice", "title": "Sales Invoice", "singular": "sales invoice", "subtitle": "Raised against milestones", "icon": "receipt"},
 	# A supplier's bill for a job's material, entered on its Supplier Invoice task (api/supplier_bill).
 	"purchase-invoices": {"doctype": "Purchase Invoice", "title": "Purchase Invoice", "singular": "purchase invoice", "subtitle": "Supplier bills", "icon": "receipt"},
+	"accounts": {"doctype": "Account", "title": "Chart of Accounts", "singular": "account", "subtitle": "Ledger heads", "icon": "ledger", "read_only": True,
+	             # An account opens the ledger lines posted to it; a group holds none of its own.
+	             "row_link": "/a3solaportal/gl-entries?account=", "row_link_unless": "is_group"},
+	"gl-entries": {"doctype": "GL Entry", "title": "General Ledger", "singular": "ledger entry", "subtitle": "Posted transactions", "icon": "ledger", "read_only": True, "columns": ("voucher_no", "account", "debit", "credit"), "voucher_links": True, "list_filters": ["account"]},
 	"payment-entries": {"doctype": "Payment Entry", "title": "Payment Entry", "singular": "payment entry", "subtitle": "Money received", "icon": "wallet"},
 	"om-contracts": {"doctype": "Solar OM Contract", "title": "Solar OM Contract", "singular": "O&M contract", "subtitle": "Service cover", "icon": "scroll"},
 	"om-visits": {"doctype": "Solar OM Visit", "title": "Solar OM Visit", "singular": "O&M visit", "subtitle": "Scheduled maintenance", "icon": "pin"},
@@ -284,7 +294,8 @@ def list_context(context, slug):
 	cfg = get_collection(slug)
 	doctype = cfg["doctype"]
 	meta = frappe.get_meta(doctype)
-	columns = _list_columns(meta)
+	# `columns`: a ledger lists what is read in it (voucher, debit, credit), not the desk's list view.
+	columns = [meta.get_field(f) for f in cfg["columns"]] if cfg.get("columns") else _list_columns(meta)
 
 	q = (frappe.form_dict.get("q") or "").strip()
 	# A doctype that names an `image_field` gets a picture in its list; one that names a
@@ -306,6 +317,11 @@ def list_context(context, slug):
 		if fn not in seen:
 			seen.add(fn)
 			fields.append(fn)
+
+	if cfg.get("voucher_links") and "voucher_type" not in seen:
+		fields.append("voucher_type")
+	if cfg.get("row_link_unless") and cfg["row_link_unless"] not in seen:
+		fields.append(cfg["row_link_unless"])
 
 	or_filters = None
 	if q:
@@ -407,7 +423,8 @@ def list_context(context, slug):
 		) or name
 		cells.append({
 			"text": primary_text, "primary": True, "num": False, "badge": False,
-			"route": record_route(slug, name) if has_detail(slug) else "",  # never to the desk
+			"route": (cfg["row_link"] + frappe.utils.quote(name)) if cfg.get("row_link") and not rec.get(cfg.get("row_link_unless"))
+				else record_route(slug, name) if has_detail(slug) else "",  # never to the desk
 			"image": ((rec.get(image_field) or "") if image_field else "")
 				or (images.get(rec.get(person.fieldname)) or "" if person else ""),
 			"initials": initials(primary_text),
@@ -428,7 +445,8 @@ def list_context(context, slug):
 				"num": c.fieldtype in NUMERIC,
 				"status": _is_status(c),
 				"badge": c.fieldtype == "Select" and value not in (None, ""),
-				"route": None,
+				# A ledger line's voucher opens the document that posted it, where the portal has a page for it.
+				"route": voucher_route(rec) if cfg.get("voucher_links") and c.fieldname == "voucher_no" else None,
 			})
 		if list_edit:
 			editable = not meta.is_submittable or frappe.utils.cint(rec.get("docstatus")) == 0
@@ -437,6 +455,10 @@ def list_context(context, slug):
 		if list_whatsapp:
 			cells.append({"text": "", **_row_whatsapp(doctype, name, list_whatsapp), "primary": False, "num": False,
 				"status": False, "badge": False, "route": None})
+		if slug in PDF_SLUGS:
+			cells.append({"text": "", "pdf": "/api/method/a3_sola.api.portal_print.pdf?doctype={0}&name={1}".format(
+				frappe.utils.quote(doctype), frappe.utils.quote(name)), "primary": False, "num": False, "status": False,
+				"badge": False, "route": None})
 		rows.append({"cells": cells})
 
 	# headers, matching the cell order above (primary first, then the columns shown)
@@ -450,6 +472,8 @@ def list_context(context, slug):
 	# The button says what it is, so its heading is there for a screen reader only.
 	if list_whatsapp:
 		headers.append({"label": _("WhatsApp"), "num": False, "status": False, "sr_only": True})
+	if slug in PDF_SLUGS:
+		headers.append({"label": _("PDF"), "num": False, "status": False, "sr_only": True})
 
 	fill_shell(
 		context,
@@ -1279,6 +1303,10 @@ DETAIL_SLUGS = {
 	"journal-entries", "additional-structures", "additional-cables", "special-discounts",
 }
 
+#: Record pages that offer View PDF and Export PDF (api/portal_print).
+PDF_SLUGS = {"material-requests", "purchase-orders", "purchase-receipts", "delivery-notes", "stock-entries",
+	"journal-entries", "sales-invoices", "purchase-invoices", "payment-entries"}
+
 #: The documents a project's tasks are carried out in, by slug, as the board opens them.
 #: Submitting one is what completes its task (tasks.sync_from_document). The purchase
 #: order and delivery note are ERPNext's own forms and are worked in the desk.
@@ -1348,6 +1376,11 @@ MAX_GLANCE = 8
 
 def has_detail(slug):
 	return slug in DETAIL_SLUGS
+
+
+def voucher_route(rec):
+	slug = SLUG_OF_DOCTYPE.get(rec.get("voucher_type"))
+	return record_route(slug, rec["voucher_no"]) if slug and rec.get("voucher_no") else None
 
 
 def record_route(slug, name):
@@ -1663,7 +1696,10 @@ def detail_context(context, slug, name):
 	context.update(_record_about(doc))
 	context.can_write = is_editable(doc)
 	context.edit_route = edit_route(slug, doc.name)
-	if slug == "design-estimates":
+	if slug in PDF_SLUGS:
+		context.pdf_route = "/api/method/a3_sola.api.portal_print.pdf?doctype={0}&name={1}".format(
+			frappe.utils.quote(doc.doctype), frappe.utils.quote(doc.name))
+	elif slug == "design-estimates":
 		context.pdf_route = "/api/method/a3_sola.api.portal_estimate.download_pdf?name=" + frappe.utils.quote(doc.name)
 	context.list_route = f"/a3solaportal/{slug}"
 	context.submitted = frappe.utils.cint(doc.get("docstatus")) == 1
