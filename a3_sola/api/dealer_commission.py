@@ -40,3 +40,27 @@ def amount(package, before):
 	else:
 		value = flt(package.get("dealer_commission_base")) + flt(package.get("dealer_commission_per_kw")) * flt(package.get("capacity_kw"))
 	return flt(value, 2)
+
+
+def quoted_amount(quotation):
+	"""The commission a solar quotation carries: the package commission of the pricing row its
+	design estimate prices (the recommended option's, else the package's default). 0 when the
+	quotation has no estimate or its package carries no Dealer Commission row."""
+	import frappe
+
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import pricing_build_up
+
+	if not quotation.get("solar_design_estimate") or not frappe.db.exists("Solar Design Estimate", quotation.solar_design_estimate):
+		return 0.0
+	est = frappe.get_doc("Solar Design Estimate", quotation.solar_design_estimate)
+	option = est.recommended_sizing_row()
+	package = (option and option.get("solar_package")) or est.solar_package or quotation.get("solar_package")
+	if not package:
+		return 0.0
+	doc = frappe.get_cached_doc("Solar Package", package)
+	if not carries(doc):
+		return 0.0
+	rows = doc.get("pricing_options") or []
+	row = next((r for r in rows if option and option.get("pricing_option") and r.name == option.pricing_option), None) \
+		or next((r for r in rows if r.is_default), None) or (rows[0] if rows else None)
+	return flt(pricing_build_up(doc, row)["commission"], 2) if row else 0.0

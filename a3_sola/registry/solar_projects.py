@@ -47,18 +47,20 @@ PERMISSION_DOCTYPES = [
 DOC_EVENTS = {
 	# THE ABSOLUTE RULE: no invoice may ever carry a subsidy line.
 	"Sales Invoice": {
-		"validate": ["a3_sola.api.billing.reject_subsidy_on_invoice"],
-		"on_submit": ["a3_sola.overrides.sales_invoice.on_submit"],
-		"on_cancel": ["a3_sola.overrides.sales_invoice.on_cancel"],
+		"before_validate": ["a3_sola.api.dealers.stamp_partner"],
+		"validate": ["a3_sola.api.billing.reject_subsidy_on_invoice", "a3_sola.api.dealers.snapshot_invoice"],
+		"on_submit": ["a3_sola.overrides.sales_invoice.on_submit", "a3_sola.api.dealers.accrue"],
+		"before_cancel": ["a3_sola.api.dealers.guard_cancel"],
+		"on_cancel": ["a3_sola.overrides.sales_invoice.on_cancel", "a3_sola.api.dealers.void_invoice"],
 	},
 	"Payment Entry": {
-		"on_submit": ["a3_sola.overrides.payment_entry.on_submit"],
-		"on_cancel": ["a3_sola.overrides.payment_entry.on_submit"],
+		"on_submit": ["a3_sola.overrides.payment_entry.on_submit", "a3_sola.api.dealers.sync_payment"],
+		"on_cancel": ["a3_sola.overrides.payment_entry.on_submit", "a3_sola.api.dealers.sync_payment"],
 	},
 	# Contributing documents refresh the project's costs.
 	"Stock Entry": {"on_submit": ["a3_sola.overrides.costing_events.refresh"]},
 	"Delivery Note": {"on_submit": ["a3_sola.overrides.costing_events.refresh"]},
-	"Purchase Invoice": {"on_submit": ["a3_sola.overrides.costing_events.refresh"]},
+	"Purchase Invoice": {"on_submit": ["a3_sola.overrides.costing_events.refresh"], "on_cancel": ["a3_sola.api.dealers.release_cancelled"]},
 	"Installation Work Order": {"on_submit": ["a3_sola.overrides.costing_events.refresh"]},
 }
 

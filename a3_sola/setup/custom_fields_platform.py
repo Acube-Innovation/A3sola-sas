@@ -166,6 +166,41 @@ PLATFORM_CUSTOM_FIELDS = {
 			"description": "The company that prints on this letter head. Set when a company makes it its default.",
 		}
 	],
+	# A dealer's commercial identity (api/dealers): the Sales Partner commission is booked on, the
+	# login he signs in with, and the Supplier he is paid as.
+	"Sales Partner": [
+		{"fieldname": "a3s_user", "label": "Portal Login", "fieldtype": "Link", "options": "User",
+			"insert_after": "partner_type", "no_copy": 1, "unique": 1, "read_only": 1,
+			"description": "The dealer's portal login. Set when the Dealer user is saved."},
+		{"fieldname": "a3s_supplier", "label": "Payable As (Supplier)", "fieldtype": "Link", "options": "Supplier",
+			"insert_after": "a3s_user", "no_copy": 1, "read_only": 1,
+			"description": "The Supplier his commission is invoiced to and paid through."},
+		{"fieldname": "a3s_company", "label": "Company", "fieldtype": "Link", "options": "Company",
+			"insert_after": "a3s_supplier", "no_copy": 1, "read_only": 1},
+	],
+	# The dealer's commission on a sale (api/dealers): fixed on the order when it is made, shared
+	# across its invoices, and followed through to the payout (Phase 3).
+	"Sales Order": [
+		{"fieldname": "a3s_commission_amount", "label": "Dealer Commission", "fieldtype": "Currency",
+			"insert_after": "total_commission", "read_only": 1, "no_copy": 1,
+			"description": "The package's commission for this sale, fixed when the order is made."},
+	],
+	"Sales Invoice": [
+		{"fieldname": "a3s_commission_amount", "label": "Dealer Commission", "fieldtype": "Currency",
+			"insert_after": "total_commission", "read_only": 1, "no_copy": 1,
+			"description": "This invoice's share of the order's dealer commission."},
+		{"fieldname": "a3s_commission_status", "label": "Commission Status", "fieldtype": "Select",
+			"options": "\nPending\nAccrued\nReleasable\nReleased\nPaid\nVoid",
+			"insert_after": "a3s_commission_amount", "read_only": 1, "no_copy": 1, "in_standard_filter": 1},
+		{"fieldname": "a3s_commission_pi", "label": "Commission Purchase Invoice", "fieldtype": "Link",
+			"options": "Purchase Invoice", "insert_after": "a3s_commission_status", "read_only": 1, "no_copy": 1},
+		{"fieldname": "a3s_commission_je", "label": "Commission Accrual Entry", "fieldtype": "Link",
+			"options": "Journal Entry", "insert_after": "a3s_commission_pi", "read_only": 1, "no_copy": 1},
+	],
+	"Purchase Invoice Item": [
+		{"fieldname": "a3s_commission_si", "label": "Commission On Sales Invoice", "fieldtype": "Link",
+			"options": "Sales Invoice", "insert_after": "item_code", "read_only": 1, "no_copy": 1},
+	],
 	# Global: offered to every client to copy into its own catalogue (api/catalogue,
 	# Administration > Global Catalogue). Set in the desk by the platform team, on any company's
 	# records; the copies are never Global themselves.

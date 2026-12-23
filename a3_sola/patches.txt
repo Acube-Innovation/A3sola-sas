@@ -418,3 +418,9 @@ a3_sola.patches.v1_3.accept_customer_without_loan
 a3_sola.patches.v1_3.drop_solar_meter_mode
 # "No Feasibility" is a lost lead status: the pipeline card leaves it out.
 a3_sola.patches.v1_3.pipeline_without_no_feasibility
+# A dealer's Sales Partner carries his login, Supplier and company.
+a3_sola.patches.v1_3.dealer_sales_partner
+# The dealer commission on a sale: fixed on the order, shared across its invoices.
+a3_sola.patches.v1_3.dealer_commission_fields
+# The commission release links: accrual entry on the invoice, invoice on the dealer's Purchase Invoice line.
+a3_sola.patches.v1_3.dealer_commission_release
