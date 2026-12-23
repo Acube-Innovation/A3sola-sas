@@ -359,11 +359,12 @@
 				return;
 			}
 			setStatus("Sending to Accounts…");
+			act.disabled = true; // one click, one payment
 			call("payment_tasks.mark_received", { installation: installation, task_code: task,
 				amount: draft.amount, bank: draft.bank, company: draft.company, payment_date: draft.payment_date,
 				mode: draft.mode, reference: draft.reference })
 				.then(function (s) { answer = ""; draft = null; redraw(s); setStatus("Sent to Accounts to confirm.", "ok"); })
-				.catch(function (err) { setStatus(err.message, "error"); });
+				.catch(function (err) { act.disabled = false; setStatus(err.message, "error"); });
 		}
 		if (what === "confirm") {
 			setStatus("Confirming…");

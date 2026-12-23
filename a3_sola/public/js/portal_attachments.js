@@ -237,11 +237,13 @@
 				fillTypes(pick, types, "", "Set document type…");
 				pick.addEventListener("change", function () {
 					if (!pick.value) return;
-					if (!window.confirm("File " + f.file_name + " as " + pick.value + "? It cannot be changed afterwards.")) { pick.value = ""; return; }
-					setStatus("Saving…");
-					call("set_type", form({ file: f.name, document_type: pick.value }))
-						.then(function (data) { paint(got(data), true); setStatus(f.file_name + " is filed as " + pick.value + ".", "ok"); })
-						.catch(function (e) { pick.value = ""; setStatus(e.message, "error"); });
+					window.a3sConfirm({ title: "File as " + pick.value + "?", text: "File " + f.file_name + " as " + pick.value + "? It cannot be changed afterwards.", ok: "File it" }).then(function (yes) {
+						if (!yes) { pick.value = ""; return; }
+						setStatus("Saving…");
+						call("set_type", form({ file: f.name, document_type: pick.value }))
+							.then(function (data) { paint(got(data), true); setStatus(f.file_name + " is filed as " + pick.value + ".", "ok"); })
+							.catch(function (e) { pick.value = ""; setStatus(e.message, "error"); });
+					});
 				});
 				typeCell.appendChild(pick);
 			} else {
@@ -296,11 +298,13 @@
 				x.setAttribute("aria-label", "Remove " + f.file_name);
 				x.appendChild(icon("ic-trash"));
 				x.addEventListener("click", function () {
-					if (!window.confirm("Remove " + f.file_name + " from " + name + "?")) return;
-					setStatus("Removing…");
-					call("remove", form({ file: f.name }))
-						.then(function (data) { paint(got(data), true); setStatus("Removed " + f.file_name + ".", "ok"); })
-						.catch(function (e) { setStatus(e.message, "error"); });
+					window.a3sConfirm({ title: "Remove this file?", text: "Remove " + f.file_name + " from " + name + "?", ok: "Remove", danger: true }).then(function (yes) {
+						if (!yes) return;
+						setStatus("Removing…");
+						call("remove", form({ file: f.name }))
+							.then(function (data) { paint(got(data), true); setStatus("Removed " + f.file_name + ".", "ok"); })
+							.catch(function (e) { setStatus(e.message, "error"); });
+					});
 				});
 				act.appendChild(x);
 			}

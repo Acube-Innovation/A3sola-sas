@@ -132,10 +132,12 @@
 	});
 	document.querySelectorAll("[data-revoke]").forEach(function (button) {
 		button.addEventListener("click", function () {
-			if (!window.confirm("Revoke this invitation? The link stops working immediately.")) return;
-			call("a3_sola.api.invitations.revoke",
-			     { invitation_name: button.getAttribute("data-revoke") },
-			     function () { window.location.reload(); });
+			window.a3sConfirm({ title: "Revoke this invitation?", text: "The link stops working immediately.", ok: "Revoke", danger: true }).then(function (yes) {
+				if (!yes) return;
+				call("a3_sola.api.invitations.revoke",
+				     { invitation_name: button.getAttribute("data-revoke") },
+				     function () { window.location.reload(); });
+			});
 		});
 	});
 })();

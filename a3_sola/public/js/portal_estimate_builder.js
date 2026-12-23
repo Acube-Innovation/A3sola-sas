@@ -1214,8 +1214,8 @@
 	});
 
 	$("de-discard").addEventListener("click", function () {
-		if (!window.confirm("Discard the changes made in this tab?")) return;
-		work(option, [], "Changes discarded.");
+		window.a3sConfirm({ title: "Discard your changes?", text: "Discard the changes made in this tab?", ok: "Discard", danger: true })
+			.then(function (yes) { if (yes) work(option, [], "Changes discarded."); });
 	});
 
 	/* Unsaved changes are only in this page: leaving it asks first. */

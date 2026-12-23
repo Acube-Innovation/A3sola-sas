@@ -200,16 +200,20 @@
 	});
 
 	if (companySel) companySel.addEventListener("change", function () {
-		if (state() !== savedState && !window.confirm("Leave your unsaved changes for " + data.company + "?")) {
-			companySel.value = data.company;
+		if (state() !== savedState) {
+			window.a3sConfirm({ title: "Leave without saving?", text: "Leave your unsaved changes for " + data.company + "?", ok: "Leave" })
+				.then(function (yes) { if (yes) loadCompany(); else companySel.value = data.company; });
 			return;
 		}
+		loadCompany();
+	});
+	function loadCompany() {
 		setStatus("Loading…");
 		fetch(API + "load?company=" + encodeURIComponent(companySel.value), { credentials: "same-origin", headers: { Accept: "application/json" } })
 			.then(function (r) { return r.json().then(function (b) { if (!r.ok) throw errorOf(r, b); return b.message; }); })
 			.then(function (d) { data = d; render(); setStatus(""); if (result) result.hidden = true; })
 			.catch(function (err) { companySel.value = data.company; setStatus(err.message, "error"); });
-	});
+	}
 	window.addEventListener("beforeunload", function (e) {
 		if (state() !== savedState) { e.preventDefault(); e.returnValue = ""; }
 	});

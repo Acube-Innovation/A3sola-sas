@@ -218,16 +218,18 @@
 
 		var delBtn = m.body.querySelector("[data-delete]");
 		if (delBtn) delBtn.addEventListener("click", function () {
-			if (!window.confirm("Delete the roof type " + r.roof_type + "? This cannot be undone.")) return;
-			busy(delBtn, true);
-			call("delete", { name: r.name }).then(function (res) {
-				data = res;
-				render();
-				m.close();
-				setStatus(statusEl, "Deleted " + r.roof_type + ".", "ok");
-			}).catch(function (err) {
-				busy(delBtn, false);
-				setStatus(status, err.message, "error");
+			window.a3sConfirm({ title: "Delete this roof type?", text: "Delete the roof type " + r.roof_type + "? This cannot be undone.", ok: "Delete", danger: true }).then(function (yes) {
+				if (!yes) return;
+				busy(delBtn, true);
+				call("delete", { name: r.name }).then(function (res) {
+					data = res;
+					render();
+					m.close();
+					setStatus(statusEl, "Deleted " + r.roof_type + ".", "ok");
+				}).catch(function (err) {
+					busy(delBtn, false);
+					setStatus(status, err.message, "error");
+				});
 			});
 		});
 

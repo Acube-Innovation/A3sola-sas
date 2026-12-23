@@ -521,12 +521,14 @@
 
 	function submit() {
 		if (!state.name) return;
-		if (!window.confirm("Submit " + state.name + "? A submitted estimate cannot be changed here; your office amends it if needed.")) return;
-		var btn = el("ce-submit"); btn.disabled = true; setMsg("Submitting…");
-		call("submit", { name: state.name }).then(function (s) {
-			setMsg("Submitted.", "success");
-			window.location.assign(s.route || (data.list_route || "/a3solaportal/quotations"));
-		}).catch(function (e) { setMsg(e.message, "error"); btn.disabled = false; });
+		window.a3sConfirm({ title: "Submit " + state.name + "?", text: "A submitted estimate cannot be changed here; your office amends it if needed.", ok: "Submit" }).then(function (yes) {
+			if (!yes) return;
+			var btn = el("ce-submit"); btn.disabled = true; setMsg("Submitting…");
+			call("submit", { name: state.name }).then(function (s) {
+				setMsg("Submitted.", "success");
+				window.location.assign(s.route || (data.list_route || "/a3solaportal/quotations"));
+			}).catch(function (e) { setMsg(e.message, "error"); btn.disabled = false; });
+		});
 	}
 
 	/* ------------------------------------------------------------- tabs */

@@ -248,8 +248,8 @@
 	allBtn.addEventListener("click", function () {
 		var left = (lists[kind] || []).filter(function (r) { return !r.have; }).length;
 		if (!left) return;
-		if (!window.confirm("Import all " + left + " global " + noun(kind, left) + " into your catalogue?")) return;
-		start({ kind: kind, everything: 1 }, allBtn);
+		window.a3sConfirm({ title: "Import all?", text: "Import all " + left + " global " + noun(kind, left) + " into your catalogue?", ok: "Import" })
+			.then(function (yes) { if (yes) start({ kind: kind, everything: 1 }, allBtn); });
 	});
 
 	if (everyBtn) everyBtn.addEventListener("click", function () {
@@ -258,8 +258,8 @@
 			return n ? n + " " + noun(k, n) : "";
 		}).filter(Boolean);
 		if (!left.length) return;
-		if (!window.confirm("Import everything from the global catalogue: " + left.join(", ") + "?")) return;
-		start({ kind: "all", everything: 1 }, everyBtn);
+		window.a3sConfirm({ title: "Import everything?", text: "Import everything from the global catalogue: " + left.join(", ") + "?", ok: "Import everything" })
+			.then(function (yes) { if (yes) start({ kind: "all", everything: 1 }, everyBtn); });
 	});
 
 	select(kind);

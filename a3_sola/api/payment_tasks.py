@@ -41,6 +41,16 @@ def firms(company):
 	return receiving_firms(company)
 
 
+def receivers(inst):
+	"""{receiver: account} for a payment on this job: the firms, plus the dealer himself when he
+	records it. shortcut: his receipts post to the first firm's account until Accounts decide on a
+	dealer ledger; Accounts confirm each payment, seeing who received it."""
+	accounts = dict(firms(inst.company))
+	if accounts and partner_scope.is_partner():
+		accounts[_("{0} (Dealer)").format(_full_name(frappe.session.user))] = next(iter(accounts.values()))
+	return accounts
+
+
 def is_payment_task(code):
 	return code in PAYMENT_TASKS
 
@@ -49,9 +59,30 @@ def can_confirm():
 	return bool(CONFIRMER_ROLES & set(frappe.get_roles()))
 
 
-#: The one payment task a partner may work: the advance, asked for by the lead's owner - a
-#: dealer, when the lead is his (api/payment_followup). Recording money stays with staff.
-PARTNER_PAYMENT_TASKS = ("ADV",)
+def receiver_of(installation, code):
+	"""The user who recorded the phase's latest confirmed payment: who received the money."""
+	rows = frappe.db.sql("""select pay.recorded_by from `tabBilling Plan Payment` pay
+		join `tabSolar Billing Plan` plan on plan.name = pay.parent
+		where plan.solar_installation = %s and plan.docstatus < 2 and pay.phase_code = %s and pay.status = 'Confirmed'
+		order by pay.payment_date desc, pay.idx desc limit 1""", (installation, code))
+	return rows[0][0] if rows else None
+
+
+def may_confirm(code):
+	"""Accounts, or a dealer for the payments on his customers' jobs (the ones he may record)."""
+	return can_confirm() or (code in PARTNER_PAYMENT_TASKS and "dealer" in partner_scope.partner_kinds())
+
+
+#: The payment tasks a partner may record: the advance (asked for by the lead's owner - a dealer,
+#: when the lead is his, api/payment_followup - so only when the task is his), and the payments
+#: after delivery and installation and after the completion documents, on any job he can open.
+PARTNER_PAYMENT_TASKS = ("ADV", "BAL", "PCOM")
+
+
+def partner_may_record(inst, code):
+	from a3_sola.api import task_assignees
+
+	return code in PARTNER_PAYMENT_TASKS and (code != "ADV" or task_assignees.holds(inst, code))
 
 
 def _job(installation, ptype, task_code=None):
@@ -61,11 +92,13 @@ def _job(installation, ptype, task_code=None):
 
 	doc = frappe.get_doc("Solar Installation", installation, for_update=True)
 	if partner_scope.is_partner():
-		if task_code not in PARTNER_PAYMENT_TASKS or not task_assignees.holds(doc, task_code):
+		# Reading where a payment stands, and confirming it, are open to a dealer for the payment tasks he may record.
+		looking = ptype in ("read", "confirm") and task_code in PARTNER_PAYMENT_TASKS
+		if not (looking or partner_may_record(doc, task_code)):
 			partner_scope.refuse_partners(_("Payments"))
 		doc.check_permission("read")
 		return doc
-	doc.check_permission(ptype)
+	doc.check_permission("read" if ptype == "confirm" else ptype)
 	return doc
 
 
@@ -203,7 +236,7 @@ def state(installation, task_code):
 		"remarks": row.remarks or "",
 		# Recording money stays with staff: a dealer may edit his jobs, not mark payments.
 		"can_mark": bool(inst.has_permission("write")) and not partner_scope.is_partner() and row.status not in ("Completed", "Skipped"),
-		"can_confirm": can_confirm() and awaiting(row),
+		"can_confirm": may_confirm(task_code) and awaiting(row),
 		**_phase_payments(inst, task_code),
 		# Asking for it until it comes: the advance only (api/payment_followup).
 		"followup": payment_followup.state(inst, task_code),
@@ -293,8 +326,8 @@ def mark_received(installation, task_code, amount=None, bank=None, company=None,
 		(_("the company that received it"), company)) if not value]
 	if missing:
 		frappe.throw(_("Enter {0}.").format(", ".join(missing)), title=_("Payment Details Needed"))
-	inst = _job(installation, "write")
-	accounts = firms(inst.company)
+	inst = _job(installation, "write", task_code)
+	accounts = receivers(inst)
 	if not accounts:
 		frappe.throw(_("No receiving firms are set up for {0}. Add them, each with its account, under Payment "
 			"Receiving Firms in Solar Company Account Mapping.").format(inst.company), title=_("Firms Not Set Up"))
@@ -339,7 +372,8 @@ def mark_received(installation, task_code, amount=None, bank=None, company=None,
 		inst.add_comment("Comment", _("Advance received: started {0}.").format(", ".join(r.stage_name for r in started)))
 	_notify(inst, accounts, _("{0} of {1} received on {2} - please confirm").format(
 		row.stage_name, fmt_money(amount, currency="INR"), inst.name))
-	return state(installation, task_code)
+	# The task has passed to Accounts, so a dealer no longer holds it to read its state.
+	return {"recorded": 1} if partner_scope.is_partner() else state(installation, task_code)
 
 
 def _awaiting_payments(inst, row, task_code, payment):
@@ -382,10 +416,10 @@ def confirm(installation, task_code, payment=None):
 	full, and otherwise stays open (Partly Paid) for the rest."""
 	from a3_sola.api import billing
 
-	if not can_confirm():
-		frappe.throw(_("Only Accounts can confirm a payment."), frappe.PermissionError)
+	if not may_confirm(task_code):
+		frappe.throw(_("Only Accounts, or the customer's dealer, can confirm a payment."), frappe.PermissionError)
 	# Accounts reads the job; the task's own transition is the engine's to save.
-	inst = _job(installation, "read")
+	inst = _job(installation, "confirm", task_code)
 	row = _row(inst, task_code)
 	plan, waiting = _awaiting_payments(inst, row, task_code, payment)
 	half_was_open = stages.half_paid_open(inst)
@@ -432,12 +466,12 @@ def confirm(installation, task_code, payment=None):
 def send_back(installation, task_code, reason=None, payment=None):
 	"""Accounts has not found the money - the one `payment`, else every payment of the phase
 	waiting: it does not count, it says why, and the task goes back to whoever recorded it."""
-	if not can_confirm():
-		frappe.throw(_("Only Accounts can send a payment back."), frappe.PermissionError)
+	if not may_confirm(task_code):
+		frappe.throw(_("Only Accounts, or the customer's dealer, can send a payment back."), frappe.PermissionError)
 	reason = (reason or "").strip()
 	if not reason:
 		frappe.throw(_("Say why the payment is not confirmed."))
-	inst = _job(installation, "read")
+	inst = _job(installation, "confirm", task_code)
 	row = _row(inst, task_code)
 	plan, waiting = _awaiting_payments(inst, row, task_code, payment)
 	for p in waiting:

@@ -497,9 +497,10 @@
 		});
 		var include = tr.querySelector("[data-include]");
 		include.addEventListener("change", function () {
-			if (!include.checked && tr.dataset.locked
-					&& !window.confirm("This option is saved as its own estimate. Leave it out of this one? That estimate is kept.")) {
-				include.checked = true;
+			if (!include.checked && tr.dataset.locked) {
+				window.a3sConfirm({ title: "Leave this option out?", text: "This option is saved as its own estimate. Leave it out of this one? That estimate is kept.", ok: "Leave it out" })
+					.then(function (yes) { if (!yes) include.checked = true; markIncluded(); });
+				return;
 			}
 			markIncluded();
 		});
@@ -508,10 +509,10 @@
 				setStatus("Keep at least one option.", "error");
 				return;
 			}
-			if (tr.dataset.locked && !window.confirm("This option is saved as its own estimate. Remove it from here? That estimate is kept.")) return;
-			tr.remove();
-			renumber();
-			setStatus("");
+			function drop() { tr.remove(); renumber(); setStatus(""); }
+			if (!tr.dataset.locked) return drop();
+			window.a3sConfirm({ title: "Remove this option?", text: "This option is saved as its own estimate. Remove it from here? That estimate is kept.", ok: "Remove", danger: true })
+				.then(function (yes) { if (yes) drop(); });
 		});
 	}
 

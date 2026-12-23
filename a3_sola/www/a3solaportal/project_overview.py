@@ -364,7 +364,9 @@ def _task(row, installation=None):
 		"due": format_date(row.due_date, "dd MMM") if row.due_date and open_ else "",
 		"completed": format_date(row.actual_completion_date, "dd MMM") if row.status == "Completed" and row.actual_completion_date else "",
 		# Who actually completed it - an admin may complete a task assigned to someone else.
-		"completed_by": _full_name(row.completed_by) if row.status == "Completed" and row.completed_by else "",
+		# A payment task shows who received the money (a dealer, say), not the Accounts user who confirmed it.
+		"completed_by": _full_name((payment_tasks.is_payment_task(row.stage_code) and payment_tasks.receiver_of(installation, row.stage_code)) or row.completed_by)
+			if row.status == "Completed" and row.completed_by else "",
 		"overdue": bool(row.is_sla_breached),
 		"document": row.task_document or "",
 		"document_route": _route(row.task_doctype, row.task_document) if row.task_document else "",

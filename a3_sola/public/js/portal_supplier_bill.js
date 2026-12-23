@@ -613,8 +613,15 @@
 			}
 		}
 		var b = draft.bill;
-		if (calc && b.total && Math.abs(calc.rounded_total - num(b.total)) > 1 && !window.confirm("ERPNext works it out to " +
-			money.format(calc.rounded_total) + ", not the bill's " + money.format(num(b.total)) + ". Enter it anyway?")) return;
+		if (calc && b.total && Math.abs(calc.rounded_total - num(b.total)) > 1 && !draft.total_confirmed) {
+			window.a3sConfirm({ title: "The total differs", ok: "Enter it anyway", text: "ERPNext works it out to " +
+				money.format(calc.rounded_total) + ", not the bill's " + money.format(num(b.total)) + ". Enter it anyway?" }).then(function (yes) {
+				if (!yes) return;
+				draft.total_confirmed = true;
+				create();
+			});
+			return;
+		}
 		busy = true;
 		setStatus("Entering the bill\u2026");
 		var form = new FormData();
@@ -738,9 +745,14 @@
 				if (rm) {
 					readBanks();
 					var b = banks[+rm.dataset.bankRemove];
-					if (b.name && !window.confirm("Remove " + (b.bank_name || "this account") + " " + (b.account_no || "") + " from the supplier? Past payments keep it.")) return;
-					if (b.name) b.remove = 1; else banks.splice(+rm.dataset.bankRemove, 1);
-					drawBanks();
+					var removeBank = function () {
+						if (b.name) b.remove = 1; else banks.splice(+rm.dataset.bankRemove, 1);
+						drawBanks();
+					};
+					if (!b.name) removeBank();
+					else window.a3sConfirm({ title: "Remove this bank account?", ok: "Remove", danger: true,
+						text: "Remove " + (b.bank_name || "this account") + " " + (b.account_no || "") + " from the supplier? Past payments keep it." })
+						.then(function (yes) { if (yes) removeBank(); });
 				}
 				var df = e.target.closest("[data-bank-default]");
 				if (df) { readBanks(); banks.forEach(function (b, i) { b.is_default = i === +df.dataset.bankDefault ? 1 : 0; }); }
@@ -828,13 +840,16 @@
 		if (e.target.closest("[data-skip-bank]") && draft) { draft.new_bank_dismissed = true; paint(); return; }
 		if (e.target.closest("[data-add-bank]") && draft && !busy) {
 			var nb = draft.new_bank_account;
-			if (!window.confirm("Add " + nb.bank_name + " A/c " + nb.account_no + (nb.ifsc ? " (IFSC " + nb.ifsc + ")" : "") + " to " +
-				(draft.supplier.supplier_name || draft.supplier.name) + "? It stays the same supplier, with one more account.")) return;
-			busy = true;
-			call("add_bank_account", { installation: installation, supplier: draft.supplier.name, details: JSON.stringify(nb) }).then(function () {
-				draft.new_bank_account = null;
-				return refreshState().then(function () { paint(); setStatus(nb.bank_name + " A/c " + nb.account_no + " is added to " + (draft.supplier.supplier_name || draft.supplier.name) + ".", "ok"); });
-			}).catch(function (err) { setStatus(err.message, "error"); }).then(function () { busy = false; });
+			window.a3sConfirm({ title: "Add this bank account?", ok: "Add account",
+				text: "Add " + nb.bank_name + " A/c " + nb.account_no + (nb.ifsc ? " (IFSC " + nb.ifsc + ")" : "") + " to " +
+				(draft.supplier.supplier_name || draft.supplier.name) + "? It stays the same supplier, with one more account." }).then(function (yes) {
+				if (!yes || busy) return;
+				busy = true;
+				call("add_bank_account", { installation: installation, supplier: draft.supplier.name, details: JSON.stringify(nb) }).then(function () {
+					draft.new_bank_account = null;
+					return refreshState().then(function () { paint(); setStatus(nb.bank_name + " A/c " + nb.account_no + " is added to " + (draft.supplier.supplier_name || draft.supplier.name) + ".", "ok"); });
+				}).catch(function (err) { setStatus(err.message, "error"); }).then(function () { busy = false; });
+			});
 			return;
 		}
 		var es = e.target.closest("[data-edit-supplier]");

@@ -17,7 +17,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, getdate, today
 
-from a3_sola.api import gst
+from a3_sola.api import gst, partner_scope
 from a3_sola.api.settings import get_value
 
 FORBIDDEN_WORD = "subsidy"
@@ -373,6 +373,8 @@ def schedule(inst):
 		row = stages.get(code)
 		if status and status != "Paid" and row and row.status not in ("Completed", "Skipped"):
 			open_phases.append({"code": code, "name": row.stage_name, "pending": pending, "pending_text": money(pending)})
+	if partner_scope.is_partner():
+		open_phases = [p for p in open_phases if payment_tasks.partner_may_record(inst, p["code"])]
 	contract = flt(plan.gross_contract_value)
 	awaiting = sum(flt(p.amount) for p in plan.get("payments") or [] if p.status == "Awaiting Confirmation")
 	return {
@@ -381,9 +383,9 @@ def schedule(inst):
 		"pending_text": money(plan.total_pending), "awaiting_text": money(awaiting) if awaiting else "",
 		"percent_paid": round(flt(plan.total_received) * 100 / contract) if contract else 0,
 		"milestones": milestones, "payments": payments, "phases": open_phases,
-		"can_record": bool(inst.has_permission("write")) and bool(open_phases),
-		"can_confirm": payment_tasks.can_confirm(),
-		"firms": list(payment_tasks.firms(inst.company)), "modes": list(PAYMENT_MODES),
+		"can_record": bool(partner_scope.is_partner() or inst.has_permission("write")) and bool(open_phases),  # a partner's phases are already cut to the ones he may record
+		"can_confirm": payment_tasks.may_confirm("BAL"),  # a dealer too, for his customers (the three payment tasks alike)
+		"firms": list(payment_tasks.receivers(inst)), "modes": list(PAYMENT_MODES),
 	}
 
 

@@ -190,8 +190,10 @@
 	body.addEventListener("click", function (e) {
 		if (e.target.closest("[data-save]")) save();
 		else if (e.target.closest("[data-fetch]")) {
-			if (dirty && !window.confirm("Save what is typed here first? Fetching saves the register.")) return;
-			run("fetch_from_bills", { installation: installation }, "Serial numbers fetched from the supplier invoice.");
+			var fetchNow = function () { run("fetch_from_bills", { installation: installation }, "Serial numbers fetched from the supplier invoice."); };
+			if (!dirty) return fetchNow();
+			window.a3sConfirm({ title: "Fetch and save?", text: "Save what is typed here first? Fetching saves the register.", ok: "Fetch and save" })
+				.then(function (yes) { if (yes) fetchNow(); });
 		} else if (e.target.closest("[data-done]")) {
 			if (dirty) { setStatus("Save the serial numbers first.", "error"); return; }
 			window.a3sTaskFields({ installation: installation, task_code: root.dataset.task }).then(function (go) {

@@ -114,6 +114,7 @@ DOC_EVENTS = {
 		"validate": ["a3_sola.overrides.sales_order.validate_delivery_dates", "a3_sola.overrides.sales_order.no_gst_on_solar_orders",
 			"a3_sola.api.dealers.snapshot_order"],
 		"on_submit": ["a3_sola.overrides.sales_order.on_submit"],
+		"before_update_after_submit": ["a3_sola.api.dealers.snapshot_order"],
 	},
 	# A KYC file added after the job opened still reaches the job's register.
 	"Solar Consumer": {"before_insert": ["a3_sola.api.partner_scope.stamp_dealer"],

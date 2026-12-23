@@ -51,11 +51,10 @@
 
 	/* Another page: opened in place, after asking if this one has changes not saved. */
 	picker.addEventListener("change", function () {
-		if (dirty() && !window.confirm("This page has changes not saved. Leave them?")) {
-			picker.value = set.dataset.key;
-			return;
-		}
-		window.location.search = "?page=" + encodeURIComponent(picker.value);
+		function go() { window.location.search = "?page=" + encodeURIComponent(picker.value); }
+		if (!dirty()) return go();
+		window.a3sConfirm({ title: "Leave without saving?", text: "This page has changes not saved. Leave them?", ok: "Leave" })
+			.then(function (yes) { if (yes) go(); else picker.value = set.dataset.key; });
 	});
 
 	save.addEventListener("click", function () {
