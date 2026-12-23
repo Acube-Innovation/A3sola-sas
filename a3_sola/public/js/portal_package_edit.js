@@ -1189,7 +1189,12 @@
 	function uploadSheet(table) {
 		var spec = pkg.tables[table];
 		var own = spec.rows.filter(isOwn).length;
-		if (own && !window.confirm("The sheet's rows replace the " + own + " rows typed into the " + spec.label + ". Go on?")) return;
+		if (!own) return chooseSheet(table, spec);
+		window.a3sConfirm({ title: "Replace the typed rows?", text: "The sheet's rows replace the " + own + " rows typed into the " + spec.label + ". Go on?", ok: "Go on" })
+			.then(function (yes) { if (yes) chooseSheet(table, spec); });
+	}
+
+	function chooseSheet(table, spec) {
 		var picker = document.createElement("input");
 		picker.type = "file";
 		picker.accept = ".xlsx,.csv";

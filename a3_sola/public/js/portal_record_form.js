@@ -139,11 +139,17 @@
 		var bad = Array.prototype.filter.call(form.querySelectorAll("[data-no-weekend]"), function (input) { return !checkWeekend(input); });
 		if (bad.length) { bad[0].focus(); return; }
 		var saturday = Array.prototype.filter.call(form.querySelectorAll("[data-no-weekend]"), function (input) { return dayOf(input) === 6; });
-		if (saturday.length && !window.confirm("The delivery date " + saturday[0].value.split("-").reverse().join("-") +
-			" is a Saturday. Deliveries are usually on weekdays.\n\nDeliver on this Saturday anyway?")) {
-			saturday[0].focus();
+		if (saturday.length && !form.dataset.saturdayOk) {
+			window.a3sConfirm({ title: "Deliver on a Saturday?", ok: "Deliver on Saturday",
+				text: "The delivery date " + saturday[0].value.split("-").reverse().join("-") + " is a Saturday. Deliveries are usually on weekdays." })
+				.then(function (yes) {
+					if (!yes) { saturday[0].focus(); return; }
+					form.dataset.saturdayOk = "1";
+					form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true }));
+				});
 			return;
 		}
+		delete form.dataset.saturdayOk;
 		busy(true);
 		setStatus("Creating…");
 

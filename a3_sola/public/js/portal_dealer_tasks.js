@@ -69,16 +69,20 @@
 	}
 
 	if (dealer) dealer.addEventListener("change", function () {
-		if (state() !== saved && !window.confirm("Leave without saving your changes?")) { dealer.value = dealer.dataset.was || ""; return; }
-		window.location.assign(window.location.pathname + (dealer.value ? "?dealer=" + encodeURIComponent(dealer.value) : ""));
+		function go() { window.location.assign(window.location.pathname + (dealer.value ? "?dealer=" + encodeURIComponent(dealer.value) : "")); }
+		if (state() === saved) return go();
+		window.a3sConfirm({ title: "Leave without saving?", text: "Your changes to these settings are not saved.", ok: "Leave" })
+			.then(function (yes) { if (yes) go(); else dealer.value = dealer.dataset.was || ""; });
 	});
 	if (dealer) dealer.dataset.was = dealer.value;
 
 	if (reset) reset.addEventListener("click", function () {
-		if (!window.confirm("Drop this dealer's own settings? They follow the company default again.")) return;
-		var form = new FormData();
-		form.append("dealer", reset.dataset.dealer);
-		post("reset", form).then(function () { window.location.reload(); }).catch(function (err) { setStatus(err.message, "error"); });
+		window.a3sConfirm({ title: "Drop this dealer's settings?", text: "Drop this dealer's own settings? They follow the company default again.", ok: "Drop them", danger: true }).then(function (yes) {
+			if (!yes) return;
+			var form = new FormData();
+			form.append("dealer", reset.dataset.dealer);
+			post("reset", form).then(function () { window.location.reload(); }).catch(function (err) { setStatus(err.message, "error"); });
+		});
 	});
 
 	save.addEventListener("click", function () {

@@ -5840,3 +5840,9 @@ html:fullscreen .a3s-aid__tour { max-width: 84rem; }
 .a3s-expiring__days { font-weight: 700; color: #93370d; }
 .a3s-expiring__days.is-urgent { color: #b42318; }
 .a3s-expiring .a3s-table-wrap { overflow-x: auto; }
+
+/* ---- the portal's confirmation (js/portal_confirm.js) ---- */
+.a3s-confirm { width: min(26rem, 100%); }
+.a3s-confirm__text { margin: 0 0 1.25rem; color: var(--color-text-muted, #5b6472); line-height: 1.5; white-space: pre-line; }
+.a3s-btn--danger { background: #d92d20; border-color: #d92d20; color: #fff; }
+.a3s-btn--danger:hover { background: #b42318; border-color: #b42318; }

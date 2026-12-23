@@ -260,13 +260,15 @@
 	}
 
 	function removeSheet(sh) {
-		if (!window.confirm("Remove " + sh.title + " from the saved lead sheets? The sheet itself is not changed.")) return;
-		say("Removing…");
-		post("remove_sheet", { sheet: sh.id }).then(function (list) {
-			sheets = list || [];
-			showSheets();
-			say("Removed " + sh.title + ".");
-		}).catch(function (e) { say(e.message, "error"); });
+		window.a3sConfirm({ title: "Remove this sheet?", text: "Remove " + sh.title + " from the saved lead sheets? The sheet itself is not changed.", ok: "Remove", danger: true }).then(function (yes) {
+			if (!yes) return;
+			say("Removing…");
+			post("remove_sheet", { sheet: sh.id }).then(function (list) {
+				sheets = list || [];
+				showSheets();
+				say("Removed " + sh.title + ".");
+			}).catch(function (e) { say(e.message, "error"); });
+		});
 	}
 
 	/* 3. The import, a batch at a time. */

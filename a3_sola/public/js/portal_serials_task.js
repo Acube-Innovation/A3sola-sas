@@ -151,9 +151,11 @@
 			run("serials_task.send_email", { recipients: v.recipients || "", subject: v.subject || "", message: v.message || "",
 				letterhead: v.letterhead }, "Sending…", "Sent. The task is complete.");
 		} else if (act.dataset.act === "done") {
-			if (!window.confirm("Mark the task complete? Do this once the data has reached the contractor.")) return;
-			window.a3sTaskFields({ installation: installation, task_code: root.dataset.task }).then(function (go) {
-				if (go) run("serials_task.mark_complete", {}, "Completing…", "The task is complete.");
+			window.a3sConfirm({ title: "Mark the task complete?", text: "Do this once the data has reached the contractor.", ok: "Mark complete" }).then(function (yes) {
+				if (!yes) return;
+				window.a3sTaskFields({ installation: installation, task_code: root.dataset.task }).then(function (go) {
+					if (go) run("serials_task.mark_complete", {}, "Completing…", "The task is complete.");
+				});
 			});
 		}
 	});

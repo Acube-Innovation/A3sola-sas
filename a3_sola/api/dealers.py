@@ -182,7 +182,16 @@ def snapshot_order(doc, method=None):
 	package edited later does not change a sold deal."""
 	from a3_sola.api import dealer_commission
 
-	if not doc.get("sales_partner") or flt(doc.get("a3s_commission_amount")):
+	if not doc.get("sales_partner"):
+		return
+	if flt(doc.get("a3s_commission_amount")):
+		before = doc.get_doc_before_save()
+		if before and flt(before.get("a3s_commission_amount")) != flt(doc.a3s_commission_amount) and not can_release():
+			frappe.throw(_("Only an Accounts Manager can change the dealer commission."), title=_("Commission"))
+		if doc.docstatus == 1:  # total_commission is not editable after submit
+			doc.db_set("total_commission", doc.a3s_commission_amount, update_modified=False)
+		else:
+			doc.total_commission = doc.a3s_commission_amount
 		return
 	quotes = {i.prevdoc_docname for i in doc.get("items") or [] if i.get("prevdoc_docname")}
 	amount = sum(dealer_commission.quoted_amount(frappe.get_doc("Quotation", q)) for q in quotes if frappe.db.exists("Quotation", q))

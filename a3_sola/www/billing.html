@@ -119,9 +119,8 @@
 (function () {
 	document.querySelectorAll(".a3s-cancel-mandate").forEach(function (button) {
 		button.addEventListener("click", function () {
-			if (!window.confirm("Cancel automatic payment? We will send you a link before each renewal instead.")) {
-				return;
-			}
+			window.a3sConfirm({ title: "Cancel automatic payment?", text: "We will send you a link before each renewal instead.", ok: "Yes, cancel it", danger: true }).then(function (yes) {
+			if (!yes) return;
 			var status = button.closest(".a3s-card").querySelector(".a3s-form__status");
 			button.disabled = true;
 			frappe.call({
@@ -135,6 +134,7 @@
 				button.disabled = false;
 				status.className = "a3s-form__status is-error";
 				status.textContent = (err && err.message) || "We could not cancel that. Please contact us.";
+			});
 			});
 		});
 	});

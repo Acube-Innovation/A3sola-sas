@@ -182,8 +182,9 @@ PLATFORM_CUSTOM_FIELDS = {
 	# across its invoices, and followed through to the payout (Phase 3).
 	"Sales Order": [
 		{"fieldname": "a3s_commission_amount", "label": "Dealer Commission", "fieldtype": "Currency",
-			"insert_after": "total_commission", "read_only": 1, "no_copy": 1,
-			"description": "The package's commission for this sale, fixed when the order is made."},
+			"insert_after": "total_commission", "read_only": 0, "allow_on_submit": 1, "no_copy": 1,
+			"description": "The package's commission for this sale, fixed when the order is made. Accounts Managers can edit it, "
+				"e.g. when the package has no commission rule; invoices already raised keep their share."},
 	],
 	"Sales Invoice": [
 		{"fieldname": "a3s_commission_amount", "label": "Dealer Commission", "fieldtype": "Currency",

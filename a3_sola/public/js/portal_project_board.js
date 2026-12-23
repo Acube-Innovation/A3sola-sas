@@ -420,10 +420,14 @@
 			dirty = false;
 			saveBtn.disabled = true;
 		}
-		function close() {
-			if (dirty && !window.confirm("Leave without saving your changes?")) return;
+		function shut() {
 			back.remove();
 			document.removeEventListener("keydown", onKey);
+		}
+		function close() {
+			if (!dirty) return shut();
+			window.a3sConfirm({ title: "Leave without saving?", text: "Your changes to this document are not saved.", ok: "Leave" })
+				.then(function (yes) { if (yes) shut(); });
 		}
 		function onKey(e) { if (e.key === "Escape") close(); }
 		document.addEventListener("keydown", onKey);
@@ -452,11 +456,13 @@
 				.catch(function (e) { saveBtn.disabled = false; say(e.message, "error"); });
 		});
 		resetBtn.addEventListener("click", function () {
-			if (!window.confirm("Throw away the edits to " + name + " and print it as generated from the project again?")) return;
+			window.a3sConfirm({ title: "Throw away your edits?", text: "Throw away the edits to " + name + " and print it as generated from the project again?", ok: "Throw away", danger: true }).then(function (yes) {
+			if (!yes) return;
 			resetBtn.disabled = true; say("Resetting…");
 			call("a3_sola.api.document_editor.reset", { installation: installation, code: code })
 				.then(function (d) { resetBtn.disabled = false; show(d); say("Reset. It prints as generated again.", "success"); refreshPanel(); })
 				.catch(function (e) { resetBtn.disabled = false; say(e.message, "error"); });
+			});
 		});
 		call("a3_sola.api.document_editor.load", { installation: installation, code: code })
 			.then(show)
@@ -606,11 +612,13 @@
 			var to = event.target.closest("[data-upload-to]");
 			var drop = event.target.closest("[data-remove]");
 			if (drop) {
-				if (!window.confirm("Remove the uploaded " + drop.dataset.removeName + "?")) return;
-				m.status("Removing…");
-				call("a3_sola.api.portal_tasks.remove", { installation: installation, task_code: task.code, row: drop.dataset.remove })
-					.then(function (fresh) { renderDocuments(m, task, fresh); m.status("Removed.", "success"); })
-					.catch(function (e) { m.status(e.message, "error"); });
+				window.a3sConfirm({ title: "Remove this file?", text: "Remove the uploaded " + drop.dataset.removeName + "?", ok: "Remove", danger: true }).then(function (yes) {
+					if (!yes) return;
+					m.status("Removing…");
+					call("a3_sola.api.portal_tasks.remove", { installation: installation, task_code: task.code, row: drop.dataset.remove })
+						.then(function (fresh) { renderDocuments(m, task, fresh); m.status("Removed.", "success"); })
+						.catch(function (e) { m.status(e.message, "error"); });
+				});
 				return;
 			}
 			if (one) { pending = { row: one.dataset.upload }; picker.click(); }
@@ -758,7 +766,7 @@
 			var ok = event.target.closest("[data-pay-confirm]");
 			var back = event.target.closest("[data-pay-sendback]");
 			if (record) recordPayment();
-			if (ok) confirmPayment(ok.dataset.phase, ok.dataset.payConfirm);
+			if (ok) confirmPayment(ok.dataset.phase, ok.dataset.payConfirm, ok.dataset.amount);
 			if (back) sendBackPayment(back.dataset.phase, back.dataset.paySendback, back.dataset.amount);
 		});
 	}
@@ -807,18 +815,37 @@
 			data.append("task_code", form.elements.phase.value);
 			["amount", "payment_date", "mode", "reference", "bank", "company"].forEach(function (k) { data.append(k, form.elements[k].value); });
 			if (form.elements.file.files.length) data.append("file", form.elements.file.files[0]);
+			var go = form.querySelector("button[type=submit]");
+			if (go.disabled) return;
+			go.disabled = true; // one click, one payment
 			m.status("Recording…");
 			call("a3_sola.api.payment_tasks.mark_received", null, data)
 				.then(function () { window.location.reload(); })
-				.catch(function (e) { m.status(e.message, "error"); });
+				.catch(function (e) { go.disabled = false; m.status(e.message, "error"); });
 		});
 	}
 
-	function confirmPayment(phase, row) {
-		if (!window.confirm("Confirm this payment has been received?")) return;
-		call("a3_sola.api.payment_tasks.confirm", { installation: installation, task_code: phase, payment: row })
-			.then(function () { window.location.reload(); })
-			.catch(function (e) { window.alert(e.message); });
+	/* The portal's own confirmation, in place of the browser's: a title, what it does, and
+	   one button that waits for `run` (a promise) and shows its error in the panel. */
+	function askConfirm(title, text, label, run) {
+		var m = modal(title, text);
+		m.body.innerHTML = '<div class="a3s-form__actions"><button type="button" class="a3s-btn a3s-btn--primary" data-ok>' + esc(label) + "</button>" +
+			'<button type="button" class="a3s-btn a3s-btn--ghost" data-close>Cancel</button></div>';
+		var go = m.body.querySelector("[data-ok]");
+		go.focus();
+		go.addEventListener("click", function () {
+			go.disabled = true;
+			m.status("Working…");
+			run().catch(function (e) { go.disabled = false; m.status(e.message, "error"); });
+		});
+	}
+
+	function confirmPayment(phase, row, amount) {
+		askConfirm("Confirm " + (amount || "this payment") + " received?", "Confirm only once the money is in the bank. It then counts on the payment schedule.",
+			"Confirm payment", function () {
+				return call("a3_sola.api.payment_tasks.confirm", { installation: installation, task_code: phase, payment: row })
+					.then(function () { window.location.reload(); });
+			});
 	}
 
 	function sendBackPayment(phase, row, amount) {
