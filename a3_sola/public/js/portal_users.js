@@ -160,6 +160,7 @@
 			: "They will get a link to set their own password. Someone who already has a login in another company is added to this one instead, with their own login.", true);
 		var own = editing && u.shared ? " disabled" : "";
 		var con = u.contractor || null;
+		var dl = u.dealer || {};
 		m.body.innerHTML =
 			'<form class="a3s-modal__form" novalidate>' +
 			'<fieldset class="a3s-users__types"><legend class="a3s-users__legend">Kind of user</legend>' +
@@ -184,6 +185,20 @@
 			'<div class="a3s-field" data-for="Contractor" data-new-con><label for="u-con-name">Contractor name</label><input id="u-con-name" name="contractor_name" placeholder="Firm or person"></div>' +
 			'<div class="a3s-field" data-for="Contractor" data-new-con><label for="u-con-type">Contractor type</label><select id="u-con-type" name="contractor_type">' +
 			choices.contractor_types.map(function (t) { return "<option>" + t + "</option>"; }).join("") + "</select></div>" +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-company_name">Business name</label><input id="d-company_name" name="d_company_name" type="text" value="' + esc(dl.company_name) + '"><p class="a3s-field__hint">Shop or firm, if he has one</p></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-phone">Business phone</label><input id="d-phone" name="d_phone" type="tel" value="' + esc(dl.phone) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-address_line1">Address</label><input id="d-address_line1" name="d_address_line1" type="text" value="' + esc(dl.address_line1) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-city">City</label><input id="d-city" name="d_city" type="text" value="' + esc(dl.city) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-state">State</label><input id="d-state" name="d_state" type="text" value="' + esc(dl.state) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-pincode">PIN code</label><input id="d-pincode" name="d_pincode" type="text" value="' + esc(dl.pincode) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-pan">PAN</label><input id="d-pan" name="d_pan" type="text" value="' + esc(dl.pan) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-gstin">GSTIN</label><input id="d-gstin" name="d_gstin" type="text" value="' + esc(dl.gstin) + '"><p class="a3s-field__hint">If registered</p></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-bank_name">Bank</label><input id="d-bank_name" name="d_bank_name" type="text" value="' + esc(dl.bank_name) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-account_holder">Account holder</label><input id="d-account_holder" name="d_account_holder" type="text" value="' + esc(dl.account_holder) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-account_no">Account number</label><input id="d-account_no" name="d_account_no" type="text" value="' + esc(dl.account_no) + '"></div>' +
+			'<div class="a3s-field" data-for="Dealer"><label for="d-ifsc">IFSC</label><input id="d-ifsc" name="d_ifsc" type="text" value="' + esc(dl.ifsc) + '"></div>' +
+			'<div class="a3s-field a3s-field--wide" data-for="Dealer"><label for="d-logo">Logo</label><input id="d-logo" type="file" accept="image/png,image/jpeg" data-logo-file>' +
+			'<input type="hidden" name="d_logo" value="' + esc(dl.logo) + '"><p class="a3s-field__hint" data-logo-status>' + (dl.logo ? "Logo saved. Choose a file to replace it." : "PNG or JPEG, up to 2MB.") + '</p></div>' +
 			'<div class="a3s-field" data-for="Admin Employee"><label for="u-desig">Designation <span class="a3s-req">*</span></label><select id="u-desig" name="designation" required>' +
 			'<option value="">Choose…</option>' + choices.designations.map(function (d) { return "<option" + (u.designation === d ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("") +
 			'</select><p class="a3s-field__hint">Their job: Project Engineer, Sales Coordinator, Accountant. Tasks for that position go to them.</p></div>' +
@@ -212,6 +227,7 @@
 			form.querySelectorAll("[data-new-con]").forEach(function (el) { el.hidden = !newCon; });
 		}
 		form.addEventListener("change", sync);
+		form.querySelector("[data-logo-file]").addEventListener("change", function () { uploadLogo(form); });
 		sync();
 		form.addEventListener("submit", function (e) {
 			e.preventDefault();
@@ -221,7 +237,8 @@
 				new_contractor: { contractor_name: form.contractor_name.value, contractor_type: form.contractor_type.value },
 				enabled: editing ? (form.enabled.checked ? 1 : 0) : 1,
 				designation: form.designation.value, department: form.department.value, gender: form.gender.value,
-				date_of_birth: form.date_of_birth.value, date_of_joining: form.date_of_joining.value };
+				date_of_birth: form.date_of_birth.value, date_of_joining: form.date_of_joining.value, dealer: {} };
+			DEALER_FIELDS.forEach(function (k) { data.dealer[k] = form["d_" + k].value; });
 			var btn = form.querySelector('[type="submit"]');
 			busy(btn, true); m.status("");
 			call("save_user", { data: data, name: editing ? u.name : null }).then(function (r) {
@@ -232,6 +249,23 @@
 				});
 			}).catch(function (err) { m.status(err.message, "error"); busy(btn, false); });
 		});
+	}
+
+	var DEALER_FIELDS = ["company_name", "phone", "address_line1", "city", "state", "pincode", "pan", "gstin", "logo",
+		"bank_name", "account_holder", "account_no", "ifsc"];
+	function uploadLogo(form) {
+		var picker = form.querySelector("[data-logo-file]"), note = form.querySelector("[data-logo-status]"), chosen = picker.files && picker.files[0];
+		if (!chosen) return;
+		var body = new FormData();
+		body.append("file", chosen);
+		note.textContent = "Uploading…";
+		fetch("/api/method/a3_sola.api.dealers.upload_logo", { method: "POST", credentials: "same-origin",
+			headers: { "X-Frappe-CSRF-Token": csrf, "Accept": "application/json" }, body: body })
+			.then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) {
+				if (!r.ok || !b.message) throw new Error((b._server_messages && JSON.parse(JSON.parse(b._server_messages)[0]).message) || "The upload did not go through.");
+				return b.message; }); })
+			.then(function (f) { form.d_logo.value = f.file_url; note.textContent = "Logo uploaded. Save to keep it."; })
+			.catch(function (err) { note.textContent = err.message; });
 	}
 
 	/* The welcome: sign-in address, login and a set-password link - by WhatsApp, e-mail or copied. */

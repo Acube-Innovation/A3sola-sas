@@ -1,0 +1,25 @@
+<style>
+	body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #2a3342; }
+	h1 { font-size: 20px; margin: 0 0 2px; } .muted { color: #6b7383; }
+	table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+	th, td { border: 1px solid #dde2ea; padding: 6px 8px; text-align: left; } th { background: #f7f9fc; }
+	td.r, th.r { text-align: right; } .tot td { font-weight: bold; }
+	.bar { height: 5px; background: #f7941e; margin-bottom: 14px; }
+</style>
+<div class="bar"></div>
+<h1>Commission Statement &ndash; {{ f.title }}</h1>
+<div class="muted">{{ f.dealer }} &middot; {{ f.company }} &middot; Printed {{ f.printed }}</div>
+<table>
+	<tr><th>Customer</th><th>Invoice</th><th>Date</th><th class="r">Commission</th><th>Status</th></tr>
+	{%- for r in f.rows %}
+	<tr><td>{{ r.customer }}</td><td>{{ r.invoice or r.order or "" }}</td><td>{{ r.date_text }}</td><td class="r">{{ r.amount_text }}</td><td>{{ r.label }}</td></tr>
+	{%- else %}
+	<tr><td colspan="5" class="muted">No sales this month.</td></tr>
+	{%- endfor %}
+</table>
+<table style="width: 55%;">
+	{%- for label, value in f.totals %}
+	<tr{% if loop.last %} class="tot"{% endif %}><td>{{ label }}</td><td class="r">{{ value }}</td></tr>
+	{%- endfor %}
+</table>
+<p class="muted">Commission is earned when the invoice is raised and paid after the customer has paid it. TDS, where it applies, is deducted when you are paid.</p>

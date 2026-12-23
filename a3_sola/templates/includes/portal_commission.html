@@ -1,0 +1,18 @@
+{#- A dealer's sale in its page head: the commission and where it stands; Accounts releases it once the
+    customer has paid. Context: commission {status, amount, pi, pi_route, can_release, ready, invoice}. -#}
+{%- if commission %}
+<div class="a3s-commission" data-commission data-invoice="{{ commission.invoice | e }}">
+	<div class="a3s-commission__info">
+		<span class="a3s-badge a3s-badge--open">Commission {{ frappe.utils.fmt_money(commission.amount, precision=0, currency="INR") }} &middot; {{ commission.status }}</span>
+		{%- if commission.pi_route %}<a class="a3s-commission__link" href="{{ commission.pi_route | e }}" title="Commission invoice">{{ commission.pi | e }}</a>{% endif %}
+	</div>
+	{%- if commission.can_release %}
+	<button type="button" class="a3s-btn a3s-btn--primary" data-release{% if not commission.ready %} disabled title="Available once the customer has paid this invoice in full"{% endif %}><span>Release commission</span></button>
+	{%- endif %}
+	{%- if commission.pay %}
+	<button type="button" class="a3s-btn a3s-btn--secondary" data-pay data-label="{{ commission.pay.label | e }}" data-amount="{{ frappe.utils.fmt_money(commission.pay.amount, currency='INR') }}"><svg class="a3s-ic" aria-hidden="true"><use href="#ic-check"></use></svg><span>{{ commission.pay.label }}</span></button>
+	{%- endif %}
+	<span class="a3s-field__hint a3s-commission__note" data-commission-status role="status"></span>
+</div>
+<script src="/assets/a3_sola/js/portal_commission.js?v={{ a3s_asset_version('js/portal_commission.js') }}"></script>
+{%- endif %}

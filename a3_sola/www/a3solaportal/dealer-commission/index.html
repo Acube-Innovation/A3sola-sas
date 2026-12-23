@@ -1,0 +1,59 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- A dealer's own sales and commission (api/dealer_portal): what is expected, earned and paid. -#}
+<div class="a3s-main__head">
+	<h2 class="a3s-main__title">My Commission</h2>
+	<p class="a3s-main__sub">Your sales, and where the commission on each one stands. A commission is earned when the invoice is raised and paid out after the customer has paid it.</p>
+</div>
+
+<section class="a3s-dash-stats a3s-dash-stats--four" aria-label="Summary">
+	{%- for label, value, note, ic, tone in (
+		("Leads", summary.leads, summary.converted ~ " converted", "lead", "sky"),
+		("Sales", summary.sales, "orders from your customers", "cart", "green"),
+		("Expected", frappe.utils.fmt_money(summary.expected, currency="INR"), "on orders not yet invoiced", "calendar", "amber"),
+		("Earned, to be paid", frappe.utils.fmt_money(summary.earned, currency="INR"), "Paid so far " ~ frappe.utils.fmt_money(summary.paid, currency="INR"), "wallet", "red")) %}
+	<div class="a3s-card a3s-dash-stat">
+		<span class="a3s-dash-stat__icon a3s-dash-stat__icon--{{ tone }}" aria-hidden="true"><svg class="a3s-ic a3s-ic--lg"><use href="#ic-{{ ic }}"></use></svg></span>
+		<div>
+			<span class="a3s-dash-stat__label">{{ label }}</span>
+			<span class="a3s-dash-stat__value">{{ value }}</span>
+			<span class="a3s-dash-stat__note">{{ note }}</span>
+		</div>
+	</div>
+	{%- endfor %}
+</section>
+
+<form class="a3s-toolbar" method="get" action="/api/method/a3_sola.api.dealer_statement.pdf" target="_blank" aria-label="Monthly statement">
+	<select class="a3s-toolbar__select" name="month" aria-label="Month">
+		{%- for value, label in months %}<option value="{{ value }}">{{ label }}</option>{%- endfor %}
+	</select>
+	<button type="submit" class="a3s-btn a3s-btn--secondary"><span>View statement</span></button>
+	<button type="submit" class="a3s-btn a3s-btn--ghost" name="download" value="1"><span>Download PDF</span></button>
+</form>
+
+<div class="a3s-card a3s-tablewrap">
+	<table class="a3s-table">
+		<thead><tr><th>Customer</th><th>Order</th><th>Invoice</th><th>Date</th><th>Commission</th><th>Status</th></tr></thead>
+		<tbody>
+		{%- for s in sales %}
+			<tr>
+				<td>{% if s.route %}<a href="{{ s.route | e }}">{{ s.customer | e }}</a>{% else %}{{ s.customer | e }}{% endif %}</td>
+				<td>{{ s.order | e or "—" }}</td>
+				<td>{{ s.invoice | e or "Not invoiced yet" }}</td>
+				<td>{{ frappe.utils.formatdate(s.date) if s.date else "" }}</td>
+				<td>{{ frappe.utils.fmt_money(s.commission, currency="INR") }}</td>
+				<td><span class="a3s-badge a3s-badge--{{ s.tone }}">{{ s.label | e }}</span></td>
+			</tr>
+		{%- endfor %}
+		</tbody>
+	</table>
+	{%- if not sales %}
+	<div class="a3s-empty">
+		<span class="a3s-empty__icon"><svg class="a3s-ic a3s-ic--lg" aria-hidden="true"><use href="#ic-wallet"></use></svg></span>
+		<h3 class="a3s-empty__title">No sales yet</h3>
+		<p class="a3s-empty__text">When a customer you brought in places an order, it appears here with your commission.</p>
+	</div>
+	{%- endif %}
+</div>
+{% endblock %}

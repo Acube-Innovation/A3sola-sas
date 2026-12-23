@@ -2503,6 +2503,19 @@ img.a3s-avatar--sm { width: 1.75rem; height: 1.75rem; }
 .a3s-detail__head .a3s-detail__actions { grid-column: 2; justify-self: end; justify-content: flex-end; }
 .a3s-detail__head .a3s-main__sub { margin-top: 0.35rem; }
 
+/* A dealer's sale: its commission status on a line of its own above the buttons, which stay in one row. */
+.a3s-commission { display: contents; }
+.a3s-commission__info { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem 0.9rem; }
+.a3s-commission__link { font-size: 0.85rem; font-weight: 600; color: var(--color-sky-ink); }
+.a3s-commission__note { flex: 1 0 100%; text-align: right; margin: 0; order: 9; }
+.a3s-commission__note:empty { display: none; }
+.a3s-commission-dlg__sum { display: flex; justify-content: space-between; align-items: baseline; margin: 0.25rem 0 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-card); background: var(--color-accent-soft); }
+.a3s-commission-dlg__sum span { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.a3s-commission-dlg__sum strong { font-size: 1.25rem; }
+.a3s-commission-dlg__text { margin: 0 0 1.25rem; color: var(--color-text-muted); line-height: 1.5; }
+.a3s-commission-dlg__actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.25rem; }
+.a3s-commission .a3s-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
 @media (max-width: 640px) {
 	/* Too narrow for two columns: the action drops under the name, full width. */
 	.a3s-detail__head { grid-template-columns: minmax(0, 1fr); }

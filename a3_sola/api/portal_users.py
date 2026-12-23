@@ -182,7 +182,7 @@ def _here():
 @frappe.whitelist()
 def users(type=None, search=None):
 	require_admin()
-	from a3_sola.api import impersonation
+	from a3_sola.api import dealers, impersonation
 
 	filters = {"name": ["not in", list(HIDDEN_USERS)], "user_type": ["in", ["System User", "Website User"]]}
 	here, member_counts = _here()
@@ -238,6 +238,7 @@ def users(type=None, search=None):
 				if row.enabled and row.name != frappe.session.user else False,
 			"contractor": {"name": con.name, "contractor_name": con.contractor_name, "contractor_type": con.contractor_type}
 				if con else None,
+			"dealer": dealers.details(row.name) if kind == "Dealer" else None,
 			"last_login": format_datetime(row.last_login, "d MMM yyyy") if row.last_login else "",
 			"is_me": row.name == frappe.session.user,
 			"employee": emp.get("name"), "designation": emp.get("designation") or "",
@@ -469,6 +470,10 @@ def save_user(data, name=None):
 	else:
 		frappe.db.sql("update `tabSolar Contractor` set user = null where user = %s and ifnull(company, '') in (%s, '')",
 			(user.name, company or ""))
+	if data.type == "Dealer":
+		from a3_sola.api import dealers
+
+		dealers.save(user.name, data.get("dealer") or {}, company)
 	_record_membership(user.name, data, company)
 	frappe.clear_cache(user=user.name)
 	return {"name": user.name, "created": not name, "contractor": contractor, "employee": employee,

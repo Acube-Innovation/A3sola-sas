@@ -98,7 +98,7 @@ DOC_EVENTS = {
 		"validate": ["a3_sola.overrides.opportunity.validate"],
 	},
 	"Quotation": {
-		"before_validate": ["a3_sola.api.quotation_option.ensure_party", "a3_sola.api.quotation_option.apply_option",
+		"before_validate": ["a3_sola.api.dealers.stamp_partner","a3_sola.api.quotation_option.ensure_party", "a3_sola.api.quotation_option.apply_option",
 			"a3_sola.overrides.quotation.loan_from_lead"],
 		"validate": ["a3_sola.overrides.quotation.validate"],
 		"on_submit": ["a3_sola.overrides.quotation.on_submit"],
@@ -110,7 +110,9 @@ DOC_EVENTS = {
 		"on_update_after_submit": ["a3_sola.api.outreach.note_proposal"],
 	},
 	"Sales Order": {
-		"validate": ["a3_sola.overrides.sales_order.validate_delivery_dates", "a3_sola.overrides.sales_order.no_gst_on_solar_orders"],
+		"before_validate": ["a3_sola.api.dealers.stamp_partner"],
+		"validate": ["a3_sola.overrides.sales_order.validate_delivery_dates", "a3_sola.overrides.sales_order.no_gst_on_solar_orders",
+			"a3_sola.api.dealers.snapshot_order"],
 		"on_submit": ["a3_sola.overrides.sales_order.on_submit"],
 	},
 	# A KYC file added after the job opened still reaches the job's register.

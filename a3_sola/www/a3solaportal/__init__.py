@@ -28,6 +28,8 @@ NAV_GROUPS = [
 			# Exhibitions and campaigns: each a QR code that turns visitors into leads (api/events).
 			{"title": "Events", "sub": "QR registration and leads", "ic": "calendar", "route": "/a3solaportal/events"},
 			{"title": "Customer", "sub": "Homes and businesses", "ic": "user", "route": "/a3solaportal/consumers"},
+			# A dealer's own sales and commission (api/dealer_portal); dealers only (DEALER_NAV).
+			{"title": "My Commission", "sub": "Sales, earned and paid", "ic": "wallet", "route": "/a3solaportal/dealer-commission"},
 			{"title": "Site Survey", "sub": "Roof and load", "ic": "pin", "route": "/a3solaportal/site-surveys"},
 			{"title": "Subsidy Eligibility Check", "sub": "PM Surya Ghar", "ic": "check", "route": "/a3solaportal/subsidy-eligibility"},
 			# One page for the design and the offer: its list is the proposals, each opened from
@@ -126,6 +128,8 @@ NAV_GROUPS = [
 
 #: Menu items for admins alone: the page refuses anyone else too.
 ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/dealer-tasks", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/share-messages", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue", "/a3solaportal/roof-types"}
+#: Menu items for dealers alone: no one else is offered them, and the page refuses anyone else too.
+DEALER_NAV = {"/a3solaportal/dealer-commission"}
 #: Menu items for our own platform staff alone ("Log in as" across every company).
 PLATFORM_NAV = {"/a3solaportal/support"}
 
@@ -193,6 +197,9 @@ def nav_groups(user=None):
 	from a3_sola.api.impersonation import is_platform_staff
 
 	off = hidden()
+	dealer = "dealer" in partner_scope.partner_kinds(user)
+	if not dealer:
+		off = set(off) | DEALER_NAV
 	if not is_platform_staff(user):
 		off = set(off) | PLATFORM_NAV
 	if not is_partner(user):
@@ -204,10 +211,10 @@ def nav_groups(user=None):
 	elif partner_scope.has_jobs(user):
 		# A partner with staff jobs: every page his roles read - his own records on each.
 		shown = lambda i: i["route"] not in off and i["route"] not in ADMIN_NAV and bool(  # noqa: E731
-			route_doctype(i["route"]) and frappe.has_permission(route_doctype(i["route"]), "read", user=user))
+			i["route"] in DEALER_NAV or route_doctype(i["route"]) and frappe.has_permission(route_doctype(i["route"]), "read", user=user))
 	else:
-		shown = lambda i: i["route"] not in off and i["route"] in PARTNER_NAV and frappe.has_permission(  # noqa: E731
-			PARTNER_NAV[i["route"]], "read", user=user)
+		shown = lambda i: i["route"] not in off and (i["route"] in DEALER_NAV or i["route"] in PARTNER_NAV and frappe.has_permission(  # noqa: E731
+			PARTNER_NAV[i["route"]], "read", user=user))
 	out = []
 	for group in NAV_GROUPS:
 		items = [i for i in group["items"] if shown(i)]

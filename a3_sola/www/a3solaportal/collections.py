@@ -1704,13 +1704,28 @@ def detail_context(context, slug, name):
 	context.list_route = f"/a3solaportal/{slug}"
 	context.submitted = frappe.utils.cint(doc.get("docstatus")) == 1
 	context.can_submit = (
-		slug in SUBMIT_SLUGS
+		(slug in SUBMIT_SLUGS or (doc.doctype == "Sales Invoice" and doc.get("a3s_commission_status")))
 		and frappe.utils.cint(doc.get("docstatus")) == 0
 		and bool(doc.meta.is_submittable)
 		and bool(doc.has_permission("submit"))
 	)
 	context.back_link = {"href": context.list_route, "label": "Back to " + cfg["title"].lower()}
 	context.submit_label = SUBMIT_LABELS.get(slug, "Submit")
+	if doc.doctype == "Sales Invoice" and doc.get("a3s_commission_status"):
+		# A dealer's sale: where its commission stands, and the Release button for Accounts.
+		from a3_sola.api import dealers
+
+		context.commission = dealers.release_context(doc)
+		if context.commission and context.commission["pi"]:
+			context.commission["pi_route"] = record_route("purchase-invoices", context.commission["pi"])
+		context.head_actions_template = context.get("head_actions_template") or "templates/includes/portal_commission.html"
+	if doc.doctype == "Purchase Invoice":
+		# A dealer's commission invoice: Accounts pays it from here.
+		from a3_sola.api import dealers
+
+		context.commission = dealers.commission_invoice_context(doc)
+		if context.commission:
+			context.head_actions_template = context.get("head_actions_template") or "templates/includes/portal_commission.html"
 	if doc.doctype == "Site Survey":
 		# The survey as the team's paper Site Survey Report, to view or download.
 		from a3_sola.api import survey_print

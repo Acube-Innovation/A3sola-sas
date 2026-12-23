@@ -379,7 +379,9 @@ def submit_record(slug=None, name=None):
 	`submit` rather than reproducing any of it here means the portal and the desk run the
 	identical code.
 	"""
-	if slug not in SUBMIT_SLUGS:
+	# A dealer's invoice is the one invoice submitted here: its submit books the commission.
+	dealer_invoice = slug == "sales-invoices" and frappe.db.get_value("Sales Invoice", name, "a3s_commission_status")
+	if slug not in SUBMIT_SLUGS and not dealer_invoice:
 		frappe.throw(_("A {0} cannot be submitted from the portal.").format(slug), frappe.PermissionError)
 	doc = load_record(slug, name, "submit")
 	if cint(doc.docstatus) != 0:
