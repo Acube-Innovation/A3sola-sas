@@ -583,12 +583,12 @@ def plain_pdf(html, margins="12mm"):
 
 
 def maps_link(lat, lng):
-	"""Google Maps directions to a point, or "" without one."""
+	"""Google Maps pin for a point (no start location needed, so it works in PDF in-app browsers), or "" without one."""
 	from frappe.utils import flt
 
 	if not (flt(lat) or flt(lng)):
 		return ""
-	return f"https://www.google.com/maps/dir/?api=1&destination={flt(lat, 6)},{flt(lng, 6)}"
+	return f"https://www.google.com/maps/search/?api=1&query={flt(lat, 6)},{flt(lng, 6)}"
 
 
 def _patched_wkhtmltopdf():

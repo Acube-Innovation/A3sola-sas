@@ -282,11 +282,46 @@ def choices_for(doc):
 MATERIAL_LISTS = {"SPROC": ("structure_materials", "structure_bom"), "PROC": ("materials", "material_bom")}
 
 
+#: The package tab each procurement task reads: the structure's Items, or the system's.
+PACKAGE_TABLES = {"SPROC": "structure_boms", "PROC": "material_bom"}
+
+
+def package_lines(inst, task_code):
+	"""The lines of the job's package tab for a procurement task - Structure for SPROC, Materials for
+	PROC - that apply to what the package uses (package_bom_tables.applies). The package's own BOM
+	holds both tabs together, so it cannot give either list alone."""
+	from a3_sola.api import package_bom_tables as tables
+
+	if not inst.get("solar_package"):
+		return []
+	package = frappe.get_doc("Solar Package", inst.solar_package)
+	used = tables.used_items(package)
+	return [{"item_code": row.item, "item_name": frappe.db.get_value("Item", row.item, "item_name") or row.item,
+		"qty": flt(row.qty), "uom": row.uom}
+		for row in package.get(PACKAGE_TABLES[task_code]) or [] if row.item and tables.applies(row, used)]
+
+
+def task_lines(task):
+	"""The lines a procurement task starts with: a BOM chosen for the job (frozen in its Design Freeze,
+	or by roof type or inverter capacity) as it is; else the package's own tab for the task."""
+	table, bom_field = MATERIAL_LISTS[task.task_code]
+	if not task.get("solar_installation"):
+		return []
+	inst = frappe.get_doc("Solar Installation", task.get("solar_installation"))
+	bom = task.get(bom_field)
+	package_bom = frappe.db.get_value("Solar Package", inst.solar_package, "bom") if inst.get("solar_package") else None
+	if not bom or bom == package_bom:
+		lines = package_lines(inst, task.task_code)
+		if lines:
+			return lines
+	return bom_items(bom, inst)["lines"] if bom else []
+
+
 def fill_materials(task):
-	"""A procurement task's material list, from its BOM's lines."""
+	"""A procurement task's material list (task_lines)."""
 	table, bom_field = MATERIAL_LISTS[task.task_code]
 	task.set(table, [])
-	for line in bom_items(task.get(bom_field), task.get("solar_installation"))["lines"]:
+	for line in task_lines(task):
 		task.append(table, {
 			"material": line["item_name"], "qty": line["qty"], "uom": line["uom"], "item_code": line["item_code"],
 		})

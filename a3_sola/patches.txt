@@ -424,3 +424,7 @@ a3_sola.patches.v1_3.dealer_sales_partner
 a3_sola.patches.v1_3.dealer_commission_fields
 # The commission release links: accrual entry on the invoice, invoice on the dealer's Purchase Invoice line.
 a3_sola.patches.v1_3.dealer_commission_release
+# Earthing, Lightning Protection and Energy Meter rows on every package, so their Nos can change.
+a3_sola.patches.v1_3.package_proposal_counts
+# Open procurement tasks with an empty list take it from the package tab.
+a3_sola.patches.v1_3.procurement_lists_refill
