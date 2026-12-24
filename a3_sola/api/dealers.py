@@ -366,8 +366,6 @@ def _payable(si):
 def record_payment(invoice, reference_no, reference_date=None):
 	"""Pay what is open next on a dealer's sale: the customer's invoice, then the dealer's commission
 	invoice. Makes and submits a Payment Entry for the full outstanding amount."""
-	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
-
 	if not can_release():
 		frappe.throw(_("Only Accounts Managers can record a payment."), frappe.PermissionError)
 	if not (reference_no or "").strip():
@@ -378,12 +376,88 @@ def record_payment(invoice, reference_no, reference_date=None):
 	if not due:
 		frappe.throw(_("Nothing is waiting to be paid on this sale."))
 	target = ("Sales Invoice", si.name) if due["party"] == "customer" else ("Purchase Invoice", si.a3s_commission_pi)
+	return {"payment_entry": _pay(target, reference_no, reference_date), "party": due["party"]}
+
+
+def is_dealer_bill(doc_or_name):
+	"""A Purchase Invoice on a dealer's Supplier: his commission invoice or a bill he sent."""
+	supplier = doc_or_name.get("supplier") if hasattr(doc_or_name, "get") else frappe.db.get_value("Purchase Invoice", doc_or_name, "supplier")
+	return bool(supplier and frappe.db.exists("Sales Partner", {"a3s_supplier": supplier}))
+
+
+def _pay(target, reference_no, reference_date=None):
+	"""Make and submit the Payment Entry for the full outstanding amount of (doctype, name); an open
+	Payment Request on it is linked by ERPNext and marked Paid."""
+	from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
+
 	pe = get_payment_entry(*target)
 	pe.reference_no = reference_no.strip()
 	pe.reference_date = reference_date or frappe.utils.today()
 	pe.insert()
 	pe.submit()
-	return {"payment_entry": pe.name, "party": due["party"]}
+	return pe.name
+
+
+# ------------------------------------------------------------------ dealers' payment requests (Accounts)
+def _request(name):
+	"""An Outward Payment Request on a Purchase Invoice of the Accounts user's own company."""
+	if not can_release():
+		frappe.throw(_("Only Accounts Managers can handle payment requests."), frappe.PermissionError)
+	from a3_sola.api.dealer_tasks import session_company
+
+	pr = frappe.get_doc("Payment Request", name)
+	if pr.payment_request_type != "Outward" or pr.reference_doctype != "Purchase Invoice" or pr.company != session_company():
+		frappe.throw(_("That payment request is not yours to handle."), frappe.PermissionError)
+	return pr
+
+
+def payment_requests():
+	"""The company's dealer payment requests, newest first: where each stands and what is left to pay."""
+	from a3_sola.api.dealer_tasks import session_company
+
+	if not can_release():
+		frappe.throw(_("Only Accounts Managers can handle payment requests."), frappe.PermissionError)
+	out = []
+	for r in frappe.get_all("Payment Request", filters={"payment_request_type": "Outward", "reference_doctype": "Purchase Invoice",
+			"company": session_company(), "docstatus": ["<", 2]}, fields=["name", "party", "reference_name", "grand_total", "docstatus", "status", "creation"],
+			order_by="creation desc", limit=100):
+		due = flt(frappe.db.get_value("Purchase Invoice", r.reference_name, "outstanding_amount"))
+		stage = "Waiting" if r.docstatus == 0 else "Paid" if r.status == "Paid" or due <= 0.005 else "Approved"
+		out.append({**r, "party_name": frappe.db.get_value("Supplier", r.party, "supplier_name") or r.party, "due": due, "stage": stage,
+			"label": {"Waiting": _("Waiting for approval"), "Approved": _("Approved, to be paid"), "Paid": _("Paid")}[stage],
+			"tone": {"Waiting": "quotation", "Approved": "interested", "Paid": "converted"}[stage]})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def approve_request(name):
+	"""Approve a dealer's payment request: submit it."""
+	pr = _request(name)
+	if pr.docstatus != 0:
+		frappe.throw(_("This request is already approved."))
+	pr.submit()
+	return {"name": pr.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def reject_request(name):
+	"""Turn a waiting request down: it is deleted and the dealer can ask again."""
+	pr = _request(name)
+	if pr.docstatus != 0:
+		frappe.throw(_("Only a request still waiting for approval can be turned down."))
+	frappe.delete_doc("Payment Request", pr.name)
+	return {"name": name}
+
+
+@frappe.whitelist(methods=["POST"])
+def pay_request(name, reference_no, reference_date=None):
+	"""Pay an approved request: a Payment Entry for what is still open on its invoice."""
+	pr = _request(name)
+	if not (reference_no or "").strip():
+		frappe.throw(_("Enter the payment's reference number (cheque, UTR or receipt)."))
+	if pr.docstatus != 1 or pr.status == "Paid" or flt(frappe.db.get_value("Purchase Invoice", pr.reference_name, "outstanding_amount")) <= 0.005:
+		frappe.throw(_("Nothing is waiting to be paid on this request."))
+	return {"payment_entry": _pay(("Purchase Invoice", pr.reference_name), reference_no, reference_date)}
 
 
 def _tds_ready(category, company):

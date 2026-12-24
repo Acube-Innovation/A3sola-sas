@@ -22,4 +22,5 @@ def get_context(context):
 	context.summary = dealer_portal.summary()
 	context.sales = dealer_portal.rows()
 	context.months = dealer_statement.months()
+	context.bills = dealer_portal.bills()
 	return context

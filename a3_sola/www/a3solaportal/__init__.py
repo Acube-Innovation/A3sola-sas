@@ -92,6 +92,7 @@ NAV_GROUPS = [
 		# them daily and the app extends each one with the job it belongs to.
 		"items": [
 			{"title": "Material Request", "sub": "Procurement raised", "ic": "request", "route": "/a3solaportal/material-requests"},
+			{"title": "Dealer Payment Requests", "sub": "Approve and pay dealers", "ic": "wallet", "route": "/a3solaportal/payment-requests"},
 			{"title": "Purchase Receipt", "sub": "Goods received", "ic": "inbox", "route": "/a3solaportal/purchase-receipts"},
 			{"title": "Stock Entry", "sub": "Issued to site", "ic": "transfer", "route": "/a3solaportal/stock-entries"},
 			{"title": "Serial No", "sub": "Modules and inverters", "ic": "barcode", "route": "/a3solaportal/serial-numbers"},
@@ -189,7 +190,7 @@ def nav_groups(user=None):
 	"""The menu: all of it for staff; for a partner - a dealer, a contractor - only the items
 	he may read. Less, for everyone, what an admin has hidden (Administration > Menu,
 	api/portal_menu), and no empty group."""
-	from a3_sola.api import partner_scope
+	from a3_sola.api import dealers, partner_scope
 	from a3_sola.api.partner_scope import is_partner
 	from a3_sola.api.portal_menu import hidden
 	from a3_sola.api.portal_users import is_user_admin
@@ -200,6 +201,8 @@ def nav_groups(user=None):
 	dealer = "dealer" in partner_scope.partner_kinds(user)
 	if not dealer:
 		off = set(off) | DEALER_NAV
+	if not dealers.can_release(user):
+		off = set(off) | {"/a3solaportal/payment-requests"}
 	if not is_platform_staff(user):
 		off = set(off) | PLATFORM_NAV
 	if not is_partner(user):
