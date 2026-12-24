@@ -428,3 +428,5 @@ a3_sola.patches.v1_3.dealer_commission_release
 a3_sola.patches.v1_3.package_proposal_counts
 # Open procurement tasks with an empty list take it from the package tab.
 a3_sola.patches.v1_3.procurement_lists_refill
+# The Purchase Invoice print leaves out its all-zero stock columns and the fields nobody reads on a supplier bill.
+a3_sola.patches.v1_3.purchase_invoice_print_tidy
