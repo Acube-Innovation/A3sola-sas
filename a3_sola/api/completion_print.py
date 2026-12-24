@@ -31,10 +31,10 @@ def url(installation, notice=None, letterhead=True, download=False):
 
 
 def prints(installation, notice=None):
-	"""The two prints a page offers: on the letterhead, and on plain paper."""
+	"""View and Download, on the letterhead (the serials page has the plain-paper choice)."""
 	return [
-		{"label": _("Print on letterhead"), "url": url(installation, notice, True)},
-		{"label": _("Print without letterhead"), "url": url(installation, notice, False)},
+		{"label": _("View Completion Report Data"), "url": url(installation, notice, True)},
+		{"label": _("Download Completion Report Data"), "url": url(installation, notice, True, download=True)},
 	]
 
 
@@ -68,8 +68,9 @@ def render(inst, notice=None, letterhead=1):
 	if not name:
 		frappe.throw(_("Document template {0} does not exist.").format(CODE))
 	tpl = frappe.get_cached_doc("Solar Document Template", name)
+	# The template's address line breaks arrive escaped (Markup.replace escapes what it inserts).
 	html = documents.edited_body(inst, CODE, frappe.render_template(tpl.body_template or "",
-		documents.get_document_context(inst, tpl, source=source)))
+		documents.get_document_context(inst, tpl, source=source)).replace("&lt;br&gt;", "<br>"))
 	on_letterhead = frappe.utils.cint(letterhead)
 	return file_name(inst), documents.letterhead_pdf(
 		html, inst.company, letterhead=bool(on_letterhead), margins=None if on_letterhead else MARGINS,

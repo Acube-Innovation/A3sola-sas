@@ -196,7 +196,7 @@ class InstallationTask(Document):
 
 		if not self.material_bom:
 			self.material_bom = structure_bom.material_bom_for(self.solar_installation)
-		if not self.get("materials") and self.material_bom:
+		if not self.get("materials"):
 			structure_bom.fill_materials(self)
 		structure_bom.match_items(self.get("materials") or [])
 
@@ -210,7 +210,7 @@ class InstallationTask(Document):
 		self.structure_capacity_kw = inst.capacity_kw
 		if not self.structure_bom:
 			self.structure_bom = structure_bom.bom_for(inst)
-		if not self.get("structure_materials") and self.structure_bom:
+		if not self.get("structure_materials"):
 			structure_bom.fill_materials(self)
 		structure_bom.match_items(self.get("structure_materials") or [])
 

@@ -32,6 +32,8 @@ class SolarPackage(Document):
 
 	def validate(self):
 		self.fill_company()
+		if self.is_new():
+			add_proposal_system_rows(self)
 		from a3_sola.api import package_kits
 
 		# A bundle or BOM chosen on a tab is replaced by its items (package_kits).
@@ -912,6 +914,20 @@ def package_components(package, phase=None):
 
 	return {"package_cost": package_cost(doc), "panels": panels, "inverters": inverters, "batteries": batteries,
 		"pricing": pricing}
+
+
+#: The balance-of-system lines the proposal prints with a count, and the count each starts at.
+#: A row of its own lets the package change the Nos; the proposal still words the rest.
+PROPOSAL_COUNTS = {"Earthing": 2, "Lightning Protection": 1, "Solar Energy Meter": 1}
+
+
+def add_proposal_system_rows(package):
+	"""A package starts with an Earthing, a Lightning Protection and a Solar Energy Meter row,
+	so their Nos can be changed on it (api/proposal reads the row's qty)."""
+	have = {row.system_type for row in package.get("system_items") or []}
+	for system_type, qty in PROPOSAL_COUNTS.items():
+		if system_type not in have:
+			package.append("system_items", {"system_type": system_type, "qty": qty, "is_default": 1})
 
 
 def default_system_items(package):

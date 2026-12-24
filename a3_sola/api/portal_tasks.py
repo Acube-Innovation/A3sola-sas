@@ -157,6 +157,19 @@ def _panel(inst, task_code):
 			# A file someone filed here (not a live print, not yet verified) can be taken off.
 			"removable": bool(d.attachment and not live and not d.is_verified),
 		})
+	if task_code in ("SPROC", "PROC"):
+		# The task's own purchase list (api/purchase_list), printed live - unless a bill was uploaded.
+		from a3_sola.api import purchase_list
+		from a3_sola.api.structure_bom import MATERIAL_LISTS
+
+		task = frappe.db.get_value("Installation Task", {"solar_installation": inst.name, "task_code": task_code})
+		title = {"SPROC": "Structure material bill", "PROC": "Material purchase list"}[task_code]
+		if task and frappe.db.count("Installation Task Material", {"parent": task, "parentfield": MATERIAL_LISTS[task_code][0]}):
+			for d in rows:
+				if d["name"] == title and not d["file_url"]:
+					d.update({"kind": "Generated", "prints": [
+						{"label": _("View {0}").format(title), "url": purchase_list.url(task)},
+						{"label": _("Download {0}").format(title), "url": purchase_list.url(task, download=True)}]})
 	if task_code in SITE_PHOTO_TASKS:
 		# The site photo, unless one was uploaded here: the photo the site has, or a collage.
 		rows = site_photo_rows(inst, rows)

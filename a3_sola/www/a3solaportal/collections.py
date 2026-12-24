@@ -1259,7 +1259,7 @@ def new_context(context, slug):
 		from a3_sola.api import structure_bom
 
 		lists = structure_bom.MATERIAL_LISTS.get(context.source_task)
-		if lists and context.record.get(lists[1]) and not context.record.get(lists[0]):
+		if lists and not context.record.get(lists[0]):
 			structure_bom.fill_materials(context.record)
 		context.item_table = item_table(slug, context.record, editable=True)
 		# Choosing another BOM on the form refills the list (portal_structure_bom.html).
@@ -1671,7 +1671,7 @@ def detail_context(context, slug, name):
 		sections = []
 		for s in g["sections"]:
 			rows = [detail_row(df, doc.get(df.fieldname)) for df in s["fields"]
-			        if df.fieldname not in portal_hidden(doc.doctype)]
+			        if df.fieldname not in portal_hidden(doc.doctype) and not other_tasks_field(doc, df.fieldname)]
 			if rows:
 				sections.append({"label": s["label"] if s["label"] != g["label"] or len(g["sections"]) > 1 else "", "rows": rows})
 		groups.append({"key": g["key"], "label": g["label"], "sections": sections})
@@ -1871,6 +1871,19 @@ PORTAL_SUMS = {
 }
 
 
+#: Fields that belong to one task only, so the other tasks' forms leave them out: the structure
+#: details are Structure Material Procurement's, the material BOM is Material Procurement's.
+TASK_ONLY_FIELDS = {("Installation Task", f): "SPROC" for f in (
+	"structure_bom", "structure_roof_type", "structure_capacity_kw", "structure_procured_on",
+	"structure_notes", "structure_drawing_attachment")}
+TASK_ONLY_FIELDS[("Installation Task", "material_bom")] = "PROC"
+
+
+def other_tasks_field(doc, fieldname):
+	"""True for a field that belongs to a different task than `doc` (TASK_ONLY_FIELDS)."""
+	return TASK_ONLY_FIELDS.get((doc.doctype, fieldname), doc.get("task_code")) != doc.get("task_code")
+
+
 def edit_fields_for(doc, first_label=None):
 	"""The fields the edit form renders, grouped like the form, with current values.
 
@@ -1892,7 +1905,8 @@ def edit_fields_for(doc, first_label=None):
 						or df.fieldname in portal_hidden(doc.doctype)
 						# A task's document: its people are the task's, in the Assigned to strip.
 						or (df.fieldname == "assigned_to" and doc.doctype in TASK_DOCTYPES_WITH_PEOPLE)
-						or (only is not None and df.fieldname not in only)):
+						or (only is not None and df.fieldname not in only)
+						or other_tasks_field(doc, df.fieldname)):
 					continue
 				spec = edit_spec(df, doc.get(df.fieldname), doc)
 				if doc.doctype == "Solar Installation" and df.fieldname == "net_meter_mode" and not doc.net_meter_mode:

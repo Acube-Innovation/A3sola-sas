@@ -423,6 +423,7 @@
   },
   {
    "fieldname": "structure_drawing_attachment",
+   "depends_on": "eval:doc.task_code=='SPROC'",
    "fieldtype": "Attach",
    "label": "Structure Drawing"
   },
@@ -495,6 +496,7 @@
   },
   {
    "fieldname": "structure_bom",
+   "depends_on": "eval:doc.task_code=='SPROC'",
    "fieldtype": "Link",
    "label": "Structure BOM",
    "options": "BOM",
@@ -502,6 +504,7 @@
   },
   {
    "fieldname": "structure_roof_type",
+   "depends_on": "eval:doc.task_code=='SPROC'",
    "fieldtype": "Link",
    "label": "Roof Type",
    "options": "Roof Type",
@@ -513,6 +516,7 @@
   },
   {
    "fieldname": "structure_capacity_kw",
+   "depends_on": "eval:doc.task_code=='SPROC'",
    "fieldtype": "Float",
    "label": "Panel Capacity (kW)",
    "read_only": 1,
@@ -520,11 +524,13 @@
   },
   {
    "fieldname": "structure_procured_on",
+   "depends_on": "eval:doc.task_code=='SPROC'",
    "fieldtype": "Date",
    "label": "Procured On"
   },
   {
    "fieldname": "structure_notes",
+   "depends_on": "eval:doc.task_code=='SPROC'",
    "fieldtype": "Small Text",
    "label": "Notes"
   },
@@ -544,6 +550,7 @@
   },
   {
    "fieldname": "material_bom",
+   "depends_on": "eval:doc.task_code=='PROC'",
    "fieldtype": "Link",
    "label": "Material BOM",
    "options": "BOM",

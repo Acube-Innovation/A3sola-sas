@@ -11,6 +11,8 @@ installation, with a hard uniqueness guard and a manifest export.
 import csv
 import io
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -184,15 +186,31 @@ def get_completion_report_data(installation):
 	doc = frappe.get_doc("Solar Installation", installation)
 	doc.check_permission("read")
 	consumer = frappe.get_doc("Solar Consumer", doc.solar_consumer)
-	section_id = doc.discom_section or consumer.get("discom_section")
+	section_id = doc.discom_section or consumer.get("discom_section") or doc.get("consumer_discom_section")
 	section = frappe.db.get_value("DISCOM Section", section_id, "section_name") if section_id else ""
+	# Else the section a paper on the job already names (agreement, net metering, commissioning).
+	for doctype in () if section else ("Solar Agreement", "Net Metering Agreement", "Commissioning Report"):
+		section = frappe.db.get_value(doctype, {"solar_installation": doc.name, "docstatus": ["<", 2],
+			"electrical_section": ["is", "set"]}, "electrical_section", order_by="creation desc") or section
 	# The project page reads the estimate's panel and inverter rows; the flat fields can be stale.
-	panel = doc.panels[0] if doc.panels else None
-	inverter = doc.inverters[0] if doc.inverters else None
+	# Only the quoted rows: the rows that are options are the alternatives not chosen.
+	panels = [r for r in doc.panels if not r.get("is_option")] or list(doc.panels)
+	inverters_quoted = [r for r in doc.inverters if not r.get("is_option")] or list(doc.inverters)
+	panel = panels[0] if panels else None
+	inverter = inverters_quoted[0] if inverters_quoted else None
+	# The plant's size is the selected package's, as the proposal quotes it.
+	package_kw = flt(frappe.db.get_value("Solar Package", doc.solar_package, "capacity_kw")) if doc.get("solar_package") else 0
+	plant_kw = package_kw or flt(doc.capacity_kw)
 	module_make = (panel.panel_make if panel else None) or doc.module_make
 	module_wp = flt(panel.panel_capacity_wp if panel else 0) or flt(doc.module_wattage)
 	inverter_make = (inverter.inverter_make if inverter else None) or doc.inverter_make
-	inverter_kw = flt(sum(flt(r.nos or r.inverter_count or 1) * flt(r.inverter_capacity_kw) for r in doc.inverters)) or flt(doc.inverter_capacity_kw)
+	# The inverter's rated kW as the package names it ("Solinteg 3 kW 1PH ..."), not the model's
+	# exact rating (3.3), which the row's capacity field holds.
+	def named_kw(row):
+		found = re.search(r"(\d+(?:\.\d+)?)\s*kw\b", row.get("specification") or "", re.I)
+		return flt(found.group(1)) if found else flt(row.inverter_capacity_kw)
+
+	inverter_kw = flt(sum(flt(r.nos or r.inverter_count or 1) * named_kw(r) for r in inverters_quoted)) or flt(doc.inverter_capacity_kw)
 
 	modules = [r for r in doc.serials if r.component_type == "Module"]
 	inverters = [r for r in doc.serials if r.component_type == "Inverter" and not r.serial_no.upper().startswith("DTU")]
@@ -207,7 +225,7 @@ def get_completion_report_data(installation):
 		"consumer_number": consumer.consumer_number,
 		"electrical_section": section,
 		"service_connection_type": consumer.connection_type,
-		"plant_capacity": f"{flt(doc.capacity_kw):g} kW {doc.system_type or ''}".strip(),
+		"plant_capacity": f"{plant_kw:g} kW {doc.system_type or ''}".strip(),
 		"module_make_and_wattage": (
 			f"{frappe.db.get_value('Component Make', module_make, 'make_name') or ''} "
 			f"{module_wp:g}Wp"
@@ -220,7 +238,7 @@ def get_completion_report_data(installation):
 		).strip(),
 		"inverter_serial_number": inverters[0].serial_no if inverters else "",
 		# The parts, for a sheet that lays them out its own way (Data for Completion Report).
-		"capacity_kw": flt(doc.capacity_kw),
+		"capacity_kw": plant_kw,
 		"system_type": doc.system_type or "",
 		"module_make": frappe.db.get_value("Component Make", module_make, "make_name") or "",
 		"module_wattage": module_wp,
