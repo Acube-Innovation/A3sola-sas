@@ -1,0 +1,48 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- What dealers have asked the company to pay (api/dealers.payment_requests): approve, turn down, pay. -#}
+<div class="a3s-main__head">
+	<h2 class="a3s-main__title">Dealer Payment Requests</h2>
+	<p class="a3s-main__sub">Dealers ask for payment on their approved invoices. Approve a request, then record the payment once it is made.</p>
+</div>
+
+<div class="a3s-card a3s-tablewrap" data-requests>
+	<table class="a3s-table">
+		<thead><tr><th>Request</th><th>Dealer</th><th>Invoice</th><th>Requested</th><th>Still to be paid</th><th>Status</th><th>Actions</th></tr></thead>
+		<tbody>
+		{%- for r in requests %}
+			<tr>
+				<td><span class="a3s-table__lines"><span style="white-space:nowrap">{{ r.name | e }}</span><span class="a3s-table__sub">{{ frappe.utils.formatdate(r.creation) }}</span></span></td>
+				<td>{{ r.party_name | e }}</td>
+				<td style="white-space:nowrap"><a href="/a3solaportal/purchase-invoices/{{ r.reference_name | e }}">{{ r.reference_name | e }}</a></td>
+				<td style="white-space:nowrap">{{ frappe.utils.fmt_money(r.grand_total, currency="INR") }}</td>
+				<td style="white-space:nowrap"><strong>{{ frappe.utils.fmt_money(r.due, currency="INR") }}</strong></td>
+				<td><span class="a3s-badge a3s-badge--{{ r.tone }}">{{ r.label | e }}</span></td>
+				<td>
+					<span style="display:inline-flex;align-items:center;gap:.5rem;white-space:nowrap">
+						<a class="a3s-icon-btn a3s-icon-btn--framed" href="/api/method/a3_sola.api.portal_print.pdf?doctype=Purchase%20Invoice&name={{ r.reference_name | urlencode }}&view=1" target="_blank" rel="noopener" title="View the invoice" aria-label="View invoice {{ r.reference_name | e }}">
+							<svg class="a3s-ic" aria-hidden="true"><use href="#ic-eye"></use></svg>
+						</a>
+						{%- if r.stage == "Waiting" %}
+						<button type="button" class="a3s-btn a3s-btn--primary a3s-btn--sm" data-approve="{{ r.name | e }}"><span>Approve</span></button>
+						<button type="button" class="a3s-btn a3s-btn--ghost a3s-btn--sm" data-reject="{{ r.name | e }}"><span>Turn down</span></button>
+						{%- elif r.stage == "Approved" %}
+						<button type="button" class="a3s-btn a3s-btn--primary a3s-btn--sm" data-pay="{{ r.name | e }}" data-amount="{{ frappe.utils.fmt_money(r.due, currency='INR') | e }}"><span>Record payment</span></button>
+						{%- endif %}
+					</span>
+				</td>
+			</tr>
+		{%- endfor %}
+		</tbody>
+	</table>
+	{%- if not requests %}
+	<div class="a3s-empty">
+		<span class="a3s-empty__icon"><svg class="a3s-ic a3s-ic--lg" aria-hidden="true"><use href="#ic-wallet"></use></svg></span>
+		<h3 class="a3s-empty__title">No payment requests for {{ company | e }}</h3>
+		<p class="a3s-empty__text">When a dealer of {{ company | e }} asks to be paid on an approved invoice, it appears here. Requests of other companies' dealers are not shown.</p>
+	</div>
+	{%- endif %}
+</div>
+<script src="/assets/a3_sola/js/portal_payment_requests.js?v={{ a3s_asset_version('js/portal_payment_requests.js') }}"></script>
+{% endblock %}

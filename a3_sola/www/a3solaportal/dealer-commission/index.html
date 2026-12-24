@@ -56,4 +56,36 @@
 	</div>
 	{%- endif %}
 </div>
+
+<div class="a3s-main__head" style="margin-top:2rem">
+	<h2 class="a3s-main__title">Bills and payments</h2>
+	<p class="a3s-main__sub">Your commission invoices and any bills you send for materials you bought. Once an invoice is approved, ask the company to pay it.</p>
+</div>
+<div class="a3s-toolbar">
+	<button type="button" class="a3s-btn a3s-btn--primary" data-new-bill><span>Submit a bill</span></button>
+</div>
+<div class="a3s-card a3s-tablewrap">
+	<table class="a3s-table">
+		<thead><tr><th>Invoice</th><th>Type</th><th>Bill no.</th><th>Date</th><th>Amount</th><th>Still to be paid</th><th>Status</th><th></th></tr></thead>
+		<tbody>
+		{%- for b in bills %}
+			<tr>
+				<td>{{ b.name | e }}</td><td>{{ b.kind | e }}</td><td>{{ b.bill_no | e or "—" }}</td>
+				<td>{{ frappe.utils.formatdate(b.date) if b.date else "" }}</td>
+				<td>{{ frappe.utils.fmt_money(b.amount, currency="INR") }}</td>
+				<td>{{ frappe.utils.fmt_money(b.due, currency="INR") }}</td>
+				<td><span class="a3s-badge a3s-badge--{{ b.tone }}">{{ b.label | e }}</span></td>
+				<td>{% if b.can_request %}<button type="button" class="a3s-btn a3s-btn--secondary" data-request="{{ b.name | e }}" data-amount="{{ frappe.utils.fmt_money(b.due, currency='INR') | e }}"><span>Request payment</span></button>{% endif %}</td>
+			</tr>
+		{%- endfor %}
+		</tbody>
+	</table>
+	{%- if not bills %}
+	<div class="a3s-empty">
+		<h3 class="a3s-empty__title">No bills yet</h3>
+		<p class="a3s-empty__text">Your commission invoices appear here once released. You can also send a bill for materials you bought.</p>
+	</div>
+	{%- endif %}
+</div>
+<script src="/assets/a3_sola/js/portal_dealer_bills.js?v={{ a3s_asset_version('js/portal_dealer_bills.js') }}"></script>
 {% endblock %}

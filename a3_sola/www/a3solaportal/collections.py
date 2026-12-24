@@ -1703,8 +1703,11 @@ def detail_context(context, slug, name):
 		context.pdf_route = "/api/method/a3_sola.api.portal_estimate.download_pdf?name=" + frappe.utils.quote(doc.name)
 	context.list_route = f"/a3solaportal/{slug}"
 	context.submitted = frappe.utils.cint(doc.get("docstatus")) == 1
+	from a3_sola.api.dealers import is_dealer_bill
+
 	context.can_submit = (
-		(slug in SUBMIT_SLUGS or (doc.doctype == "Sales Invoice" and doc.get("a3s_commission_status")))
+		(slug in SUBMIT_SLUGS or (doc.doctype == "Sales Invoice" and doc.get("a3s_commission_status"))
+			or (doc.doctype == "Purchase Invoice" and is_dealer_bill(doc)))
 		and frappe.utils.cint(doc.get("docstatus")) == 0
 		and bool(doc.meta.is_submittable)
 		and bool(doc.has_permission("submit"))

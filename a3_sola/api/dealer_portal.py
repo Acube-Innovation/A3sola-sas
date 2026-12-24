@@ -62,3 +62,102 @@ def summary(user=None):
 		"sales": len({r["order"] or r["invoice"] for r in sales if r["status"] != "Void"}),
 		"expected": total("Pending"), "earned": total("Accrued", "Releasable", "Released"), "paid": total("Paid"),
 		"partner": partner}
+
+
+# ------------------------------------------------------------------ his bills and payment requests
+BILL_TYPES = ("application/pdf", "image/png", "image/jpeg")
+MAX_BILL_BYTES = 5 * 1024 * 1024
+BILL_TONE = {"Under review": "quotation", "Approved": "interested", "Payment requested": "interested",
+	"Payment approved": "interested", "Paid": "converted"}
+
+
+def _own_supplier(user=None):
+	"""(Supplier, company) of the dealer; anyone else is refused."""
+	sp = frappe.db.get_value("Sales Partner", require_dealer(user), ["a3s_supplier", "a3s_company"], as_dict=True)
+	if not sp or not sp.a3s_supplier:
+		frappe.throw(_("Your supplier account is not set up yet. Ask the company to finish your onboarding."))
+	return sp.a3s_supplier, sp.a3s_company
+
+
+def bills(user=None):
+	"""His Purchase Invoices (his commission invoices and the bills he sent), newest first, with
+	where each stands and whether he can ask for payment: only the fields he is meant to see."""
+	supplier, company = _own_supplier(user)
+	pis = frappe.get_all("Purchase Invoice", filters={"supplier": supplier, "company": company, "docstatus": ["<", 2]},
+		fields=["name", "posting_date", "bill_no", "grand_total", "outstanding_amount", "docstatus"], order_by="creation desc", limit=100)
+	names = [p.name for p in pis]
+	commission = {r.parent for r in frappe.get_all("Purchase Invoice Item", filters={"parent": ["in", names], "a3s_commission_si": ["is", "set"]}, fields=["parent"])} if names else set()
+	requests = {}
+	for r in frappe.get_all("Payment Request", filters={"reference_doctype": "Purchase Invoice", "reference_name": ["in", names], "docstatus": ["<", 2]},
+			fields=["reference_name", "docstatus"], order_by="creation") if names else []:
+		requests[r.reference_name] = r.docstatus
+	out = []
+	for p in pis:
+		asked = requests.get(p.name)
+		if p.docstatus == 0:
+			status = "Under review"
+		elif flt(p.outstanding_amount) <= 0.005:
+			status = "Paid"
+		elif asked is None:
+			status = "Approved"
+		else:
+			status = "Payment approved" if asked == 1 else "Payment requested"
+		out.append({"name": p.name, "date": p.posting_date, "kind": _("Commission") if p.name in commission else _("Bill"),
+			"bill_no": p.bill_no or "", "amount": flt(p.grand_total), "due": flt(p.outstanding_amount) if p.docstatus == 1 else 0.0,
+			"status": status, "label": _(status), "tone": BILL_TONE[status], "can_request": status == "Approved"})
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def submit_bill(bill_no, bill_date, amount, description):
+	"""A bill for materials he bought: a draft Purchase Invoice on his own Supplier, with the bill
+	attached. Accounts checks and submits it; nothing is booked before that."""
+	supplier, company = _own_supplier()
+	bill_no = (bill_no or "").strip()
+	description = (description or "").strip()
+	amount = flt(amount)
+	if not bill_no or not description:
+		frappe.throw(_("Enter the bill number and what it is for."))
+	if amount <= 0:
+		frappe.throw(_("The amount must be more than zero."))
+	if not bill_date or frappe.utils.getdate(bill_date) > frappe.utils.getdate():
+		frappe.throw(_("The bill date cannot be in the future."))
+	if frappe.db.exists("Purchase Invoice", {"supplier": supplier, "bill_no": bill_no, "docstatus": ["<", 2]}):
+		frappe.throw(_("You have already sent bill {0}.").format(bill_no))
+	upload = (frappe.request.files or {}).get("file") if frappe.request else None
+	if not upload:
+		frappe.throw(_("Attach the bill (PDF, PNG or JPEG)."))
+	content = upload.stream.read()
+	if len(content) > MAX_BILL_BYTES:
+		frappe.throw(_("The bill is larger than 5MB."))
+	if (upload.content_type or "").split(";")[0] not in BILL_TYPES:
+		frappe.throw(_("Attach the bill as a PDF, PNG or JPEG."))
+	expense = frappe.get_cached_value("Company", company, "default_expense_account")
+	if not expense:
+		frappe.throw(_("The company has no default expense account yet. Ask the company to set it."))
+	pi = frappe.get_doc({"doctype": "Purchase Invoice", "company": company, "supplier": supplier, "bill_no": bill_no,
+		"bill_date": bill_date, "remarks": _("Sent by the dealer from the portal."),
+		"items": [{"item_name": description[:140], "description": description, "qty": 1, "rate": amount, "expense_account": expense}]})
+	pi.insert(ignore_permissions=True)
+	frappe.get_doc({"doctype": "File", "file_name": upload.filename, "content": content, "is_private": 1,
+		"attached_to_doctype": "Purchase Invoice", "attached_to_name": pi.name}).insert(ignore_permissions=True)
+	return {"name": pi.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def request_payment(invoice):
+	"""Ask the company to pay what is open on one of his approved invoices: a draft Outward Payment
+	Request, which Accounts submits to approve and then pays by a Payment Entry."""
+	supplier, company = _own_supplier()
+	pi = frappe.db.get_value("Purchase Invoice", invoice, ["name", "supplier", "company", "docstatus", "outstanding_amount", "currency"], as_dict=True)
+	if not pi or pi.supplier != supplier or pi.company != company:
+		frappe.throw(_("That invoice is not yours."), frappe.PermissionError)
+	if pi.docstatus != 1 or flt(pi.outstanding_amount) <= 0.005:
+		frappe.throw(_("Nothing is waiting to be paid on this invoice."))
+	if frappe.db.exists("Payment Request", {"reference_doctype": "Purchase Invoice", "reference_name": pi.name, "docstatus": ["<", 2]}):
+		frappe.throw(_("You have already asked for payment on this invoice."))
+	pr = frappe.get_doc({"doctype": "Payment Request", "payment_request_type": "Outward", "company": company, "party_type": "Supplier",
+		"party": supplier, "reference_doctype": "Purchase Invoice", "reference_name": pi.name, "grand_total": pi.outstanding_amount,
+		"currency": pi.currency, "subject": _("Payment request for {0}").format(pi.name)})
+	pr.insert(ignore_permissions=True)
+	return {"name": pr.name}
