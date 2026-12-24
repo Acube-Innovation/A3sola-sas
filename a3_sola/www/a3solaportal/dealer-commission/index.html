@@ -70,10 +70,10 @@
 		<tbody>
 		{%- for b in bills %}
 			<tr>
-				<td>{{ b.name | e }}</td><td>{{ b.kind | e }}</td><td>{{ b.bill_no | e or "—" }}</td>
-				<td>{{ frappe.utils.formatdate(b.date) if b.date else "" }}</td>
-				<td>{{ frappe.utils.fmt_money(b.amount, currency="INR") }}</td>
-				<td>{{ frappe.utils.fmt_money(b.due, currency="INR") }}</td>
+				<td style="white-space:nowrap">{{ b.name | e }}</td><td>{{ b.kind | e }}</td><td>{{ b.bill_no | e or "—" }}</td>
+				<td style="white-space:nowrap">{{ frappe.utils.formatdate(b.date) if b.date else "" }}</td>
+				<td style="white-space:nowrap">{{ frappe.utils.fmt_money(b.amount, currency="INR") }}</td>
+				<td style="white-space:nowrap">{{ frappe.utils.fmt_money(b.due, currency="INR") }}</td>
 				<td><span class="a3s-badge a3s-badge--{{ b.tone }}">{{ b.label | e }}</span></td>
 				<td>{% if b.can_request %}<button type="button" class="a3s-btn a3s-btn--secondary" data-request="{{ b.name | e }}" data-amount="{{ frappe.utils.fmt_money(b.due, currency='INR') | e }}"><span>Request payment</span></button>{% endif %}</td>
 			</tr>
