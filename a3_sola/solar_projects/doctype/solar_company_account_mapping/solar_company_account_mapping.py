@@ -28,8 +28,11 @@ class SolarCompanyAccountMapping(Document):
 def receiving_firms(company):
 	"""{firm: account} of the company's active receiving firms, in their order."""
 	mapping = frappe.db.get_value("Solar Company Account Mapping", {"company": company}, "name") if company else None
-	if not mapping:
-		return {}
-	return {r.firm_name: r.account for r in frappe.get_all("Payment Receiving Firm",
+	firms = {r.firm_name: r.account for r in frappe.get_all("Payment Receiving Firm",
 		filters={"parent": mapping, "parenttype": "Solar Company Account Mapping", "is_active": 1},
-		fields=["firm_name", "account"], order_by="idx asc")}
+		fields=["firm_name", "account"], order_by="idx asc")} if mapping else {}
+	if firms or not company:
+		return firms
+	# A company that lists no firms (a new tenant) receives payments itself, into its first bank ledger.
+	bank = frappe.db.get_value("Account", {"company": company, "account_type": "Bank", "is_group": 0}, "name")
+	return {company: bank} if bank else {}
