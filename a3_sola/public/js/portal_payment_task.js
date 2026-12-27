@@ -133,13 +133,14 @@
 		return '<p class="a3s-paytask__label">Payment details</p><div class="a3s-paytask__fields">' +
 			'<div class="a3s-field"><label for="a3s-pay-amount">Amount received (₹) <span class="a3s-req">*</span></label>' +
 			'<input type="number" min="0" step="any" id="a3s-pay-amount" data-draft="amount" placeholder="0" value="' + esc(draft.amount) + '"></div>' +
-			'<div class="a3s-field"><label for="a3s-pay-bank">Bank <span class="a3s-req">*</span></label>' +
+			'<div class="a3s-field"><label for="a3s-pay-bank">Bank (our bank that received it) <span class="a3s-req">*</span></label>' +
 			'<input type="text" id="a3s-pay-bank" data-draft="bank" placeholder="e.g. HDFC Aluva" value="' + esc(draft.bank) + '"></div>' +
 			'<div class="a3s-field"><label for="a3s-pay-company">Received by <span class="a3s-req">*</span></label>' +
 			'<select id="a3s-pay-company" data-draft="company"><option value="">Choose the company…</option>' +
 			(s.company_options || []).map(function (c) {
 				return '<option value="' + esc(c) + '"' + (c === draft.company ? " selected" : "") + ">" + esc(c) + "</option>";
-			}).join("") + "</select></div>" +
+			}).join("") + "</select>" +
+			((s.company_options || []).length ? "" : '<p class="a3s-field__hint">No company is set up to receive payments yet. Ask Accounts to add one.</p>') + "</div>" +
 			'<div class="a3s-field"><label for="a3s-pay-date">Payment date <span class="a3s-req">*</span></label>' +
 			'<input type="date" id="a3s-pay-date" data-draft="payment_date" value="' + esc(draft.payment_date) + '"></div>' +
 			'<div class="a3s-field"><label for="a3s-pay-mode">Mode</label><select id="a3s-pay-mode" data-draft="mode"><option value=""></option>' +

@@ -229,7 +229,7 @@ def state(installation, task_code):
 		"payment": {"amount": flt(row.get("payment_amount")), "amount_text": fmt_money(row.get("payment_amount"), currency="INR") if flt(row.get("payment_amount")) else "",
 			"bank": row.get("payment_bank") or "", "company": row.get("payment_company") or "",
 			"account": row.get("payment_account") or ""},
-		"company_options": list(firms(inst.company)),
+		"company_options": list(receivers(inst)),
 		"due": _due(inst, task_code),
 		"confirmed_by": _full_name(row.completed_by) if row.status == "Completed" else "",
 		"confirmed_on": str(row.actual_completion_date or "") if row.status == "Completed" else "",
