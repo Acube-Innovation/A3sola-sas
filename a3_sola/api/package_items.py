@@ -211,6 +211,8 @@ def _missing(package):
 	"""The quoted rows with no Item yet, as their row labels."""
 	out = []
 	for table in MATERIAL_ROWS:
+		if table == "system_items":
+			continue  # the portal hides that tab: those materials are typed on the Materials tab
 		item_field, text_field = ROWS[table]
 		for row in quoted_rows(package, table):
 			if not row.get(item_field):
