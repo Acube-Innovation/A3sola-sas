@@ -238,7 +238,8 @@ def users(type=None, search=None):
 				if row.enabled and row.name != frappe.session.user else False,
 			"contractor": {"name": con.name, "contractor_name": con.contractor_name, "contractor_type": con.contractor_type}
 				if con else None,
-			"dealer": dealers.details(row.name) if kind == "Dealer" else None,
+			"dealer": (saved := dealers.details(row.name)) if kind == "Dealer" else None,
+			"profile_missing": dealers.missing(saved) if kind == "Dealer" else None,
 			"last_login": format_datetime(row.last_login, "d MMM yyyy") if row.last_login else "",
 			"is_me": row.name == frappe.session.user,
 			"employee": emp.get("name"), "designation": emp.get("designation") or "",
@@ -476,7 +477,8 @@ def save_user(data, name=None):
 		dealers.save(user.name, data.get("dealer") or {}, company)
 	_record_membership(user.name, data, company)
 	frappe.clear_cache(user=user.name)
-	return {"name": user.name, "created": not name, "contractor": contractor, "employee": employee,
+	emailed = _email_welcome(user.name) if not name and data.type == "Dealer" and user.enabled else None
+	return {"name": user.name, "created": not name, "emailed": emailed, "contractor": contractor, "employee": employee,
 		"user": next((u for u in users()["users"] if u["name"] == user.name), None)}
 
 
@@ -705,6 +707,22 @@ def set_password(name, password):
 	return {"name": user.name}
 
 
+def _email_welcome(name):
+	"""A new dealer's welcome, sent at once. A mailbox that is missing or refuses must not
+	undo the user just added: the page offers WhatsApp instead."""
+	try:
+		welcome(name, "email")
+		return True
+	except Exception:
+		frappe.clear_messages()
+		frappe.log_error(title="Dealer welcome e-mail")
+		# Not to be retried later: its link dies when the admin makes a new one for WhatsApp.
+		for queued in frappe.get_all("Email Queue Recipient", filters={"recipient": name}, pluck="parent"):
+			frappe.db.delete("Email Queue", {"name": queued, "status": ["!=", "Sent"]})
+			frappe.db.delete("Email Queue Recipient", {"parent": queued})
+		return False
+
+
 def welcome_text(user, link):
 	from a3_sola.api.portal_share import DEFAULT_SENDER, signature
 
@@ -716,6 +734,8 @@ def welcome_text(user, link):
 		_("*Sign in:* {0}").format(get_url(LOGIN_PATH)),
 		_("*Login:* {0}").format(user.name), "",
 		_("Set your password here first (the link works once):"), link, "",
+		*([_("Then complete your profile: business details, PAN, bank account and logo."), ""]
+			if type_of(user) == "Dealer" else []),
 		signature(_company(), *DEFAULT_SENDER),
 	])
 

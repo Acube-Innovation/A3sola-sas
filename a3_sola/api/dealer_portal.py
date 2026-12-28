@@ -8,6 +8,8 @@ the dates, the commission and where it stands. Never the invoice total, the pack
 margin, nor another dealer's records.
 """
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -149,6 +151,9 @@ def request_payment(invoice):
 	"""Ask the company to pay what is open on one of his approved invoices: a draft Outward Payment
 	Request, which Accounts submits to approve and then pays by a Payment Entry."""
 	supplier, company = _own_supplier()
+	# Accounts cannot pay without the bank account, and no PAN means TDS at the higher rate.
+	if {"PAN", "Bank details"} & set(dealers.missing(dealers.details(frappe.session.user))):
+		frappe.throw(_("Add your PAN and bank details in My Profile to request payment."))
 	pi = frappe.db.get_value("Purchase Invoice", invoice, ["name", "supplier", "company", "docstatus", "outstanding_amount", "currency"], as_dict=True)
 	if not pi or pi.supplier != supplier or pi.company != company:
 		frappe.throw(_("That invoice is not yours."), frappe.PermissionError)
@@ -161,3 +166,29 @@ def request_payment(invoice):
 		"currency": pi.currency, "subject": _("Payment request for {0}").format(pi.name)})
 	pr.insert(ignore_permissions=True)
 	return {"name": pr.name}
+
+
+# ------------------------------------------------------------------ his own details
+PROFILE_ROUTE = "/a3solaportal/my-profile"
+
+
+@frappe.whitelist(methods=["POST"])
+def save_profile(data):
+	"""The dealer saves his own business details, onto the records the Users page keeps.
+	Whose they are comes from the session, never from the request."""
+	partner = require_dealer()
+	data = frappe._dict(frappe.parse_json(data) or {})
+	user = frappe.session.user
+	current = frappe.db.get_value("Sales Partner", partner, ["logo", "a3s_company"], as_dict=True)
+	logo = data.get("logo")
+	if logo and logo != current.logo and not frappe.db.exists("File", {"file_url": logo, "owner": user}):
+		frappe.throw(_("Upload the logo again."), frappe.PermissionError)
+	# A PAN, right or wrong, takes the dealer off the higher no-PAN TDS rate, so its form is checked.
+	pan = (data.get("pan") or "").strip().upper()
+	if pan and not re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", pan):
+		frappe.throw(_("Enter the PAN as on the card, like ABCDE1234F."))
+	# A field left out of the request keeps what is saved: save() blanks PAN and GSTIN otherwise.
+	merged = dealers.details(user)
+	merged.update({k: data[k] for k in dealers.FIELDS if k in data})
+	dealers.save(user, merged, current.a3s_company)
+	return {"missing": dealers.missing(dealers.details(user))}

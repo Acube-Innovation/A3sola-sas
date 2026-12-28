@@ -1,0 +1,46 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- A dealer's own details (api/dealer_portal.save_profile). -#}
+<div class="a3s-main__head">
+	<h2 class="a3s-main__title">My Profile</h2>
+	<p class="a3s-main__sub">Your business, tax and bank details, used on your commission and payments.</p>
+</div>
+{%- if missing %}
+<p class="a3s-notice">Still to be added: {{ missing | join(", ") | e }}.</p>
+{%- endif %}
+
+<div class="a3s-card a3s-formcard">
+	<form class="a3s-form" data-profile novalidate>
+		{%- for title, fields in sections %}
+		<fieldset class="a3s-form__section">
+			<legend class="a3s-form__section-title">{{ title }}</legend>
+			<div class="a3s-form__grid" style="align-items:start">
+				{%- for name, label, hint in fields %}
+				<div class="a3s-field">
+					<label for="p-{{ name }}">{{ label }}</label>
+					<input id="p-{{ name }}" name="{{ name }}" type="{{ 'tel' if name == 'phone' else 'text' }}" value="{{ saved.get(name, '') | e }}">
+					{%- if hint %}<p class="a3s-field__hint">{{ hint }}</p>{% endif %}
+				</div>
+				{%- endfor %}
+			</div>
+		</fieldset>
+		{%- endfor %}
+		<fieldset class="a3s-form__section">
+			<legend class="a3s-form__section-title">Logo</legend>
+			<div class="a3s-form__grid"><div class="a3s-field a3s-field--wide">
+				<label for="p-logo">Logo image</label>
+				{%- if saved.get("logo") %}<img src="{{ saved.logo | e }}" alt="Your logo" style="max-height:4rem;max-width:12rem">{% endif %}
+				<input id="p-logo" type="file" accept="image/png,image/jpeg" data-logo-file>
+				<input type="hidden" name="logo" value="{{ saved.get('logo', '') | e }}">
+				<p class="a3s-field__hint" data-logo-status>PNG or JPEG, up to 2MB.</p>
+			</div></div>
+		</fieldset>
+		<div class="a3s-form__actions">
+			<button type="submit" class="a3s-btn a3s-btn--primary"><span>Save profile</span></button>
+			<p class="a3s-form__status" data-status role="status" aria-live="polite"></p>
+		</div>
+	</form>
+</div>
+<script src="/assets/a3_sola/js/portal_dealer_profile.js?v={{ a3s_asset_version('js/portal_dealer_profile.js') }}"></script>
+{% endblock %}
