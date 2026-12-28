@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate
 
-from a3_sola.api.print_formats import letter_head_for
+from a3_sola.api.print_formats import letter_head_for, print_format_for
 from a3_sola.solar_crm.doctype.solar_design_estimate.solar_design_estimate import BUILDING_BY_CATEGORY as BUILDING
 
 #: The plant the scope line names, by the estimate's system type.
@@ -504,10 +504,43 @@ BOS_ROWS = (("DCDB", "DCDB"), ("ACDB", "ACDB"), ("DC Cable", "DC Cables"), ("AC 
 	("Earthing", "Earthing"), ("Lightning Protection", "Lightning Protection"), ("Solar Energy Meter", "Solar Energy Meter"))
 #: Counted as sets, not pieces; cables are a lump sum.
 SETS = ("Earthing", "Lightning Protection")
+#: The balance of system every job has, as Renewcore's quotation words it: (spec, makes). Printed for
+#: what a design does not record. Not on the Prime layout, which leaves these lines out.
+STANDARD_BOS = {
+	"DCDB": ("With PV Fuses at input, DC Isolator and Type 2 DC SPD in IP65 rated enclosure",
+		"MCBs - ABB/Eaton\nFuses - Mersen\nSPD - Citel"),
+	"ACDB": ("With MCB and Type 2 AC SPD in PC/ABS/CRCA IP54 rated enclosure",
+		"MCBs - ABB/Eaton\nFuses - Mersen\nSPD - Mersen/Citel"),
+	"DC Cable": ("UV Rated Solar Copper Cable with E-Beam Cross Linked sheath and insulation", "Apar/ Seichem"),
+	"AC Cable": ("Type: PVC/XLPE Aluminium", "Apar/ Polycab"),
+	"Earthing": ("Maintenance Free Chemical Earthing with 250 microns Copper Bonded Earth Rod of 14 mm dia/1.2 m long",
+		"Excel Earthing"),
+	"Lightning Protection": ("Multi Spike Air Termination Rod with insulated base and chemical earth kit", "Excel Earthing"),
+	"Solar Energy Meter": ("Watt-hour Meter", "L&T"),
+}
 INSTALLATION_DEFAULT = "Complying with Electrical Inspectorate & KSEB standards"
 #: The Component Make type a row's makes are listed from when the row names none.
 MAKE_TYPE = {"DCDB": "DCDB", "ACDB": "ACDB", "DC Cable": "Cable", "AC Cable": "Cable", "Earthing": "Earthing",
 	"Lightning Protection": "Lightning Protection", "Solar Energy Meter": "Energy Meter", "mounting": "Mounting Structure"}
+
+
+def prints_as_prime(company):
+	"""Whether the company's proposals go out on the Prime layout."""
+	return print_format_for(frappe._dict(doctype="Solar Proposal", company=company)) == "Prime Proposal"
+
+
+def add_standard_bos(bos, package_rows):
+	"""Fill `bos` ({item: rows}) from STANDARD_BOS: a part with no row gets one, with the
+	package's count if it has one; a row with no specification or make gets the standard one."""
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import PROPOSAL_COUNTS
+	for item, (spec, makes) in STANDARD_BOS.items():
+		listed = bos.get(item)
+		if not listed:
+			packaged = package_rows.get(item)
+			listed = [frappe._dict(numbers=(packaged.qty if packaged else 0) or PROPOSAL_COUNTS.get(item, 1))]
+		bos[item] = [frappe._dict(item=item, phase=r.get("phase"), numbers=r.get("numbers"),
+			specification=r.get("specification") or spec, make=r.get("make"),
+			component_makes=r.get("component_makes") or (None if r.get("make") else makes)) for r in listed]
 
 
 def proposal_estimates(doc, est):
@@ -535,6 +568,7 @@ def print_components(doc):
 	from a3_sola.api import microinverter
 	from a3_sola.api.proposal_comparison import unit_capacity
 	from a3_sola.solar_crm.doctype.component_technology.component_technology import technology_name
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import default_system_items
 
 	est = base_estimate(doc)
 	if not est:
@@ -616,6 +650,8 @@ def print_components(doc):
 	bos = {}
 	for r in est.get("bos_items") or []:
 		bos.setdefault(r.item, []).append(r)
+	if not prints_as_prime(doc.get("company")):
+		add_standard_bos(bos, default_system_items(est.solar_package) if est.get("solar_package") else {})
 
 	def bos_row(item, label):
 		for r in bos.get(item, []):
