@@ -451,7 +451,9 @@ def read_content(content, filename, doctype):
 	if parsed.get("section_code") and not fields.get("discom_section"):
 		place = fields.get("site_district") or fields.get("district")
 		missing_section = {"code": parsed["section_code"], "name": parsed.get("section_name") or "",
-			"district": frappe.db.get_value("Indian District", place, "district_name") if place else ""}
+			"district": frappe.db.get_value("Indian District", place, "district_name") if place else "",
+			# Added by the form without a click - not from OCR, whose misreading every company would be offered.
+			"auto": source == "pdf-text" and bool(parsed.get("section_name"))}
 	return {"fields": fields, "warnings": warnings, "source": source, "missing_section": missing_section}
 
 
