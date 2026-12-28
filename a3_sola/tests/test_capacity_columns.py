@@ -17,6 +17,13 @@ class TestCapacityColumns(FrappeTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 
+	def test_standard_balance_of_system_fills_only_what_is_missing(self):
+		bos = {"DCDB": [frappe._dict(item="DCDB", numbers=0, specification="Ours")]}
+		print_cover.add_standard_bos(bos, {})
+		self.assertEqual(set(bos), set(print_cover.STANDARD_BOS))
+		self.assertEqual((bos["DCDB"][0].numbers, bos["DCDB"][0].specification), (0, "Ours"))
+		self.assertEqual(bos["Earthing"][0].numbers, 2)
+
 	def test_each_units_size(self):
 		cap = proposal_comparison.unit_capacity
 		self.assertEqual(cap("panels", frappe._dict(panel_capacity_wp=550)), "550 Wp")
