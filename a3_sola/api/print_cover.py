@@ -1314,8 +1314,9 @@ def print_package(doc):
 	{"capacity_kw", "phase", "connection_type", "panels", "plant_labels": [one per option, in
 	print_rest's cost_options order], "rows": [{product, spec, brand, qty}]} - the base option's
 	panels, inverter (a kit's parts named under it), batteries, balance of system, components,
-	mounting and installation. Never the KSEB expenses."""
-	from a3_sola.solar_crm.doctype.solar_package.solar_package import default_inverter, default_module, default_system_items
+	mounting and installation. Never the KSEB expenses, and - as Prime asks - not the Earthing, Lightning Protection,
+	Solar Energy Meter, mounting structure or labour lines (still costed in the package)."""
+	from a3_sola.solar_crm.doctype.solar_package.solar_package import PROPOSAL_COUNTS, default_inverter, default_module, default_system_items
 
 	out = {"capacity_kw": 0, "phase": "", "connection_type": "", "panels": 0, "plant_labels": [], "rows": []}
 	est = base_estimate(doc)
@@ -1364,21 +1365,18 @@ def print_package(doc):
 		if not r.get("is_option"):
 			row("Battery", r.specification or r.battery_item, make(r.battery_make), "{0} nos".format(cint(r.nos)) if cint(r.nos) else "")
 	for system_type, r in default_system_items(pkg).items():
-		row(system_type, r.specification or r.item, make(r.make), r.qty)
+		if system_type not in PROPOSAL_COUNTS:
+			row(system_type, r.specification or r.item, make(r.make), r.qty)
 	for r in sorted(pkg.get("components") or [], key=lambda r: (cint(r.display_order), r.idx)):
 		if r.component_type not in ("Module", "Inverter"):
 			row(r.component_type, r.specification or r.item, r.alternate_makes or make(r.make), qty_text(r.qty, r.uom))
-	seen = set()
-	for r in pkg.get("mounting_expenses") or []:
-		# One structure line: a package can carry the same structure twice (sized two ways).
-		if (r.item or "Mounting Structure") in seen:
-			continue
-		seen.add(r.item or "Mounting Structure")
-		row(r.item or "Solar PV Roof Mounting Structure", r.specification, make(r.make), "{0:g} kWp".format(flt(r.capacity_kw)) if flt(r.capacity_kw) else "")
 	for r in pkg.get("installation_expenses") or []:
-		row(r.item or "Installation, Testing and Commissioning", r.specification, "", "1 set")
+		if "LABOUR" not in (r.item or "").upper():
+			row(r.item or "Installation, Testing and Commissioning", r.specification, "", "1 set")
 	# Materials, Structure and Expenses tabs: one line per item, as the package lists it.
 	for r in (pkg.get("material_bom") or []) + (pkg.get("structure_boms") or []) + (pkg.get("expenses") or []):
+		if "LABOUR" in (r.item or "").upper():
+			continue
 		desc = r.description if r.description and r.description != r.item else ""
 		row(r.item, desc, frappe.db.get_value("Item", r.item, "brand") if r.item else "",
 			qty_text(r.qty, r.uom))
