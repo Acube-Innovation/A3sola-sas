@@ -628,8 +628,11 @@ def print_components(doc):
 			elif item in SETS:
 				nos = "{0:g} Set{1}".format(count, "" if count == 1 else "s") if count else ""
 			elif item == "DCDB" and any(micro):
-				# None with a micro inverter: "0*" when every option has one, else "1 (0*)".
-				nos = "0*" if all(micro) else "{0} (0*)".format(dcdb_count(options, micro) or "1")
+				# None with a micro inverter: "0*" when every option has one, else the count
+				# and the options that go without.
+				without = [str(n) for n, is_micro in enumerate(micro, 1) if is_micro]
+				nos = "0*" if all(micro) else "{0} (not needed for Option{1} {2})".format(
+					dcdb_count(options, micro) or "1", "s" if len(without) > 1 else "", ", ".join(without))
 			else:
 				nos = "{0:g}".format(count) if count else ""
 			by_part = [line.strip() for line in (r.get("component_makes") or "").splitlines() if line.strip()]

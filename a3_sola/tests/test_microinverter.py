@@ -80,7 +80,7 @@ class TestMicroinverter(FrappeTestCase):
 		self.assertTrue(inverters[1]["spec"].startswith("Option 2: ") and inverters[1]["spec"].endswith(" *"))
 		# One item: the first row's Sl. No. and description span the options' rows.
 		self.assertEqual((inverters[0].get("span"), inverters[1].get("spanned")), (2, True))
-		self.assertEqual(next(r["nos"] for r in out["rows"] if r["item"] == "DCDB"), "1 (0*)")
+		self.assertEqual(next(r["nos"] for r in out["rows"] if r["item"] == "DCDB"), "1 (not needed for Option 2)")
 		self.assertEqual(out["notes"], [microinverter.NOTE])
 
 	def test_a_micro_quotation_has_no_dcdb(self):
