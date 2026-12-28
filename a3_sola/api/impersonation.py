@@ -312,7 +312,7 @@ def end():
 		frappe.local.login_manager.login_as(operator)
 		frappe.sessions.delete_session(cur, user=row.target, reason="Returned to own account")
 		frappe.db.commit()
-		return {"redirect": "/a3solaportal/users" if row.level == "Company Admin" else "/a3solaportal/support"}
+		return {"redirect": "/a3solaportal/users" if row.level == "Company Admin" or operator == "Administrator" else "/a3solaportal/support"}
 	_sign_out(cur)
 	return {"redirect": "/a3solaportal/login"}
 

@@ -43,6 +43,7 @@ after_migrate = "a3_sola.setup.install.after_migrate"
 before_request = [
 	"a3_sola.api.memberships.sync_session",
 	"a3_sola.api.impersonation.enforce",
+	"a3_sola.api.desk_access.keep_administrator_out",
 	"a3_sola.api.lifecycle.gate.enforce",
 ]
 on_session_creation = [

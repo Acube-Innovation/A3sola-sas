@@ -12,6 +12,7 @@ and permissions there are unchanged.
 """
 
 import frappe
+from frappe import _
 
 from a3_sola.api.entitlements import INTERNAL_PLATFORM_ROLES, TENANT_FIELD
 
@@ -71,6 +72,31 @@ from frappe.website.page_renderers.template_page import TemplatePage  # noqa: E4
 DENIED_PAGE = "a3solaportal/no-access"
 
 
+#: Administrator is held to no company, so the portal is closed to it: it would show every
+#: tenant's records. Users stays open, to "Log in as" a company's user. The desk is not touched.
+ADMIN_PAGES = ("a3solaportal/users", "a3solaportal/login", "a3solaportal/set-password")
+#: The portal's own endpoints (its PDFs and data) are closed with it, except these.
+ADMIN_METHODS = ("a3_sola.api.portal_users.", "a3_sola.api.portal_share.shared_pdf")
+ADMIN_REFUSAL = "Administrator cannot use the portal. Sign in with a company account."
+
+
+def closed_to_administrator(path):
+	"""Whether Administrator is refused this portal page or endpoint."""
+	path = (path or "").strip("/")
+	if path == "a3solaportal" or path.startswith("a3solaportal/"):
+		return not any(path == p or path.startswith(p + "/") for p in ADMIN_PAGES)
+	method = path.rpartition("method/")[2]
+	return method.startswith("a3_sola.api.portal_") and not method.startswith(ADMIN_METHODS)
+
+
+def keep_administrator_out():
+	"""`before_request`, for the endpoints; the pages are refused in PortalPage, in the portal."""
+	request = getattr(frappe.local, "request", None)
+	if request and frappe.session.user == "Administrator" and "/method/" in request.path \
+			and closed_to_administrator(request.path):
+		frappe.throw(_(ADMIN_REFUSAL), frappe.PermissionError)
+
+
 class PortalPage(TemplatePage):
 	"""`page_renderer`: a portal page that is refused stays in the portal.
 
@@ -84,6 +110,8 @@ class PortalPage(TemplatePage):
 
 	def render(self):
 		try:
+			if frappe.session.user == "Administrator" and closed_to_administrator(self.path):
+				raise frappe.PermissionError(_(ADMIN_REFUSAL))
 			return super().render()
 		except frappe.PermissionError as e:
 			if frappe.session.user == "Guest":
