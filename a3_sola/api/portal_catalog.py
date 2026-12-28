@@ -26,7 +26,7 @@ from frappe.utils import cint, flt
 from frappe.utils.nestedset import get_ancestors_of
 
 from a3_sola.api import catalogue
-from a3_sola.api.portal_users import require_admin
+from a3_sola.api.portal_users import _company, require_admin
 
 #: The item groups whose Items carry papers, and the kind each makes them.
 PAPER_GROUPS = {"Modules": "panel", "Inverters": "inverter", "Meters": "meter"}
@@ -210,6 +210,7 @@ def item(name=None, copy_of=None):
 		"makes": [{"value": m.name, "label": m.make_name or m.name} for m in
 			# get_list: the admin's own company's makes only (api/permissions).
 			frappe.get_list("Component Make", fields=["name", "make_name"], order_by="make_name asc", limit_page_length=0)],
+		"make_types": _make_types(),
 		"models": [{"value": m.name, "label": m.name} for m in frappe.get_all("Inverter Model", order_by="name asc")],
 		# A dropdown while the codes are few; past that, typed in.
 		"hsn": frappe.get_all("GST HSN Code", pluck="name", order_by="name asc", limit_page_length=0)
@@ -218,6 +219,27 @@ def item(name=None, copy_of=None):
 		"default_bom": doc.get("default_bom") if doc else "",
 		"paper_types": list(PAPER_TYPES),
 	}
+
+
+def _make_types():
+	return frappe.get_meta("Component Make").get_field("component_type").options.split("\n")
+
+
+@frappe.whitelist(methods=["POST"])
+def add_make(make_name, component_type):
+	"""A make the item form's list lacks, added to the admin's own company. Returns its {value, label};
+	the one already there when the name and type are on file."""
+	require_admin()
+	make_name = (make_name or "").strip()
+	if not make_name:
+		frappe.throw(_("Enter the make's name."), title=_("Name Needed"))
+	if component_type not in _make_types():
+		frappe.throw(_("Choose the make's type."), title=_("Type Needed"))
+	values = {"make_name": make_name, "company": _company(), "component_type": component_type}
+	name = frappe.db.get_value("Component Make", values)
+	if not name:
+		name = frappe.get_doc(dict(values, doctype="Component Make", is_active=1)).insert(ignore_permissions=True).name
+	return {"value": name, "label": frappe.db.get_value("Component Make", name, "make_name")}
 
 
 @frappe.whitelist(methods=["POST"])

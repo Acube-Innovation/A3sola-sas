@@ -294,12 +294,13 @@ class SolarConsumer(Document):
 		return ",\n".join(str(p).strip() for p in lines if p and str(p).strip()) or None
 
 	def validate_consumer_number_unique(self):
-		"""A consumer number is unique per DISCOM. Point at the existing record, don't just refuse."""
+		"""A consumer number is unique per DISCOM within one company: each tenant keeps its own
+		customers. Point at the existing record, don't just refuse."""
 		if not (self.consumer_number and self.discom):
 			return
 		existing = frappe.db.get_value(
 			"Solar Consumer",
-			{"consumer_number": self.consumer_number, "discom": self.discom, "name": ["!=", self.name]},
+			{"consumer_number": self.consumer_number, "discom": self.discom, "company": self.company, "name": ["!=", self.name]},
 			["name", "consumer_name"],
 			as_dict=True,
 		)
