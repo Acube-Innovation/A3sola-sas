@@ -8,6 +8,11 @@
 	{%- if denied_reason %}
 	<p class="a3s-empty__text a3s-muted">{{ denied_reason | e }}</p>
 	{%- endif %}
+	{#- Administrator has no dashboard to go back to (api/desk_access). #}
+	{%- if frappe.session.user == "Administrator" %}
+	<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/users" style="margin-top:1rem">Go to Users</a>
+	{%- else %}
 	<a class="a3s-btn a3s-btn--primary" href="/a3solaportal/dashboard" style="margin-top:1rem">Back to dashboard</a>
+	{%- endif %}
 </div>
 {% endblock %}
