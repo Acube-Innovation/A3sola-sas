@@ -30,6 +30,7 @@ NAV_GROUPS = [
 			{"title": "Customer", "sub": "Homes and businesses", "ic": "user", "route": "/a3solaportal/consumers"},
 			# A dealer's own sales and commission (api/dealer_portal); dealers only (DEALER_NAV).
 			{"title": "My Commission", "sub": "Sales, earned and paid", "ic": "wallet", "route": "/a3solaportal/dealer-commission"},
+			{"title": "My Profile", "sub": "Business, bank and logo", "ic": "user", "route": "/a3solaportal/my-profile"},
 			{"title": "Site Survey", "sub": "Roof and load", "ic": "pin", "route": "/a3solaportal/site-surveys"},
 			{"title": "Subsidy Eligibility Check", "sub": "PM Surya Ghar", "ic": "check", "route": "/a3solaportal/subsidy-eligibility"},
 			# One page for the design and the offer: its list is the proposals, each opened from
@@ -130,7 +131,7 @@ NAV_GROUPS = [
 #: Menu items for admins alone: the page refuses anyone else too.
 ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/dealer-tasks", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/share-messages", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue", "/a3solaportal/roof-types"}
 #: Menu items for dealers alone: no one else is offered them, and the page refuses anyone else too.
-DEALER_NAV = {"/a3solaportal/dealer-commission"}
+DEALER_NAV = {"/a3solaportal/dealer-commission", "/a3solaportal/my-profile"}
 #: Menu items for our own platform staff alone ("Log in as" across every company).
 PLATFORM_NAV = {"/a3solaportal/support"}
 

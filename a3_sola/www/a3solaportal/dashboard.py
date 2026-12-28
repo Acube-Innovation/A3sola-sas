@@ -55,9 +55,12 @@ def get_context(context):
 	context.expiring = form_validity.expiring(user)
 	from a3_sola.api import dealers, partner_scope
 
-	context.dealer_money = None
+	context.dealer_money = context.profile_missing = None
 	if "dealer" in partner_scope.partner_kinds(user) and dealers.partner_for(user):
 		from a3_sola.api import dealer_portal
+
+		context.profile_missing = dealers.missing(dealers.details(user))
+		context.no_lead_yet = not frappe.db.exists("Lead", {"a3s_dealer": user})
 
 		context.dealer_money = dealer_portal.summary(user)
 	return context

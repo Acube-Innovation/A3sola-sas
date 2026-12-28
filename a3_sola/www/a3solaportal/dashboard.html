@@ -6,6 +6,12 @@
 	<p class="a3s-main__sub">{{ "Here is what the team has to do." if scope == "team" else "Here is what you have to do." }}</p>
 </div>
 
+{%- if profile_missing or (dealer_money and no_lead_yet) %}
+<p class="a3s-notice">
+	{%- if profile_missing %}<a href="/a3solaportal/my-profile">Complete your profile</a>: {{ profile_missing | join(", ") | e }} still to be added.{% endif %}
+	{%- if no_lead_yet %} <a href="/a3solaportal/leads">Add your first lead</a>.{% endif %}</p>
+{%- endif %}
+
 {%- if dealer_money %}
 <p class="a3s-main__sub"><a href="/a3solaportal/dealer-commission">Your commission</a>: expected {{ frappe.utils.fmt_money(dealer_money.expected, currency="INR") }},
 	earned and to be paid {{ frappe.utils.fmt_money(dealer_money.earned, currency="INR") }}, paid {{ frappe.utils.fmt_money(dealer_money.paid, currency="INR") }}.</p>

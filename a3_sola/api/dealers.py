@@ -12,9 +12,11 @@ Sales Orders and invoices find the partner through `partner_for` (stamp_partner,
 """
 
 import json
+import os
 
 import frappe
 from frappe import _
+from frappe.model.rename_doc import rename_doc
 from frappe.utils import cint, flt
 
 from a3_sola.api.portal_users import require_admin
@@ -23,7 +25,7 @@ FIELDS = ("company_name", "phone", "address_line1", "city", "state", "pincode", 
 	"bank_name", "account_holder", "account_no", "ifsc")
 #: The ERPNext field each document keeps its sales partner in.
 PARTNER_FIELD = {"Quotation": "referral_sales_partner", "Sales Order": "sales_partner", "Sales Invoice": "sales_partner"}
-LOGO_TYPES = ("image/png", "image/jpeg")
+LOGO_MAGIC = ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"))
 MAX_LOGO_BYTES = 2 * 1024 * 1024
 
 
@@ -39,8 +41,16 @@ def details(user):
 		return {}
 	sp = frappe.db.get_value("Sales Partner", partner, ["partner_name", "logo", "a3s_supplier"], as_dict=True)
 	out = {"company_name": sp.partner_name, "logo": sp.logo or ""}
-	addr = frappe.db.get_value("Address", {"address_title": partner}, ["phone", "address_line1", "city", "state", "pincode"], as_dict=True)
+	address = _address_of(partner)
+	addr = address and frappe.db.get_value("Address", address, ["phone", "address_line1", "city", "state", "pincode"], as_dict=True)
 	out.update(addr or {})
+	# save() fills blanks with placeholders; they are not details the dealer gave.
+	if out.get("city") == "-":
+		out["city"] = ""
+	if out.get("address_line1") == sp.partner_name:
+		out["address_line1"] = ""
+	if sp.partner_name == frappe.db.get_value("User", user, "full_name"):
+		out["company_name"] = ""
 	if sp.a3s_supplier:
 		out.update(frappe.db.get_value("Supplier", sp.a3s_supplier, ["pan", "gstin"], as_dict=True) or {})
 		bank = _bank_account(sp.a3s_supplier)
@@ -48,6 +58,23 @@ def details(user):
 			out.update({"bank_name": bank.bank, "account_holder": bank.account_name, "account_no": bank.bank_account_no,
 				"ifsc": bank.branch_code})
 	return {k: v or "" for k, v in out.items()}
+
+
+#: What a dealer's profile needs to be complete. GSTIN and the business name are not here:
+#: an unregistered or individual dealer has neither.
+REQUIRED = (("Phone", ("phone",)), ("Address", ("address_line1", "city")), ("PAN", ("pan",)),
+	("Bank details", ("account_no", "ifsc")), ("Logo", ("logo",)))
+
+
+def missing(saved):
+	"""The labels still to be filled in, from what `details` returned."""
+	return [label for label, keys in REQUIRED if not all((saved or {}).get(k) for k in keys)]
+
+
+def _address_of(partner):
+	"""The partner's own Address, by its link: a title is not unique, and the dealer chooses his name."""
+	return frappe.db.get_value("Dynamic Link", {"parenttype": "Address", "link_doctype": "Sales Partner",
+		"link_name": partner}, "parent")
 
 
 def _bank_account(supplier):
@@ -97,6 +124,8 @@ def _tds_category(supplier_type, has_pan):
 
 
 def _save_partner(name, user, title, logo, supplier, company):
+	if name and title != name:
+		name = _rename_partner(name, title)
 	doc = frappe.get_doc("Sales Partner", name) if name else frappe.new_doc("Sales Partner")
 	doc.partner_name = title
 	doc.partner_type = doc.get("partner_type") or "Channel Partner"
@@ -108,8 +137,20 @@ def _save_partner(name, user, title, logo, supplier, company):
 	return doc.name
 
 
+def _rename_partner(old, new):
+	"""Sales Partner is named by its partner_name, so a new name is a rename; the address follows."""
+	if frappe.db.exists("Sales Partner", new) not in (None, old):
+		frappe.throw(_("The name {0} is already in use. Enter a different business name.").format(new))
+	new = rename_doc("Sales Partner", old, new, force=True, ignore_permissions=True, show_alert=False)
+	address = _address_of(new)  # the rename carried the link over
+	if address:
+		line = frappe.db.get_value("Address", address, "address_line1")
+		frappe.db.set_value("Address", address, {"address_title": new, "address_line1": new if line == old else line})
+	return new
+
+
 def _save_address(partner, supplier, title, d, user_doc, company):
-	existing = frappe.db.get_value("Address", {"address_title": partner}, "name")
+	existing = _address_of(partner)
 	doc = frappe.get_doc("Address", existing) if existing else frappe.new_doc("Address")
 	doc.address_title, doc.address_type = partner, "Office"
 	doc.address_line1 = d.address_line1 or title
@@ -125,7 +166,7 @@ def _save_address(partner, supplier, title, d, user_doc, company):
 
 
 def _save_bank(supplier, d):
-	bank = d.bank_name or "Bank"
+	bank = d.bank_name or "Unnamed Bank"  # not "Bank": exists("Bank", "Bank") reads as a Single, so it is never made
 	if not frappe.db.exists("Bank", bank):
 		frappe.get_doc({"doctype": "Bank", "bank_name": bank}).insert(ignore_permissions=True)
 	existing = _bank_account(supplier)
@@ -138,17 +179,23 @@ def _save_bank(supplier, d):
 
 @frappe.whitelist(methods=["POST"])
 def upload_logo():
-	"""A dealer's logo image (admin uploads it for him on the Users page); returns its URL."""
-	require_admin()
+	"""A dealer's logo image (his own, or an admin's upload for him); returns its URL."""
+	from a3_sola.api import partner_scope
+
+	if "dealer" not in partner_scope.partner_kinds(frappe.session.user):
+		require_admin()
 	upload = (frappe.request.files or {}).get("file") if frappe.request else None
 	if not upload:
 		frappe.throw(_("No file was sent."), frappe.ValidationError)
 	content = upload.stream.read()
 	if len(content) > MAX_LOGO_BYTES:
 		frappe.throw(_("The logo is larger than 2MB."), frappe.ValidationError)
-	if (upload.content_type or "").split(";")[0] not in LOGO_TYPES:
+	# By the bytes, not the sender's content type: the file is public.
+	ext = next((e for magic, e in LOGO_MAGIC if content.startswith(magic)), None)
+	if not ext:
 		frappe.throw(_("Choose a PNG or JPEG image."), frappe.ValidationError)
-	doc = frappe.get_doc({"doctype": "File", "file_name": upload.filename, "content": content, "is_private": 0})
+	stem = os.path.splitext(os.path.basename(upload.filename or ""))[0] or "logo"
+	doc = frappe.get_doc({"doctype": "File", "file_name": f"{stem}.{ext}", "content": content, "is_private": 0})
 	doc.insert(ignore_permissions=True)
 	return {"file_url": doc.file_url, "file_name": doc.file_name}
 

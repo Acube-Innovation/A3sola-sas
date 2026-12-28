@@ -86,7 +86,7 @@
 				(u.shared ? ' <span class="a3s-users__shared" title="This login also works in another company">Also in another company</span>' : "") + "</span>" +
 				'<span class="a3s-table__meta">' + esc(u.name) + (u.mobile_no ? " &middot; " + esc(u.mobile_no) : "") + "</span></span></span></td>" +
 				'<td class="a3s-table__status"><span class="a3s-badge ' + (BADGE[u.type] || "") + '">' + esc(u.type) + "</span></td>" +
-				"<td>" + access + "</td>" +
+				"<td>" + (u.profile_missing ? profile(u) : access) + "</td>" +
 				'<td class="a3s-table__status"><span class="a3s-badge ' + (u.enabled ? "a3s-badge--converted" : "a3s-badge--lost-quotation") + '">' + (u.enabled ? "Active" : "Disabled") + "</span></td>" +
 				'<td class="a3s-table__muted">' + (esc(u.last_login) || "Never") + "</td>" +
 				'<td><div class="a3s-users__actions">' +
@@ -114,6 +114,11 @@
 		return call("users", {}).then(function (d) {
 			state.users = d.users; state.counts = d.counts; state.total = d.total; render();
 		});
+	}
+	/* A dealer's own details: complete, or what is still to be filled in (api/dealers.missing). */
+	function profile(u) {
+		if (!u.profile_missing.length) return '<span class="a3s-badge a3s-badge--converted">Profile complete</span>';
+		return '<span class="a3s-badge a3s-badge--open" title="Missing: ' + esc(u.profile_missing.join(", ")) + '">Profile incomplete</span>';
 	}
 	function find(name) { return state.users.find(function (u) { return u.name === name; }); }
 
@@ -243,7 +248,8 @@
 			busy(btn, true); m.status("");
 			call("save_user", { data: data, name: editing ? u.name : null }).then(function (r) {
 				return reload().then(function () {
-					if (r.created) { m.close(); welcomePanel(find(r.name), "User added", true); }
+					if (r.created && r.emailed) { m.close(); setStatus(pageStatus, "Added " + (r.user ? r.user.full_name : r.name) + ". The welcome was e-mailed to " + r.name + ".", "ok"); }
+					else if (r.created) { m.close(); welcomePanel(find(r.name), r.emailed === false ? "User added, e-mail not sent" : "User added", true); }
 					else if (r.added) { m.close(); setStatus(pageStatus, "Added " + (r.user ? r.user.full_name : r.name) + " to this company. They sign in with the login they already have and choose this company at the top of the page.", "ok"); }
 					else { m.close(); setStatus(pageStatus, "Saved " + (r.user ? r.user.full_name : r.name) + ".", "ok"); }
 				});
