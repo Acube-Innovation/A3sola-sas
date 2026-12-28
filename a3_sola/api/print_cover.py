@@ -116,7 +116,7 @@ def _quotation(doc):
 	customer = frappe.db.get_value("Solar Proposal", doc.solar_proposal, "customer_name") if doc.get("solar_proposal") else None
 	if not place and doc.get("solar_consumer"):
 		con = frappe.db.get_value("Solar Consumer", doc.solar_consumer, ["village", "local_body_name"], as_dict=True)
-		place = (con.village or con.local_body_name) if con else ""
+		place = _place(con.village or con.local_body_name, None) if con else ""
 	return {
 		"title": "Solar Project Quotation",
 		"salutation": (proposal.salutation if proposal else None) or doc.get("salutation"),
@@ -136,7 +136,8 @@ def _titled(salutation):
 
 def _place(location, district):
 	"""'Nagapuzha, Thodupuzha': the place, and the district when it says something more."""
-	parts = [p for p in (location, district) if p]
+	# A map link typed as the place is not printed.
+	parts = [p for p in (location, district) if p and "://" not in p]
 	if len(parts) == 2 and parts[1].lower() in parts[0].lower():
 		parts = parts[:1]
 	return ", ".join(parts)

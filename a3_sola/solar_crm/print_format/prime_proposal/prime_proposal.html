@@ -1,6 +1,6 @@
 {#- Prime Proposal: a two-page quotation in the Prime Enterprises layout. Every value comes
-    from the same helpers as the Solar Proposal Document (api/print_cover.py), so the two
-    formats cannot disagree; the plant line, subject and product table from the option's
+    from the same helpers as the Solar Proposal Document (api/print_cover.py), apart from Prime's
+    own REF, validity and payment stages below; the plant line, subject and product table from the option's
     Solar Package (print_package). The header and footer repeat on each PDF page. -#}
 {%- set cover = print_cover(doc) -%}
 {%- set letter = print_letter(doc) -%}
@@ -9,7 +9,12 @@
 {%- set subsidy_items = ["PM Surya Ghar Subsidy Amount", "Effective Price After Subsidy"] -%}
 {#- Prime prints the plant price alone: no total lines under it. -#}
 {%- set hidden_items = ["Total", "Customer Payable Final Project Price"] -%}
-{%- set validity_days = frappe.db.get_single_value("A3 Sola Settings", "offer_validity_days") -%}
+{#- Prime's own REF (PE/ddmmyy/serial, _R2 for a revision) and validity, not the site's.
+    The serial is the proposal's; a quotation with no proposal takes its own number. -#}
+{%- set ref = "PE/" ~ frappe.utils.formatdate(doc.proposal_date, "ddMMyy")
+    ~ "/%02d"|format((doc.proposal_sequence or doc.name.split("-")[-1])|int)
+    ~ ("_R%s"|format(doc.current_version) if (doc.current_version or 0)|int > 1 else "") -%}
+{%- set validity_days = 15 -%}
 
 <div id="header-html">
   <div class="pp-head letter-head">
@@ -35,7 +40,7 @@
     <td><strong>To,</strong><br><br>
       <strong class="pp-indent">{{ (cover.customer or "") | upper }}<br>{{ (cover.place or "") | upper }}</strong></td>
     <td class="pp-ref"><br><br>
-      <div class="pp-ref-box"><strong>REF: {{ cover.number }}<br>DATE: {{ frappe.utils.formatdate(doc.proposal_date, "dd/MM/yyyy") }}</strong></div></td>
+      <div class="pp-ref-box"><strong>REF: {{ ref }}<br>DATE: {{ frappe.utils.formatdate(doc.proposal_date, "dd/MM/yyyy") }}</strong></div></td>
   </tr></table>
 
   <p class="pp-sub"><strong>Sub:</strong> <span class="pp-red">Quotation for Supply of
@@ -82,31 +87,26 @@
     </tbody>
   </table>
 
-  {%- if validity_days and doc.proposal_date %}
-  <p><strong>Validity: - <span class="pp-mark">This Offer / Proposal are valid till
+  {%- if doc.proposal_date %}
+  <p class="pp-section"><strong>Validity: - <span class="pp-mark">This Offer / Proposal are valid till
     {{ frappe.utils.formatdate(frappe.utils.add_days(doc.proposal_date, validity_days), "d MMMM yyyy") | upper }}.</span></strong></p>
-  {%- elif rest.validity %}
-  <p><strong>Validity: - <span class="pp-mark">{{ rest.validity }}</span></strong></p>
   {%- endif %}
 
 
-  {%- if rest.warranty %}
-  <p><strong>Warranty: -</strong> Warranty is provided directly by the manufacturer as per terms and conditions
+  {#- Prime's inverter warranty is a flat 10 years, second in the list, in place of the make's own. #}
+  {%- set others = [] %}
+  {%- for line in rest.warranty if not line.startswith("Inverter Warranty") %}{% set _ = others.append(line) %}{% endfor %}
+  <p class="pp-section"><strong>Warranty: -</strong> Warranty is provided directly by the manufacturer as per terms and conditions
     mentioned in the User Manual / Warranty card.</p>
-  <ol class="pp-list">{% for line in rest.warranty %}<li>{{ line }}</li>{% endfor %}</ol>
-  {%- endif %}
+  <ol class="pp-list">{% for line in others[:1] + ["Solar Inverter Warranty shall be for 10 years."] + others[1:] %}<li>{{ line }}</li>{% endfor %}</ol>
 
   <p class="pp-label">Payment and Terms: -</p>
   <table class="pp-grid pp-pay">
     <thead><tr><th style="width:10%">Stage</th><th>Payment</th></tr></thead>
     <tbody>
-    {%- set stage = namespace(i=0) %}
-    {%- if rest.kseb %}{% set stage.i = 1 %}
-      <tr><td>1</td><td><strong>KSEB Charges - {{ rest.kseb_total }} Initial payment ({{ rest.kseb | map(attribute="item") | join(" & ") }})</strong></td></tr>
-    {%- endif %}
-    {%- for term in rest.payment_terms %}
-      <tr><td>{{ stage.i + loop.index }}</td><td><strong>{{ term }}</strong></td></tr>
-    {%- endfor %}
+      <tr><td>1</td><td><strong>Downpayment against purchase order.</strong></td></tr>
+      <tr><td>2</td><td><strong>70% before material delivery.</strong></td></tr>
+      <tr><td>3</td><td><strong>30% after completion of work.</strong></td></tr>
     </tbody>
   </table>
 
@@ -114,8 +114,8 @@
   {%- if rest.kseb %}
   <ul class="pp-list">
     <li><span class="pp-mark"><strong>KSEB Charges will be Included.</strong></span><br>
-      {%- for row in rest.kseb %}<span class="pp-mark"><strong>{{ row.item }} = {{ row.amount_text }}/-</strong></span><br>{% endfor %}
-      {%- if rest.kseb_note %}<span class="pp-spec">{{ rest.kseb_note }}</span>{% endif %}</li>
+      {#- Prime lists no net meter charge and no rental note. #}
+      {%- for row in rest.kseb if not row.item.startswith("Bi-Directional") %}<span class="pp-mark"><strong>{{ row.item }} = {{ row.amount_text }}/-</strong></span><br>{% endfor %}</li>
   </ul>
   {%- endif %}
   <div class="pp-terms">{{ rest.terms_html }}</div>
@@ -170,14 +170,16 @@
   .pp-items td { text-align: center; }
   .pp-pay th, .pp-pay td { text-align: left; }
   .pp-spec { font-size: 11px; }
-  .pp-label { font-weight: 700; margin: 10px 0 4px; }
+  .pp-label { font-weight: 700; }
+  /* !important: Frappe's print CSS sets paragraph margins. */
+  .pp p.pp-section, .pp p.pp-label { margin: 24px 0 6px !important; }
   .pp-mark { background: #ffff00; }
   .pp-list { margin: 4px 0 10px 28px; padding: 0; }
   .pp-list li { margin-bottom: 3px; }
   .pp-terms ul, .pp-terms ol { margin: 4px 0 8px 28px; padding: 0; }
   /* Indented lines as ERPNext's text editor writes them (Terms and Conditions). */
   .pp-terms .ql-indent-1 { margin: 0 0 3px 56px; }
-  .pp-bank { margin: 14px 0 0 22px; }
+  .pp-bank { margin: 24px 0 0 22px; page-break-inside: avoid; }
   .pp-bank p { margin: 0 0 4px; line-height: 1.6; }
   .pp-bank-lines span { display: inline-block; width: 70px; }
   .pp-qr { float: right; height: 90px; }
