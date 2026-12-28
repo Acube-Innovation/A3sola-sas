@@ -40,7 +40,10 @@
 			});
 		}, function () { throw new Error("Could not reach the server. Check your connection and try again."); });
 	}
+	var statusTimer;
 	function setStatus(text, tone) {
+		clearTimeout(statusTimer);
+		if (tone === "ok") statusTimer = setTimeout(function () { status.hidden = true; }, 4000);
 		status.textContent = text || "";
 		status.dataset.tone = tone || "";
 		status.hidden = !text;
@@ -51,7 +54,7 @@
 	function field(label, control, opts) {
 		opts = opts || {};
 		return '<div class="a3s-field' + (opts.wide ? " a3s-field--wide" : "") + (opts.combo ? " a3s-combo a3s-combo--field" : "") + '"' +
-			(opts.combo ? " data-combo" : "") + (opts.show ? ' data-show-when="' + opts.show + '"' : "") + ">" +
+			(opts.combo ? " data-combo" : "") + (opts.add ? ' data-combo-add="' + opts.add + '"' : "") + (opts.show ? ' data-show-when="' + opts.show + '"' : "") + ">" +
 			'<label for="' + opts.id + '">' + esc(label) + (opts.req ? ' <span class="a3s-req">*</span>' : "") + "</label>" + control +
 			(opts.hint ? '<p class="a3s-field__hint">' + esc(opts.hint) + "</p>" : "") + "</div>";
 	}
@@ -109,7 +112,7 @@
 		specCard.querySelector("[data-spec-title]").textContent = (KIND_NAME[kind] ? KIND_NAME[kind] + " " : "") + "Specification";
 		var html = fields.map(function (f) {
 			var s = data.specs[f], label = s.label;
-			if (f === "make") return select(f, v[f], data.makes, { label: "Make", combo: true });
+			if (f === "make") return select(f, v[f], data.makes, { label: "Make", combo: true, add: "make" });
 			if (f === "model") return select(f, v[f], data.models, { label: "Inverter model", combo: true, hint: "Form 2 and Form 3 find this inverter's papers through its model." });
 			if (f === "capacity") return input(f, v[f], { label: "Capacity", hint: data.capacity_hint[kind] || "" });
 			if (f === "is_dcr") return check(f, v[f], "DCR panel (Domestic Content Requirement)");
@@ -167,6 +170,54 @@
 			var hint = form.querySelector('[name="selling_rate"]').closest(".a3s-field").querySelector(".a3s-field__hint");
 			if (hint) hint.textContent = "Per " + (e.target.value || "unit") + ", before GST.";
 		}
+	});
+
+	/* "+ Add a new make" in the Make list (portal_combo.js): its name and type asked under the
+	   field, the type filled in from the item group, then saved and chosen. */
+	var makePanel = null, buildSelect = select;
+	form.addEventListener("a3s:combo-add", function (e) {
+		var select = e.target;
+		if (select.name !== "make") return;
+		var group = form.querySelector('[name="item_group"]').value;
+		var guess = { panel: "Module", inverter: "Inverter", meter: "Energy Meter" }[kindOf(group)] ||
+			(data.make_types.indexOf(group) !== -1 ? group : "");
+		var wrap = select.closest("[data-combo]");
+		if (makePanel) makePanel.remove();
+		var panel = makePanel = document.createElement("div");
+		panel.className = "a3s-section-add";
+		panel.innerHTML = '<div class="a3s-section-add__grid">' +
+			input("new_make", e.detail.query, { label: "Make name" }) +
+			buildSelect("new_make_type", guess, data.make_types, { label: "Type", blank: "Choose a type" }) +
+			'</div><div class="a3s-section-add__actions"><button type="button" class="a3s-btn a3s-btn--primary" data-add>Add make</button>' +
+			'<button type="button" class="a3s-btn a3s-btn--ghost" data-cancel>Cancel</button></div>';
+		wrap.parentNode.insertBefore(panel, wrap.nextSibling);
+		/* Not the item's own fields: without a name, collect() leaves them out. */
+		var name = panel.querySelector('[name="new_make"]'), type = panel.querySelector('[name="new_make_type"]');
+		name.removeAttribute("name");
+		type.removeAttribute("name");
+		(name.value ? type : name).focus();
+		var add = panel.querySelector("[data-add]");
+		panel.querySelector("[data-cancel]").addEventListener("click", function () { panel.remove(); });
+		/* Enter adds the make, never submits the item round it. */
+		panel.addEventListener("keydown", function (ev) {
+			if (ev.key === "Enter" && ev.target.tagName !== "BUTTON") { ev.preventDefault(); add.click(); }
+		});
+		add.addEventListener("click", function () {
+			if (!name.value.trim()) return setStatus("Enter the make's name.", "error");
+			if (!type.value) return setStatus("Choose the make's type.", "error");
+			add.disabled = true;
+			setStatus("Adding…", "");
+			call("add_make", { make_name: name.value, component_type: type.value }).then(function (make) {
+				if (!data.makes.some(function (m) { return m.value === make.value; })) {
+					data.makes.push(make);
+					select.add(new Option(make.label, make.value));
+				}
+				panel.remove();
+				select.value = make.value;
+				select.dispatchEvent(new Event("change", { bubbles: true }));
+				setStatus("Make " + make.label + " added.", "ok");
+			}).catch(function (err) { add.disabled = false; setStatus(err.message, "error"); });
+		});
 	});
 
 	form.addEventListener("submit", function (e) {
