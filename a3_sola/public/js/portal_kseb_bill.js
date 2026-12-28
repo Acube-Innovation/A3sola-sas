@@ -210,12 +210,18 @@
 		row.appendChild(note);
 		/* Once added, the button is done with. */
 		document.addEventListener("a3s:section-added", function () { near.remove(); note.remove(); }, { once: true });
+		/* Read from the PDF's own text: added at once. The button stays if that fails. */
+		if (missing.auto) near.click();
 	}
 
 	/* The Attachments card's Read (portal_attachments.js): a document's fields into this form. Its
 	   warnings are the card's to show; a section the bill names that the list lacks is offered here. */
 	window.a3sReadFill = function (values, source, extras) {
-		if (extras && extras.missing_section) offerSection(extras.missing_section);
-		return new Promise(function (resolve) { fill(values || {}, source, resolve); });
+		var missing = extras && extras.missing_section;
+		return new Promise(function (resolve) { fill(values || {}, source, resolve); }).then(function (done) {
+			/* After the fill: the add needs the DISCOM the bill just chose. */
+			if (missing) offerSection(missing);
+			return done;
+		});
 	};
 })();
