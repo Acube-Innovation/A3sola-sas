@@ -1,8 +1,13 @@
 """Administration > Quotation Format: what is kept, what is refused, and how terms print."""
 
+import io
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from PIL import Image
 
+from a3_sola.api import letterhead
+from a3_sola.api import print_cover as pc
 from a3_sola.api import quotation_format as qf
 
 BUILTIN = {key: f[3] for key, f in qf.FIELDS.items()}
@@ -46,3 +51,38 @@ class TestQuotationFormat(FrappeTestCase):
 		self.assertEqual(qf.clean({"sections": "[]"}, BUILTIN), {})
 		for bad in ([{"title": "No points"}], [{"title": "<b>", "text": "x"}], [{"title": "t", "text": "x"}] * 9):
 			self.assertRaises(frappe.ValidationError, qf.clean, {"sections": bad}, BUILTIN)
+
+	def test_another_company_starts_neutral(self):
+		other = frappe.db.get_value("Company", {"name": ["!=", frappe.defaults.get_global_default("company")]})
+		if not other:
+			self.skipTest("one company only")
+		self.assertFalse(qf.is_home(other))
+		self.assertNotIn("Renewcore", qf.about_us(other, {}) + " ".join(pc.letter_opening(other)))
+
+	def test_numbering_with_parts_off(self):
+		self.assertEqual(pc.section_numbers(False)["cost"], "3.3")
+		# No company: the built-in About Us, so section 3; the Executive Summary is 3.1.
+		draft = {"company": "X", "own": {"show_about": 0, "show_summary": 0, "show_specs": 0}}
+		frappe.flags.a3s_quotation_draft = draft
+		try:
+			out = pc.section_numbers(True, "X")
+		finally:
+			frappe.flags.a3s_quotation_draft = None
+		self.assertEqual((out["main"], out["cost"], out["terms"]), (1, "1.1", "1.2"))
+
+	def test_letterhead_takes_real_images_only(self):
+		buffer = io.BytesIO()
+		Image.new("RGB", (2, 2)).save(buffer, "PNG")
+		self.assertEqual(letterhead.extension(buffer.getvalue()), "png")
+		for bad in (b"<svg/>", b"x" * (letterhead.MAX_BYTES + 1)):
+			self.assertRaises(frappe.ValidationError, letterhead.extension, bad)
+
+	def test_another_companys_letter_head_is_not_edited(self):
+		companies = frappe.get_all("Company", pluck="name", limit=2)
+		if len(companies) < 2:
+			self.skipTest("one company only")
+		mine, theirs = companies
+		head = frappe.get_doc({"doctype": "Letter Head", "letter_head_name": "Test Not Mine", "company": theirs,
+			"source": "HTML"}).insert(ignore_permissions=True)
+		frappe.db.set_value("Company", mine, "default_letter_head", head.name)
+		self.assertNotEqual(letterhead._letter_head(mine).name, head.name)

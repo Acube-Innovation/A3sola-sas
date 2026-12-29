@@ -406,9 +406,16 @@ def proposal_defaults(lead=None, solar_consumer=None):
 
 
 def series_prefix(company=None):
-	"""The proposal series prefix: the company's own (Company > Proposal Series Prefix), else the site's."""
-	own = frappe.get_cached_value("Company", company, "a3s_proposal_series_prefix") if company else None
-	return (own or "").strip() or get_value("proposal_series_prefix") or "RENC-PROP"
+	"""The proposal series prefix: the company's own (Company > Proposal Series Prefix), else the
+	site's for the site's own company, else one from the company's abbreviation."""
+	from a3_sola.api.quotation_format import is_home
+
+	own = (frappe.get_cached_value("Company", company, "a3s_proposal_series_prefix") if company else None) or ""
+	if own.strip():
+		return own.strip()
+	if not is_home(company):
+		return "{0}-PROP".format(frappe.get_cached_value("Company", company, "abbr"))
+	return get_value("proposal_series_prefix") or "RENC-PROP"
 
 
 def _proposal_name(series, company, sequence):

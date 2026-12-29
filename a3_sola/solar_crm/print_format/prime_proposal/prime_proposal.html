@@ -128,9 +128,9 @@
   </ul>
   {%- endif %}
   <div class="pp-terms">{{ rest.terms_html }}</div>
-  {%- if rest.schedule_html %}
-  <ul class="pp-list"><li><strong>Delivery:</strong><div class="pp-terms">{{ rest.schedule_html }}</div></li></ul>
   {%- endif %}
+  {%- if rest.schedule_html and qf.show_schedule %}
+  <ul class="pp-list"><li><strong>Delivery:</strong><div class="pp-terms">{{ rest.schedule_html }}</div></li></ul>
   {%- endif %}
 
   {%- for s in rest.custom_sections %}

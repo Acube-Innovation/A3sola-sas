@@ -27,7 +27,7 @@
 {%- endif %}
 {% call page(letter, "a3r") %}
 	{%- if loop.first %}
-	<h3>{{ sec.cost }}.&nbsp; <u>Solar Power Plant Cost</u></h3>
+	<h3>{{ sec.cost }}.&nbsp; <u>{{ rest.titles.cost | e }}</u></h3>
 	{%- endif %}
 	{%- for o in pg.options %}
 	{%- if o.label %}{% set numbered.i = numbered.i + 1 %}
@@ -66,13 +66,14 @@
 
 {#- The sections after the cost, each a macro, laid out by rest.flow. -#}
 {%- macro terms_section() %}
-	<h3>{{ sec.terms }}.&nbsp; <u>General Terms &amp; Conditions</u></h3>
+	<h3>{{ sec.terms }}.&nbsp; <u>{{ rest.titles.terms | e }}</u></h3>
 	<div class="a3r-rich">{{ rest.terms_html }}</div>
 	{%- if rest.validity %}<ul><li>{{ rest.validity }}</li></ul>{% endif %}
 {%- endmacro %}
 {%- macro payment_section() %}
-	<h3>{{ sec.payment }}.&nbsp; <u>Payment Terms:</u></h3>
+	<h3>{{ sec.payment }}.&nbsp; <u>{{ rest.titles.payment | e }}</u></h3>
 	<ul>{% for t in rest.payment_terms %}<li>{{ t }}</li>{% endfor %}</ul>
+	{%- if rest.show_bank %}
 	<ul class="a3r-bankhead"><li><b><u>Bank Account Details for Payment</u></b></li></ul>
 	{%- set qr = rest.payment_qr %}
 	<table class="a3r-bank{% if qr %} a3r-bank--qr{% endif %}">
@@ -93,13 +94,14 @@
 		<tr>{% if loop.first %}<td class="c" rowspan="{{ rest.bank_credentials | length }}">Bank Credentials for Payment</td>{% endif %}<td class="r">{{ label }}:</td><td>{{ value or "—" }}</td></tr>
 		{%- endfor %}
 	</table>
+	{%- endif %}
 {%- endmacro %}
 {%- macro schedule_section() %}
-	<h3>{{ sec.schedule }}.&nbsp; <u>Schedule of Delivery, Installation and Commissioning</u></h3>
+	<h3>{{ sec.schedule }}.&nbsp; <u>{{ rest.titles.schedule | e }}</u></h3>
 	<div class="a3r-rich">{{ rest.schedule_html }}</div>
 {%- endmacro %}
 {%- macro warranty_section() %}
-	<h3>{{ sec.warranty }}.&nbsp; <u>Warranty: -</u></h3>
+	<h3>{{ sec.warranty }}.&nbsp; <u>{{ rest.titles.warranty | e }}</u></h3>
 	<ol class="a3r-warranty">
 		{%- for w in rest.warranty_items %}
 		<li>{{ w.text }}
@@ -113,7 +115,7 @@
 	<div class="a3r-rich">{{ s.html }}</div>
 {%- endmacro %}
 {%- macro scope_company_section() %}
-	<h2>{{ sec.scope }}.&nbsp; Scope of Work</h2>
+	<h2>{{ sec.scope }}.&nbsp; {{ rest.titles.scope | e }}</h2>
 	<h4>{{ sec.scope }}.1.&nbsp; {{ rest.company_scope_label }}</h4>
 	<ul>{% for s in rest.scope.company %}<li>{% if s.category %}{{ s.category }}: {% endif %}{{ s.text }}</li>{% endfor %}</ul>
 {%- endmacro %}
@@ -122,12 +124,14 @@
 	<ul>{% for s in rest.scope.customer %}<li>{% if s.category %}{{ s.category }}: {% endif %}{{ s.text }}</li>{% endfor %}</ul>
 {%- endmacro %}
 {%- macro way_forward_section() %}
-	<h2>{{ sec.way }}.&nbsp; Way Forward</h2>
-	<div class="a3r-forward">{% for p in rest.way_forward %}<p>{{ p }}</p>{% endfor %}</div>
+	<h2>{{ sec.way }}.&nbsp; {{ rest.titles.way | e }}</h2>
+	<div class="a3r-forward">{% for p in rest.way_forward %}{# No line inviting the reader to contacts that are not there. #}{% if rest.contacts or letter.email or not p.endswith(":") %}<p>{{ p }}</p>{% endif %}{% endfor %}</div>
+	{%- if rest.contacts or letter.email %}
 	<table class="a3r-contact">
-		<tr>{% for name, designation, phone in rest.contacts %}<td>{{ name }}<br>{{ designation }}<br>{{ phone }}</td>{% endfor %}</tr>
-		{%- if letter.email %}<tr><td colspan="{{ rest.contacts | length }}">{{ letter.email }}</td></tr>{% endif %}
+		{% if rest.contacts %}<tr>{% for name, designation, phone in rest.contacts %}<td>{{ name }}<br>{{ designation }}<br>{{ phone }}</td>{% endfor %}</tr>{% endif %}
+		{%- if letter.email %}<tr><td colspan="{{ (rest.contacts | length) or 1 }}">{{ letter.email }}</td></tr>{% endif %}
 	</table>
+	{%- endif %}
 {%- endmacro %}
 {%- set sections = {"terms": terms_section, "payment": payment_section, "schedule": schedule_section,
 	"warranty": warranty_section, "scope_company": scope_company_section, "scope_customer": scope_customer_section,

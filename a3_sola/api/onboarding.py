@@ -64,7 +64,7 @@ TASKS = (
 		"Every generated document - proposals, work orders, completion reports - carries "
 		"your letterhead. Until you upload one they go out plain.",
 		0,
-		"",
+		"/a3solaportal/quotation-format",
 	),
 	(
 		"INVITE_TEAM",

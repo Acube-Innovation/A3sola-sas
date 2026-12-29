@@ -35,73 +35,155 @@ ABOUT_PAGE_LINES, ABOUT_LINE_CHARS = 34, 75
 #: The company's own headed sections.
 SECTION_LIMIT = 8
 
-#: (section title, layouts it applies to, [(key, type, label, built-in, extra)])
+#: (section title, layouts it applies to, the key that switches it off - None where it always
+#: prints, [(key, type, label, built-in, extra[, layouts of this field alone])]), in print order.
 #: types: text, lines (a textarea), int (extra = (min, max)), bool, colour, choice (extra = options).
 #: A built-in of None depends on the company (defaults()).
 SCHEMA = (
-	("Heading and reference", "short", [
+	("Heading and reference", "short", None, [
 		("heading", "text", "Heading", "QUOTATION", None),
 		("subject", "text", "Subject line", "Quotation for Supply of {capacity} {phase} {system} system{with_panels}.",
 			("capacity", "phase", "system", "panels", "with_panels")),
 		("ref_prefix", "text", "Reference prefix", None, "As in PE/201226/01"),
-		("validity_days", "int", "Valid for (days, 0 hides the line)", 15, (0, 365)),
-		("validity_text", "text", "Validity wording", "This offer is valid till {date}.", ("date",)),
-		("warranty_heading", "text", "Warranty heading", "Warranty: -", None),
-		("payment_heading", "text", "Payment heading", "Payment and Terms: -", None),
-		("terms_heading", "text", "Terms heading", "Commercial Terms and Conditions: -", None),
 		("subsidy_note", "text", "Subsidy note", "Subsidy of Rs {amount} will be credited to the customer's bank account.", ("amount",)),
 	]),
-	("Sections shown", "both", [
-		("show_terms", "bool", "Commercial terms", 1, None),
-		("show_payment", "bool", "Payment terms and bank details", 1, None),
-		("show_warranty", "bool", "Warranty", 1, None),
-		("show_products", "bool", "Product table (short layout)", 1, None),
-		("show_kseb", "bool", "KSEB charges (short layout)", 1, None),
-		("show_bank", "bool", "Bank details (short layout)", 1, None),
-		("show_qr", "bool", "Payment QR code", 1, None),
-		("show_about", "bool", "About Us (full document)", 1, None),
-		("show_schedule", "bool", "Delivery schedule (full document)", 1, None),
-		("show_scope", "bool", "Scope of work (full document)", 1, None),
-		("show_way_forward", "bool", "Way forward and contacts (full document)", 1, None),
+	("Cover page", "long", "show_cover", [
+		("cover_title", "text", "Cover title (empty = Solar Project Quotation / Proposal)", "", None),
 	]),
-	("Warranty", "both", [
-		("warranty_note", "text", "Opening sentence (short layout)",
-			"Warranty is provided directly by the manufacturer as per terms and conditions mentioned in the User Manual / Warranty card.", None),
+	("Covering letter", "long", "show_letter", [
+		("letter_opening", "lines", "Letter opening, one paragraph per row", None, None),
+		("letter_closing", "lines", "Letter closing, one paragraph per row", None, None),
+	]),
+	("About Us", "long", "show_about", [
+		("about_us", "lines", "About Us pages. '# ' starts a heading, '- ' a bullet, a line of --- a new page", None, None),
+	]),
+	("Executive summary", "long", "show_summary", [
+		("summary_title", "text", "Heading", "Proposed Clean Energy Solution", None),
+	]),
+	("Component specifications", "long", "show_specs", [
+		("specs_title", "text", "Heading", "Specifications & Quantity of Major Components", None),
+	]),
+	("Price and charges", "both", None, [
+		("cost_title", "text", "Heading", "Solar Power Plant Cost", None, "long"),
+	]),
+	("Product table", "short", "show_products", []),
+	("Validity", "short", None, [
+		("validity_days", "int", "Valid for (days, 0 hides the line)", 15, (0, 365)),
+		("validity_text", "text", "Validity wording", "This offer is valid till {date}.", ("date",)),
+	]),
+	("Commercial terms", "both", "show_terms", [
+		("terms_heading", "text", "Heading", "Commercial Terms and Conditions: -", None, "short"),
+		("terms_title", "text", "Heading", "General Terms & Conditions", None, "long"),
+		("terms", "lines", "Terms (tick Sub-point to indent one under the point above)", None, None),
+		("show_kseb", "bool", "Show the KSEB charges", 1, None, "short"),
+		("kseb_heading", "text", "KSEB charges heading", "KSEB Charges will be Included.", None, "short"),
+	]),
+	("Payment terms", "both", "show_payment", [
+		("payment_heading", "text", "Heading", "Payment and Terms: -", None, "short"),
+		("payment_title", "text", "Heading", "Payment Terms:", None, "long"),
+		("payment_stages", "lines", "Payment stages", None, None),
+		("show_bank", "bool", "Show the bank details", 1, None),
+		("show_qr", "bool", "Show the payment QR code", 1, None),
+	]),
+	("Delivery schedule", "both", "show_schedule", [
+		("schedule_title", "text", "Heading", "Schedule of Delivery, Installation and Commissioning", None, "long"),
+		("schedule", "lines", "Delivery schedule", None, None),
+	]),
+	("Warranty", "both", "show_warranty", [
+		("warranty_heading", "text", "Heading", "Warranty: -", None, "short"),
+		("warranty_title", "text", "Heading", "Warranty: -", None, "long"),
+		("warranty_note", "text", "Opening sentence",
+			"Warranty is provided directly by the manufacturer as per terms and conditions mentioned in the User Manual / Warranty card.", None, "short"),
 		("inverter_years", "int", "Inverter warranty years (0 = as each make records)", 0, (0, 50)),
 		("module_years", "int", "Panel product warranty years (0 = as the make records)", 0, (0, 50)),
 		("module_wording", "choice", "Panel warranty wording", "",
 			(("", "As the layout has it"), ("split", "Product and performance years"), ("output", "Output guarantee"), ("plain", "Years only"))),
 		("extra_warranty", "lines", "More warranty points", "", None),
 	]),
-	("Payment stages", "both", [("payment_stages", "lines", "Payment stages", None, None)]),
-	("Commercial terms", "both", [
-		("terms", "lines", "Terms (tick Sub-point to indent one under the point above)", None, None),
-	]),
-	("Your own sections", "both", [("sections", "sections", "Sections of your own", [], None)]),
-	("Look", "short", [
-		("highlight", "colour", "Highlight colour", "#ffff00", None),
-		("accent", "colour", "Accent colour", "#e3120b", None),
-		("gap", "int", "Gap between blocks (px)", 24, (8, 60)),
-		("kseb_heading", "text", "KSEB charges heading", "KSEB Charges will be Included.", None),
-	]),
-	("Cover and letter", "long", [
-		("cover_title", "text", "Cover title (empty = Solar Project Quotation / Proposal)", "", None),
-		("letter_opening", "lines", "Letter opening, one paragraph per row", None, None),
-		("letter_closing", "lines", "Letter closing, one paragraph per row", None, None),
-	]),
-	("About Us", "long", [
-		("about_us", "lines", "Your own About Us and Components pages (empty = the built-in pages). "
-			"'# ' starts a heading, '- ' a bullet, a line of --- a new page", "", None),
-	]),
-	("Schedule, scope and way forward", "long", [
-		("schedule", "lines", "Delivery schedule", None, None),
+	("Scope of work", "long", "show_scope", [
+		("scope_title", "text", "Heading", "Scope of Work", None),
 		("scope_company", "lines", "Your scope, each as 'Category: text'", None, None),
 		("scope_customer", "lines", "Customer's scope, each as 'Category: text'", None, None),
+	]),
+	("Your own sections", "both", None, [("sections", "sections", "Sections of your own", [], None)]),
+	("Way forward", "long", "show_way_forward", [
+		("way_title", "text", "Heading", "Way Forward", None),
 		("way_forward", "lines", "Way forward, one paragraph per row", None, None),
 		("contacts", "lines", "Contacts, each as 'Name | Designation | Phone' (up to 3)", None, None),
 	]),
+	("Look", "short", None, [
+		("highlight", "colour", "Highlight colour", "#ffff00", None),
+		("accent", "colour", "Accent colour", "#e3120b", None),
+		("gap", "int", "Gap between blocks (px)", 24, (8, 60)),
+	]),
 )
-FIELDS = {f[0]: f for _t, _l, fields in SCHEMA for f in fields}
+FIELDS = {f[0]: f[:5] for _t, _l, _s, fields in SCHEMA for f in fields}
+FIELDS.update({show: (show, "bool", title, 1, None) for title, _l, show, _f in SCHEMA if show})
+#: The full document's section headings a company may reword: {key: built-in}.
+TITLES = {key[:-6]: f[3] for key, f in FIELDS.items() if key.endswith("_title") and key != "cover_title"}
+
+#: What a company other than the site's own starts with: the built-in wording elsewhere is
+#: the site company's (company_defaults.home_company), and no other company's to print.
+NEUTRAL_ABOUT = """# About {company}
+{company} designs, supplies, installs and commissions solar power systems for homes, businesses and institutions.
+- Site survey and system design
+- Supply of panels, inverters and balance of system
+- Installation, testing and commissioning
+- Support with approvals and after-sales service"""
+NEUTRAL_TERMS = ("Prices are as quoted above; taxes apply as applicable.",
+	"Any work not listed in this offer is charged separately.",
+	"The customer provides safe access to the site, with water and electricity during the work.",
+	"Statutory approvals follow the rules of the electricity utility.",
+	"Any subsidy is subject to the scheme's rules.")
+NEUTRAL_SCHEDULE = ("Material delivery: within 2 to 3 weeks of the advance payment.",
+	"Installation: within 1 week of material delivery.",
+	"Commissioning: after the utility's inspection and approval.")
+NEUTRAL_SCOPE = (("Company", "Design", "System design and engineering"),
+	("Company", "Supply", "Supply of the components listed in this offer"),
+	("Company", "Installation", "Installation, testing and commissioning"),
+	("Customer", "Site", "Shadow-free space and safe access for the installation"),
+	("Customer", "Documents", "The documents needed for approvals"))
+
+
+def is_home(company):
+	"""Whether `company` prints the site's own built-ins (no company: as ever)."""
+	from a3_sola.api.company_defaults import home_company
+
+	return not company or company == home_company()
+
+
+def site_text(company, fieldname):
+	"""The HTML of A3 Sola Settings' `fieldname` - the terms or the delivery schedule - for the
+	site's own company; neutral points for any other."""
+	if not is_home(company):
+		return lines_to_html("\n".join(NEUTRAL_TERMS if fieldname == "terms_and_conditions_text" else NEUTRAL_SCHEDULE))
+	from a3_sola.api.settings import get_settings
+
+	return get_settings().get(fieldname) or ""
+
+
+def site_scope(company):
+	"""[(responsibility, category, text)] of the scope of work a company starts with."""
+	if not is_home(company):
+		return list(NEUTRAL_SCOPE)
+	from a3_sola.api.settings import get_settings
+
+	return [(r.responsibility, r.category, r.scope_text) for r in
+		sorted(get_settings().get("scope_of_work") or [], key=lambda r: (cint(r.display_order), r.idx))]
+
+
+def about_us(company, mine):
+	"""The About Us text `company` prints; None for the built-in designed pages."""
+	if mine.get("about_us"):
+		return mine["about_us"]
+	if is_home(company):
+		return None
+	return NEUTRAL_ABOUT.format(company=frappe.db.get_value("Company", company, "company_name") or company)
+
+
+def titles(company):
+	mine = own(company) if company else {}
+	return {key: mine.get(key + "_title") or builtin for key, builtin in TITLES.items()}
 
 
 def lines(text):
@@ -185,25 +267,24 @@ def quotation_format_settings(doc):
 def defaults(company):
 	"""The built-in of every setting for `company`, as the page shows it."""
 	from a3_sola.api import print_cover as pc
-	from a3_sola.api.settings import get_settings
 
-	site = get_settings()
 	doc = frappe.get_doc("Company", company)
 	terms = frappe.db.get_value("Terms and Conditions", doc.default_selling_terms, "terms") if doc.get("default_selling_terms") else None
 	stages = list(pc.PAYMENT_TERMS)
 	if doc.get("payment_terms"):
 		stages = [t.description or t.payment_term for t in frappe.get_cached_doc("Payment Terms Template", doc.payment_terms).terms] or stages
 	scope = {"Company": [], "Customer": []}
-	for r in sorted(site.get("scope_of_work") or [], key=lambda r: (cint(r.display_order), r.idx)):
-		scope["Company" if r.responsibility == "Company" else "Customer"].append(
-			"{0}: {1}".format(r.category, r.scope_text) if r.category else r.scope_text)
+	for responsibility, category, text in site_scope(company):
+		scope["Company" if responsibility == "Company" else "Customer"].append(
+			"{0}: {1}".format(category, text) if category else text)
 	out = {key: f[3] for key, f in FIELDS.items()}
 	out.update({
 		"ref_prefix": doc.abbr or "",
 		"payment_stages": "\n".join(stages),
-		"terms": html_to_lines(terms or site.get("terms_and_conditions_text")),
-		"schedule": "" if terms else html_to_lines(site.get("delivery_schedule_text")),
-		"letter_opening": "\n".join(pc.LETTER_OPENING),
+		"terms": html_to_lines(terms or site_text(company, "terms_and_conditions_text")),
+		"schedule": "" if terms else html_to_lines(site_text(company, "delivery_schedule_text")),
+		"about_us": about_us(company, {}) or "",
+		"letter_opening": "\n".join(pc.letter_opening(company)),
 		"letter_closing": "\n".join(pc.LETTER_CLOSING),
 		"way_forward": "\n".join(pc.WAY_FORWARD),
 		"contacts": "\n".join(" | ".join(c) for c in pc._contacts(doc)),
@@ -368,12 +449,19 @@ def page(company):
 	builtin["sections"] = "[]"
 	if "sections" in mine:
 		mine["sections"] = json.dumps(mine["sections"], ensure_ascii=False)
-	sections = [{"title": title, "layout": layout, "custom": any(k[0] in mine for k in fields), "fields": [
-		{"key": k, "type": t, "label": label, "value": mine.get(k, builtin[k]), "default": builtin[k],
-			"extra": extra, "placeholders": extra if t == "text" and isinstance(extra, tuple) else ()}
-		for k, t, label, _d, extra in fields]} for title, layout, fields in SCHEMA]
+	def field(layout, key, kind, label, _default, extra, only=None):
+		return {"key": key, "type": kind, "label": label, "value": mine.get(key, builtin[key]), "default": builtin[key],
+			"extra": extra, "layout": only or layout,
+			"placeholders": extra if kind == "text" and isinstance(extra, tuple) else ()}
+
+	sections = [{"title": title, "layout": layout,
+		"custom": any(k in mine for k in [f[0] for f in fields] + [show]),
+		"show": {"key": show, "value": mine.get(show, 1)} if show else None,
+		"fields": [field(layout, *f) for f in fields]} for title, layout, show, fields in SCHEMA]
 	bank = frappe.db.get_value("Company", company, [f for f, _l in BANK_FIELDS], as_dict=True) or {}
-	return {"sections": sections, "layout": layout_of(company), "documents": documents(company),
+	from a3_sola.api import letterhead
+
+	return {"sections": sections, "images": letterhead.images(company), "layout": layout_of(company), "documents": documents(company),
 		"bank": [{"key": f, "label": label, "value": bank.get(f) or ""} for f, label in BANK_FIELDS]}
 
 

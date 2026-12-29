@@ -1,0 +1,34 @@
+{#- The full proposal document's pages, shared by the Solar Quotation, the Solar Proposal
+    Document and the design estimate: the cover (`cover`), then `pdoc`'s letter, About Us,
+    section 3 and the rest. A part switched off on Administration > Quotation Format is left
+    out with its page break, so no page is blank. -#}
+{%- from "templates/includes/print_frame.html" import frame_style -%}
+{#- The letter's data also brands every inner page, so it is made even where no letter prints. -#}
+{%- set letter = print_letter(pdoc) -%}
+{%- set shown = letter.shown -%}
+{%- set printed = namespace(any=false) -%}
+{%- macro new_page() -%}
+	{%- if printed.any %}<div style="page-break-before: always;"></div>{% endif %}
+	{%- set printed.any = true -%}
+{%- endmacro -%}
+{%- if shown.cover %}{{ new_page() }}{% include "templates/includes/print_cover.html" %}{% endif %}
+{%- if shown.letter %}
+{{ new_page() }}{% include "templates/includes/print_letter.html" %}
+{%- else %}
+{{ frame_style() }}
+{%- endif %}
+{%- if letter.about_pages is none %}
+{{ new_page() }}{% include "templates/includes/print_about_us.html" %}
+{%- elif letter.about_pages %}
+{{ new_page() }}{% include "templates/includes/print_about_own.html" %}
+{%- endif %}
+{%- if shown.summary or shown.specs %}
+{%- set summary = print_summary(pdoc) -%}
+{%- set components = print_components(pdoc) -%}
+{%- if shown.summary or components.rows %}
+{{ new_page() }}{% include "templates/includes/print_summary.html" %}
+{%- endif %}
+{%- endif %}
+{{ new_page() }}
+{%- set rest = print_rest(pdoc) -%}
+{% include "templates/includes/print_rest.html" %}

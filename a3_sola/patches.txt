@@ -434,3 +434,5 @@ a3_sola.patches.v1_3.purchase_invoice_print_tidy
 a3_sola.patches.v1_3.prime_structure_terms
 # Each company's quotation format (Administration > Quotation Format); Prime keeps its wording.
 a3_sola.patches.v1_3.quotation_format_per_company
+# The onboarding checklist's Branding task opens Quotation Format, where the logo and letterhead are uploaded.
+a3_sola.patches.v1_3.branding_task_route
