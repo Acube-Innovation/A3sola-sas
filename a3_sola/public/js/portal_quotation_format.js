@@ -68,6 +68,120 @@
 	layoutSelect.addEventListener("change", showLayout);
 	showLayout();
 
+	/* ---- lists as rows: add, edit, move, remove. The field's textarea keeps the value. */
+
+	function el(tag, attrs, text) {
+		var node = document.createElement(tag);
+		Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+		if (text) node.textContent = text;
+		return node;
+	}
+
+	function button(text, label, onClick) {
+		var b = el("button", { type: "button", "class": "a3s-btn a3s-btn--secondary a3s-btn--sm", "aria-label": label }, text);
+		b.addEventListener("click", onClick);
+		return b;
+	}
+
+	/* The up, down and remove buttons of `items[i]`. */
+	function rowButtons(into, items, i, what, redraw) {
+		function move(to) {
+			items.splice(to, 0, items.splice(i, 1)[0]);
+			redraw(true);
+		}
+		var up = button("↑", "Move " + what + " up", function () { move(i - 1); });
+		var down = button("↓", "Move " + what + " down", function () { move(i + 1); });
+		up.disabled = i === 0;
+		down.disabled = i === items.length - 1;
+		into.append(up, down, button("Remove", "Remove " + what, function () { items.splice(i, 1); redraw(true); }));
+	}
+
+	/* Rows for the lines of `text` in `box`; `change` takes the new text. With `indent`, a line
+	   can be a sub-point: two leading spaces. */
+	function lineRows(box, text, indent, emptyHint, change) {
+		var rows = text.split("\n").filter(function (l) { return l.trim(); }).map(function (l) {
+			return { text: l.trim(), sub: indent && /^(\s\s|\t)/.test(l) };
+		});
+		function write() {
+			change(rows.filter(function (r) { return r.text.trim(); }).map(function (r) {
+				return (r.sub ? "  " : "") + r.text.trim();
+			}).join("\n"));
+		}
+		function draw(changed) {
+			box.textContent = "";
+			rows.forEach(function (row, i) {
+				var line = el("div", { "class": "a3s-qf__row" });
+				var input = el("textarea", { rows: "2", "aria-label": "Point " + (i + 1) });
+				input.value = row.text;
+				input.addEventListener("input", function () { row.text = input.value.replace(/\n/g, " "); write(); });
+				line.append(input);
+				if (indent) {
+					var label = el("label", { "class": "a3s-qf__check" });
+					var check = el("input", { type: "checkbox" });
+					check.checked = row.sub;
+					check.addEventListener("change", function () { row.sub = check.checked; write(); });
+					label.append(check, document.createTextNode("Sub-point"));
+					line.append(label);
+				}
+				rowButtons(line, rows, i, "point " + (i + 1), draw);
+				box.append(line);
+			});
+			if (!rows.length && emptyHint) box.append(el("p", { "class": "a3s-field__hint" }, emptyHint));
+			box.append(button("+ Add", "Add a point", function () {
+				rows.push({ text: "", sub: false });
+				draw(false);
+				box.querySelectorAll("textarea")[rows.length - 1].focus();
+			}));
+			if (changed) write();
+		}
+		draw(false);
+	}
+
+	var editors = [];
+	form.querySelectorAll("[data-qf-rows]").forEach(function (field) {
+		var box = el("div", { "class": "a3s-qf__rows" });
+		field.hidden = true;
+		field.after(box);
+		var hint = field.dataset["default"] ? "Nothing here: the default prints. To leave a section off, untick it under Sections shown." : "";
+		editors.push(function () {
+			lineRows(box, field.value, field.dataset.qf === "terms" || field.dataset.qf === "schedule", hint, function (text) { field.value = text; });
+		});
+	});
+
+	var sectionsField = form.querySelector('[data-qf="sections"]');
+	var sectionsBox = form.querySelector("[data-qf-sections]");
+	function drawSections() {
+		var list = JSON.parse(sectionsField.value || "[]");
+		function write() { sectionsField.value = JSON.stringify(list); }
+		function draw(changed) {
+			sectionsBox.textContent = "";
+			list.forEach(function (section, i) {
+				var card = el("div", { "class": "a3s-qf__own-section" });
+				var head = el("div", { "class": "a3s-qf__row" });
+				var title = el("input", { type: "text", "aria-label": "Heading of section " + (i + 1), placeholder: "Heading", maxlength: "100" });
+				title.value = section.title;
+				title.addEventListener("input", function () { section.title = title.value; write(); });
+				head.append(title);
+				rowButtons(head, list, i, "section " + (i + 1), draw);
+				var rows = el("div", { "class": "a3s-qf__rows" });
+				card.append(head, rows);
+				sectionsBox.append(card);
+				lineRows(rows, section.text, true, "", function (text) { section.text = text; write(); });
+			});
+			sectionsBox.append(button("+ Add a section", "Add a section", function () {
+				list.push({ title: "", text: "" });
+				draw(false);
+				sectionsBox.querySelectorAll('input[type="text"]')[list.length - 1].focus();
+			}));
+			if (changed) write();
+		}
+		draw(false);
+	}
+	editors.push(drawSections);
+
+	function drawEditors() { editors.forEach(function (draw) { draw(); }); }
+	drawEditors();
+
 	var saved = JSON.stringify(collect());
 	window.addEventListener("beforeunload", function (e) {
 		if (JSON.stringify(collect()) !== saved) { e.preventDefault(); e.returnValue = ""; }
@@ -80,6 +194,7 @@
 			if (f.type === "checkbox") f.checked = f.dataset.default === "1";
 			else f.value = f.dataset.default;
 		});
+		drawEditors();
 		setStatus("Default put back. Save to keep it.", "warn");
 	});
 

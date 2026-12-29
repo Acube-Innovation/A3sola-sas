@@ -99,14 +99,14 @@
   {#- The inverter's line is second, after the system's. #}
   {%- set others = [] %}{%- set inverter = [] %}
   {%- for w in rest.warranty_items %}{% set _ = (inverter if w.kind == "inverter" else others).append(w.short or ([w.text] + w["sub"]) | join(" ")) %}{% endfor %}
-  <p class="pp-section"><strong>Warranty: -</strong> {{ qf.warranty_note }}</p>
+  <p class="pp-section"><strong>{{ qf.warranty_heading }}</strong> {{ qf.warranty_note }}</p>
   <ol class="pp-list">{% for line in others[:1] + inverter + others[1:] %}<li>{{ line }}</li>{% endfor %}</ol>
   {%- endif %}
 
   {%- if qf.show_payment %}
   {#- One block, so the heading and its table never part over a page break. #}
   <div class="pp-keep">
-  <p class="pp-label">Payment and Terms: -</p>
+  <p class="pp-label">{{ qf.payment_heading }}</p>
   <table class="pp-grid pp-pay">
     <thead><tr><th style="width:10%">Stage</th><th>Payment</th></tr></thead>
     <tbody>
@@ -119,7 +119,7 @@
   {%- endif %}
 
   {%- if qf.show_terms %}
-  <p class="pp-label">Commercial Terms and Conditions: -</p>
+  <p class="pp-label">{{ qf.terms_heading }}</p>
   {%- if rest.kseb and qf.show_kseb %}
   <ul class="pp-list">
     <li><span class="pp-mark"><strong>{{ qf.kseb_heading }}</strong></span><br>
@@ -132,6 +132,13 @@
   <ul class="pp-list"><li><strong>Delivery:</strong><div class="pp-terms">{{ rest.schedule_html }}</div></li></ul>
   {%- endif %}
   {%- endif %}
+
+  {%- for s in rest.custom_sections %}
+  <div class="pp-keep">
+  <p class="pp-label">{{ s.title }}</p>
+  <div class="pp-terms">{{ s.html }}</div>
+  </div>
+  {%- endfor %}
 
   {%- if qf.show_bank and qf.show_payment %}
   <div class="pp-bank">

@@ -951,6 +951,7 @@ def apply_format(out, mine):
 		if mine.get("scope_" + side):
 			parts = [line.partition(":") for line in qf.lines(mine["scope_" + side])]
 			out["scope"][side] = [{"category": a.strip() if sep else "", "text": (b if sep else a).strip()} for a, sep, b in parts]
+	out["custom_sections"] = [{"title": s["title"], "html": qf.lines_to_html(s["text"])} for s in mine.get("sections") or []]
 	if mine.get("show_qr") == 0:
 		out["payment_qr"] = ""
 
@@ -1335,7 +1336,7 @@ def section_lines(rest):
 
 	bank_rows = len(rest.get("bank") or []) + len(rest.get("bank_credentials") or [])
 	scope = rest.get("scope") or {}
-	return {
+	need = {
 		"terms": 2 + html_lines(rest.get("terms_html")) + (lines(rest["validity"]) if rest.get("validity") else 0),
 		"payment": 2 + sum(lines(t) for t in rest.get("payment_terms") or [])
 			+ 1.5 + max(bank_rows * 1.4 + 1, 11 if rest.get("payment_qr") else 0),
@@ -1345,6 +1346,9 @@ def section_lines(rest):
 		"scope_customer": 1.5 + sum(lines("{0}: {1}".format(x.get("category"), x.get("text"))) for x in scope.get("customer") or []),
 		"way_forward": 2.5 + sum(lines(p, 82) for p in rest.get("way_forward") or []) + 7,  # the contacts' table
 	}
+	for i, section in enumerate(rest.get("custom_sections") or []):
+		need["extra{0}".format(i)] = 2 + html_lines(section["html"])
+	return need
 
 
 def flow_pages(rest):
@@ -1352,7 +1356,10 @@ def flow_pages(rest):
 	need = section_lines(rest)
 	pages, used = [[]], 0
 	hidden = rest.get("hidden") or []
-	for key in FLOW:
+	order = list(FLOW)
+	# The company's own sections come before Way forward.
+	order[-1:-1] = ["extra{0}".format(i) for i in range(len(rest.get("custom_sections") or []))]
+	for key in order:
 		if key.replace("scope_company", "scope").replace("scope_customer", "scope") in hidden:
 			continue
 		if pages[-1] and used + need[key] > TERMS_PAGE_LINES:

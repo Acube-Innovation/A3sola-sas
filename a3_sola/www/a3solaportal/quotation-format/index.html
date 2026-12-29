@@ -17,7 +17,13 @@
 	.a3s-qf__head .a3s-edit__card-title { margin: 0; flex: 1; }
 	.a3s-qf textarea { font: inherit; font-size: 0.875rem; line-height: 1.5; resize: vertical; min-height: 7rem; }
 	.a3s-qf input[type="color"] { height: 2.5rem; width: 5rem; padding: 0.2rem; }
+	.a3s-qf__rows { display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+	.a3s-qf__row > input { flex: 1 1 10rem; min-width: 0; }
+	.a3s-qf__row { display: flex; gap: 0.35rem; align-items: flex-start; flex-wrap: wrap; }
+	.a3s-qf__row textarea { flex: 1 1 14rem; min-height: 0; }
+	.a3s-qf__own-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; border: 1px solid var(--color-border); border-radius: 0.75rem; padding: 0.75rem; margin-bottom: 0.75rem; }
 	.a3s-qf__check { display: flex; gap: 0.5rem; align-items: center; }
+	.a3s-qf__row .a3s-qf__check { white-space: nowrap; align-self: center; }
 	.a3s-qf__own { font-size: 0.75rem; font-weight: 700; color: var(--color-accent-hover); }
 	.a3s-qf-view.a3s-modal { display: flex; flex-direction: column; align-items: stretch; padding: 0; background: #fff; z-index: 2000; }
 	.a3s-qf-view[hidden] { display: none; }
@@ -76,13 +82,19 @@
 			<div class="a3s-form__grid">
 				{%- for f in s.fields %}
 				{%- set id = "qf-" ~ f.key %}
-				{%- if f.type == "bool" %}
+				{%- if f.type == "sections" %}
+				<div class="a3s-field a3s-field--wide">
+					<p class="a3s-field__hint">Each prints with your heading and points: after the commercial terms (short layout), or before Way forward (full document).</p>
+					<textarea data-qf="{{ f.key }}" data-default="{{ f.default | e }}" hidden>{{ f.value | e }}</textarea>
+					<div data-qf-sections></div>
+				</div>
+				{%- elif f.type == "bool" %}
 				<label class="a3s-qf__check"><input type="checkbox" data-qf="{{ f.key }}" data-default="{{ f.default }}"{% if f.value %} checked{% endif %}> {{ f.label | e }}</label>
 				{%- else %}
 				<div class="a3s-field{% if f.type in ('text', 'lines') %} a3s-field--wide{% endif %}">
 					<label for="{{ id }}">{{ f.label | e }}</label>
 					{%- if f.type == "lines" %}
-					<textarea id="{{ id }}" rows="6" data-qf="{{ f.key }}" data-default="{{ f.default | e }}">
+					<textarea id="{{ id }}" rows="6"{% if f.key != "about_us" %} data-qf-rows{% endif %} data-qf="{{ f.key }}" data-default="{{ f.default | e }}">
 {{ f.value | e }}</textarea>
 					{%- elif f.type == "choice" %}
 					<select id="{{ id }}" data-qf="{{ f.key }}" data-default="{{ f.default | e }}">

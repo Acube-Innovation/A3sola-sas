@@ -32,6 +32,8 @@ BANK_FIELDS = (("payee_legal_name", "Account name"), ("payee_bank_name", "Bank")
 #: A new page in the company's own About Us text.
 PAGE_BREAK = "---"
 ABOUT_PAGE_LINES, ABOUT_LINE_CHARS = 34, 75
+#: The company's own headed sections.
+SECTION_LIMIT = 8
 
 #: (section title, layouts it applies to, [(key, type, label, built-in, extra)])
 #: types: text, lines (a textarea), int (extra = (min, max)), bool, colour, choice (extra = options).
@@ -44,6 +46,9 @@ SCHEMA = (
 		("ref_prefix", "text", "Reference prefix", None, "As in PE/201226/01"),
 		("validity_days", "int", "Valid for (days, 0 hides the line)", 15, (0, 365)),
 		("validity_text", "text", "Validity wording", "This offer is valid till {date}.", ("date",)),
+		("warranty_heading", "text", "Warranty heading", "Warranty: -", None),
+		("payment_heading", "text", "Payment heading", "Payment and Terms: -", None),
+		("terms_heading", "text", "Terms heading", "Commercial Terms and Conditions: -", None),
 		("subsidy_note", "text", "Subsidy note", "Subsidy of Rs {amount} will be credited to the customer's bank account.", ("amount",)),
 	]),
 	("Sections shown", "both", [
@@ -66,12 +71,13 @@ SCHEMA = (
 		("module_years", "int", "Panel product warranty years (0 = as the make records)", 0, (0, 50)),
 		("module_wording", "choice", "Panel warranty wording", "",
 			(("", "As the layout has it"), ("split", "Product and performance years"), ("output", "Output guarantee"), ("plain", "Years only"))),
-		("extra_warranty", "lines", "More warranty points, one per line", "", None),
+		("extra_warranty", "lines", "More warranty points", "", None),
 	]),
-	("Payment stages", "both", [("payment_stages", "lines", "One stage per line", None, None)]),
+	("Payment stages", "both", [("payment_stages", "lines", "Payment stages", None, None)]),
 	("Commercial terms", "both", [
-		("terms", "lines", "One point per line. Start a line with two spaces for a sub-point", None, None),
+		("terms", "lines", "Terms (tick Sub-point to indent one under the point above)", None, None),
 	]),
+	("Your own sections", "both", [("sections", "sections", "Sections of your own", [], None)]),
 	("Look", "short", [
 		("highlight", "colour", "Highlight colour", "#ffff00", None),
 		("accent", "colour", "Accent colour", "#e3120b", None),
@@ -80,19 +86,19 @@ SCHEMA = (
 	]),
 	("Cover and letter", "long", [
 		("cover_title", "text", "Cover title (empty = Solar Project Quotation / Proposal)", "", None),
-		("letter_opening", "lines", "Letter opening, one paragraph per line", None, None),
-		("letter_closing", "lines", "Letter closing, one paragraph per line", None, None),
+		("letter_opening", "lines", "Letter opening, one paragraph per row", None, None),
+		("letter_closing", "lines", "Letter closing, one paragraph per row", None, None),
 	]),
 	("About Us", "long", [
 		("about_us", "lines", "Your own About Us and Components pages (empty = the built-in pages). "
 			"'# ' starts a heading, '- ' a bullet, a line of --- a new page", "", None),
 	]),
 	("Schedule, scope and way forward", "long", [
-		("schedule", "lines", "Delivery schedule, one point per line", None, None),
-		("scope_company", "lines", "Your scope, one 'Category: text' per line", None, None),
-		("scope_customer", "lines", "Customer's scope, one 'Category: text' per line", None, None),
-		("way_forward", "lines", "Way forward, one paragraph per line", None, None),
-		("contacts", "lines", "Contacts, one 'Name | Designation | Phone' per line (up to 3)", None, None),
+		("schedule", "lines", "Delivery schedule", None, None),
+		("scope_company", "lines", "Your scope, each as 'Category: text'", None, None),
+		("scope_customer", "lines", "Customer's scope, each as 'Category: text'", None, None),
+		("way_forward", "lines", "Way forward, one paragraph per row", None, None),
+		("contacts", "lines", "Contacts, each as 'Name | Designation | Phone' (up to 3)", None, None),
 	]),
 )
 FIELDS = {f[0]: f for _t, _l, fields in SCHEMA for f in fields}
@@ -245,6 +251,9 @@ def check_fits(mine):
 		# The contacts' table under Way forward runs taller than section_lines reckons.
 		if mine.get(key) and need[section] + (4 if key == "way_forward" else 0) > pc.TERMS_PAGE_LINES:
 			frappe.throw(_("{0}: too long for one page of the full document. Shorten it.").format(FIELDS[key][2]))
+	for row in mine.get("sections") or []:
+		if pc.section_lines({"custom_sections": [{"html": lines_to_html(row["text"])}]})["extra0"] > pc.TERMS_PAGE_LINES:
+			frappe.throw(_("{0}: too long for one page of the full document. Shorten it.").format(row["title"]))
 	if mine.get("letter_opening") or mine.get("letter_closing"):
 		letter = {"date": "01.01.2026", "to": "x" * 40, "place": "x" * 30, "dear": "Dear Sir/Madam,", "short": False,
 			"intro": "x" * 70, "points": ["x" * 150] * 2, "remarks": [], "company_name": "x" * 40,
@@ -253,6 +262,28 @@ def check_fits(mine):
 			"closing": lines(mine.get("letter_closing")) or list(pc.LETTER_CLOSING)}
 		if pc._letter_height(letter, pc.LETTER_MIN_PT) > pc.LETTER_ROOM_PT:
 			frappe.throw(_("The covering letter is too long for one page. Shorten its opening or closing."))
+
+
+def _sections(value):
+	"""[{"title", "text"}]: the company's own sections, in the order they print."""
+	value = frappe.parse_json(value) if isinstance(value, str) else value
+	if not isinstance(value, list):
+		frappe.throw(_("Your own sections could not be read. Reload the page and try again."))
+	out = []
+	for row in value:
+		title, text = _text(row.get("title"), "text"), _text(row.get("text"), "lines")
+		if not title and not text:
+			continue
+		if not title or not text:
+			frappe.throw(_("Your own sections: each needs a heading and at least one point."))
+		if "<" in title + text or ">" in title + text:
+			frappe.throw(_("Your own sections: the characters < and > cannot be used."))
+		if len(title) > 100 or len(text) > TEXT_LIMIT:
+			frappe.throw(_("Your own sections: {0} is too long.").format(title[:40]))
+		out.append({"title": title, "text": text})
+	if len(out) > SECTION_LIMIT:
+		frappe.throw(_("Your own sections: {0} at most.").format(SECTION_LIMIT))
+	return out
 
 
 def clean(data, builtin, layout="short"):
@@ -277,6 +308,8 @@ def clean(data, builtin, layout="short"):
 		elif kind == "choice":
 			if value not in [o[0] for o in extra]:
 				frappe.throw(_("{0}: choose one of the options.").format(label))
+		elif kind == "sections":
+			value = _sections(value)
 		else:
 			value = _text(value, kind)
 			if not value or value == builtin[key]:
@@ -330,7 +363,11 @@ def layout_of(company):
 
 
 def page(company):
-	builtin, mine = defaults(company), own(company)
+	builtin, mine = defaults(company), dict(own(company))
+	# The page holds the sections as JSON in one field.
+	builtin["sections"] = "[]"
+	if "sections" in mine:
+		mine["sections"] = json.dumps(mine["sections"], ensure_ascii=False)
 	sections = [{"title": title, "layout": layout, "custom": any(k[0] in mine for k in fields), "fields": [
 		{"key": k, "type": t, "label": label, "value": mine.get(k, builtin[k]), "default": builtin[k],
 			"extra": extra, "placeholders": extra if t == "text" and isinstance(extra, tuple) else ()}

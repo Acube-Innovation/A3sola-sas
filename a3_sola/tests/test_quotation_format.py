@@ -39,3 +39,10 @@ class TestQuotationFormat(FrappeTestCase):
 	def test_untouched_built_ins_are_not_judged(self):
 		builtin = dict(BUILTIN, terms="\n".join(["a < b"] * 2000))  # as defaults() returns it
 		self.assertEqual(qf.clean({"terms": builtin["terms"]}, builtin, "long"), {})
+
+	def test_own_sections(self):
+		kept = qf.clean({"sections": '[{"title": "Notes", "text": "One\\nTwo"}, {"title": "", "text": ""}]'}, BUILTIN)
+		self.assertEqual(kept, {"sections": [{"title": "Notes", "text": "One\nTwo"}]})
+		self.assertEqual(qf.clean({"sections": "[]"}, BUILTIN), {})
+		for bad in ([{"title": "No points"}], [{"title": "<b>", "text": "x"}], [{"title": "t", "text": "x"}] * 9):
+			self.assertRaises(frappe.ValidationError, qf.clean, {"sections": bad}, BUILTIN)
