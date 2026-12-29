@@ -165,7 +165,8 @@ def _company(company, letter_head=None):
 			address = "\n".join(p for p in (first, second) if p)
 	if not address and home:
 		address = get_value("office_address") or ""
-	return {"logo": logo, "address_lines": [line.strip() for line in address.splitlines() if line.strip()],
+	# The drawn blue bands are the site company's own design; others get the neutral one.
+	return {"logo": logo, "neutral": not home, "address_lines": [line.strip() for line in address.splitlines() if line.strip()],
 		**_letterhead_bands(company, letter_head)}
 
 
