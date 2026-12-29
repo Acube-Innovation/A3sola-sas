@@ -108,6 +108,10 @@
 		{%- endfor %}
 	</ol>
 {%- endmacro %}
+{%- macro own_section(s) %}
+	<h3><u>{{ s.title }}</u></h3>
+	<div class="a3r-rich">{{ s.html }}</div>
+{%- endmacro %}
 {%- macro scope_company_section() %}
 	<h2>{{ sec.scope }}.&nbsp; Scope of Work</h2>
 	<h4>{{ sec.scope }}.1.&nbsp; {{ rest.company_scope_label }}</h4>
@@ -133,7 +137,7 @@
 <div style="page-break-before: always;"></div>
 {% call page(letter, "a3r") %}
 	{%- for key in keys %}
-	<div class="a3r-section{% if not loop.first %} a3r-gap{% endif %}">{{ sections[key]() }}</div>
+	<div class="a3r-section{% if not loop.first %} a3r-gap{% endif %}">{% if key.startswith("extra") %}{{ own_section(rest.custom_sections[key[5:]|int]) }}{% else %}{{ sections[key]() }}{% endif %}</div>
 	{%- endfor %}
 {% endcall %}
 {%- endfor %}
