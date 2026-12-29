@@ -4,7 +4,14 @@
     gives all of them. Each page is a whole A4 sheet sized from the page width, as the
     cover is; the page's own content goes in `{% call page(brand) %}...{% endcall %}`,
     inside the text column. -#}
-{%- macro facets(bottom=False) -%}
+{%- macro facets(bottom=False, neutral=False) -%}
+{%- if neutral %}
+<svg class="a3l-art{% if bottom %} a3l-art--bottom{% endif %}" viewBox="0 0 2000 300" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+	<path d="M0,0 H2000 V70 C1400,200 800,20 0,150 Z" fill="#eef1f7"/>
+	<path d="M0,150 C800,20 1400,200 2000,70 V90 C1400,220 800,40 0,170 Z" fill="#f5a623"/>
+	<path d="M0,0 H2000 V18 H0 Z" fill="#16294a"/>
+</svg>
+{%- else %}
 <svg class="a3l-art{% if bottom %} a3l-art--bottom{% endif %}" viewBox="0 0 2000 300" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 	<polygon points="0,0 2000,0 2000,300 1500,160 900,210 300,120 0,190" fill="#eef6fb"/>
 	<polygon points="700,0 1250,0 980,190" fill="#d9ecf6"/>
@@ -14,6 +21,7 @@
 	<polygon points="300,120 700,0 980,190" fill="#e8f3f9"/>
 	<polygon points="1500,160 2000,230 2000,300" fill="#d2e8f4"/>
 </svg>
+{%- endif %}
 {%- endmacro -%}
 {%- macro icon(kind) -%}
 <svg class="a3l-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -35,7 +43,7 @@
 	{%- if brand.header_image %}
 	<img class="a3l-band" src="{{ brand.header_image }}" alt="">
 	{%- else %}
-	{{ facets() }}
+	{{ facets(neutral=brand.neutral) }}
 	{%- if brand.logo %}<img class="a3l-logo" src="{{ brand.logo }}" alt="">{% endif %}
 	{%- if brand.website %}<p class="a3l-web">{{ icon("web") }}<span>{{ brand.website }}</span></p>{% endif %}
 	{%- endif %}
@@ -43,7 +51,7 @@
 	{%- if brand.footer_image %}
 	<img class="a3l-band a3l-band--bottom" src="{{ brand.footer_image }}" alt="">
 	{%- else %}
-	{{ facets(bottom=True) }}
+	{{ facets(bottom=True, neutral=brand.neutral) }}
 	<div class="a3l-foot">
 		<div class="a3l-foot__left">
 			{%- if brand.address_lines %}{{ icon("pin") }}<span>{{ brand.address_lines | join("<br>") }}</span>{% endif %}
