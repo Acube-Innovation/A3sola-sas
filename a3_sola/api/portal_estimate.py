@@ -1531,20 +1531,39 @@ def download_pdf(name, view=0):
 	"""The estimate as a PDF to save or send, laid out as the client's proposal document -
 	cover, letter, About Us, the system, its cost and the terms - on the company letterhead.
 	With `view`, opened in the browser instead of saved."""
-	from frappe.utils.pdf import get_pdf
-
 	from a3_sola.api.documents import customer_file_name
 
 	doc = _load(name, "read")
+	frappe.local.response.filename = customer_file_name(_customer(doc), "Design Estimate {0}".format(doc.name))
+	frappe.local.response.filecontent = estimate_pdf(doc)
+	frappe.local.response.type = "pdf" if cint(view) else "download"
+
+
+def estimate_pdf(doc):
+	"""The bytes of download_pdf, for an estimate the caller has checked read on."""
+	from frappe.utils.pdf import get_pdf
+
+	from a3_sola.api.print_cover import prints_as_prime
+
+	if prints_as_prime(doc.company):
+		# The same layout as the company's quotation and proposal.
+		frappe.flags.ignore_print_permissions = True
+		try:
+			return frappe.get_print(doc.doctype, doc.name, "Prime Estimate", doc=doc, as_pdf=True)
+		finally:
+			frappe.flags.ignore_print_permissions = False
 	body = frappe.render_template("a3_sola/templates/print/design_estimate_document.html", {"doc": document_doc(doc)})
 	# Each page is a whole A4 sheet of its own (print_frame.html), so the PDF has no margins:
 	# as the Solar Proposal Document print format, whose margins are all 0.
 	html = ('<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
 		".print-format { margin-top: 0mm; margin-bottom: 0mm; margin-left: 0mm; margin-right: 0mm; }"
 		"body { margin: 0; }</style></head><body>" + body + "</body></html>")
-	frappe.local.response.filename = customer_file_name(_customer(doc), "Design Estimate {0}".format(doc.name))
-	frappe.local.response.filecontent = get_pdf(html)
-	frappe.local.response.type = "pdf" if cint(view) else "download"
+	return get_pdf(html)
+
+
+def estimate_print_doc(doc):
+	"""Jinja: document_doc for the Prime Estimate print format."""
+	return document_doc(doc)
 
 
 def document_doc(doc):

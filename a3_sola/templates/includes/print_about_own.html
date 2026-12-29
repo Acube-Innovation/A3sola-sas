@@ -1,0 +1,29 @@
+{#- The company's own About Us pages (Administration > Quotation Format), in the shared frame.
+    Plain text: quotation_format refuses < and >. -#}
+{%- from "templates/includes/print_frame.html" import page -%}
+{%- for blocks in letter.about_pages %}
+{%- if not loop.first %}<div style="page-break-before: always;"></div>{% endif %}
+{% call page(letter, "a3a") %}
+	{%- for kind, text in blocks %}
+	{%- if kind == "h2" %}<h2>{{ text }}</h2>{% elif kind == "li" %}<ul><li>{{ text }}</li></ul>{% else %}<p>{{ text }}</p>{% endif %}
+	{%- endfor %}
+{% endcall %}
+{%- endfor %}
+<style>
+	.a3a .a3l-body { left: 13%; right: 8.5%; top: 15%; font-size: 13pt; line-height: 1.55; }
+	.a3a p { margin: 0; text-align: justify; }
+	.a3a h2 { margin: 0 0 4pt -18pt; font-family: inherit; font-size: 16pt; font-weight: 700; color: #1f1f1f; }
+	.a3a p + h2 { margin-top: 14pt; }
+	.a3a h3 { margin: 0; font-family: inherit; font-size: 13pt; font-weight: 700; color: #1f1f1f; }
+	.a3a-items { margin: 4pt 0 0; padding-left: 18pt; }
+	.a3a-items > li { margin: 0 0 2pt; font-weight: 700; }
+	.a3a-items > li > * { font-weight: 400; }
+	.a3a-items > li > h3 { font-weight: 700; }
+	.a3a-items > li.a3a-cont { list-style: none; }
+	.a3a-items > li.a3a-gap { margin-top: 26pt; }
+	.a3a-items ul { margin: 0; padding-left: 20pt; list-style: disc; }
+	.a3a-items ul li { text-align: justify; }
+	.a3a-close { margin-top: 26pt !important; }
+	.a3a ul { margin: 0 0 2pt; padding-left: 20pt; list-style: disc; }
+	.a3a p, .a3a h2 + p { margin-bottom: 6pt; }
+</style>

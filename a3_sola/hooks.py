@@ -94,5 +94,7 @@ jinja = {
 		"a3_sola.api.print_cover.print_rest",
 		"a3_sola.api.print_cover.print_package",
 		"a3_sola.api.quotation_option.quotation_print_doc",
+		"a3_sola.api.portal_estimate.estimate_print_doc",
+		"a3_sola.api.quotation_format.quotation_format_settings",
 	],
 }
