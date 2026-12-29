@@ -430,3 +430,7 @@ a3_sola.patches.v1_3.package_proposal_counts
 a3_sola.patches.v1_3.procurement_lists_refill
 # The Purchase Invoice print leaves out its all-zero stock columns and the fields nobody reads on a supplier bill.
 a3_sola.patches.v1_3.purchase_invoice_print_tidy
+# Prime's terms: the structure cost line, shortened.
+a3_sola.patches.v1_3.prime_structure_terms
+# Each company's quotation format (Administration > Quotation Format); Prime keeps its wording.
+a3_sola.patches.v1_3.quotation_format_per_company

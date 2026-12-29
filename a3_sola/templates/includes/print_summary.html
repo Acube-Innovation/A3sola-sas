@@ -49,8 +49,8 @@
 {%- endmacro -%}
 {%- set later = cp.pages[1:] if cp.under_summary else cp.pages -%}
 {% call page(letter, "a3s3") %}
-	<h2>3.&nbsp; Proposed Clean Energy Solution</h2>
-	<h3>3.1.&nbsp; <u>Executive Summary</u></h3>
+	<h2>{{ summary.sections.main }}.&nbsp; Proposed Clean Energy Solution</h2>
+	<h3>{{ summary.sections.main }}.1.&nbsp; <u>Executive Summary</u></h3>
 	<table class="a3s3-table">
 		<colgroup><col style="width: 13%"><col style="width: 47%"><col style="width: 40%"></colgroup>
 		<tr><th>Sl No</th><th>Particulars</th><th>Description</th></tr>
@@ -59,7 +59,7 @@
 		{%- endfor %}
 	</table>
 	{%- if summary.layout %}
-	<h3 class="a3s3-next">3.2.&nbsp; <u>Tentative Layout</u></h3>
+	<h3 class="a3s3-next">{{ summary.sections.main }}.2.&nbsp; <u>Tentative Layout</u></h3>
 	<img class="a3s3-layout" src="{{ summary.layout }}" alt="Tentative layout">
 	{%- endif %}
 	{%- if cp.under_summary and cp.pages %}{{ components_table(cp.pages[0], True, not later) }}{% endif %}

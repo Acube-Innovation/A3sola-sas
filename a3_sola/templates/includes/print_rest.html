@@ -109,16 +109,16 @@
 	</ol>
 {%- endmacro %}
 {%- macro scope_company_section() %}
-	<h2>4.&nbsp; Scope of Work</h2>
-	<h4>4.1.&nbsp; {{ rest.company_scope_label }}</h4>
+	<h2>{{ sec.scope }}.&nbsp; Scope of Work</h2>
+	<h4>{{ sec.scope }}.1.&nbsp; {{ rest.company_scope_label }}</h4>
 	<ul>{% for s in rest.scope.company %}<li>{% if s.category %}{{ s.category }}: {% endif %}{{ s.text }}</li>{% endfor %}</ul>
 {%- endmacro %}
 {%- macro scope_customer_section() %}
-	<h4>4.2.&nbsp; {{ rest.customer_scope_label }}</h4>
+	<h4>{{ sec.scope }}.2.&nbsp; {{ rest.customer_scope_label }}</h4>
 	<ul>{% for s in rest.scope.customer %}<li>{% if s.category %}{{ s.category }}: {% endif %}{{ s.text }}</li>{% endfor %}</ul>
 {%- endmacro %}
 {%- macro way_forward_section() %}
-	<h2>5.&nbsp; Way Forward</h2>
+	<h2>{{ sec.way }}.&nbsp; Way Forward</h2>
 	<div class="a3r-forward">{% for p in rest.way_forward %}<p>{{ p }}</p>{% endfor %}</div>
 	<table class="a3r-contact">
 		<tr>{% for name, designation, phone in rest.contacts %}<td>{{ name }}<br>{{ designation }}<br>{{ phone }}</td>{% endfor %}</tr>

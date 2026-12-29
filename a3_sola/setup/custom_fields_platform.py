@@ -63,6 +63,15 @@ PLATFORM_CUSTOM_FIELDS = {
 			"no_copy": 1,
 			"description": "JSON: the company's own WhatsApp/email texts (Administration > Share messages).",
 		},
+		{
+			"fieldname": "a3s_quotation_format",
+			"label": "Quotation Format",
+			"fieldtype": "Long Text",
+			"insert_after": "a3s_share_messages",
+			"hidden": 1,
+			"no_copy": 1,
+			"description": "JSON: the company's own quotation wording and look (Administration > Quotation Format).",
+		},
 	],
 	"User": [
 		{

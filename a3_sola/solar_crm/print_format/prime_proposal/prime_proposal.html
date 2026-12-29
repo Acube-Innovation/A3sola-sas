@@ -6,15 +6,15 @@
 {%- set letter = print_letter(doc) -%}
 {%- set pkg = print_package(doc) -%}
 {%- set rest = print_rest(doc) -%}
+{%- set qf = quotation_format_settings(doc) -%}
 {%- set subsidy_items = ["PM Surya Ghar Subsidy Amount", "Effective Price After Subsidy"] -%}
 {#- Prime prints the plant price alone: no total lines under it. -#}
 {%- set hidden_items = ["Total", "Customer Payable Final Project Price"] -%}
-{#- Prime's own REF (PE/ddmmyy/serial, _R2 for a revision) and validity, not the site's.
+{#- The layout's own REF (prefix/ddmmyy/serial, _R2 for a revision) and validity, not the site's.
     The serial is the proposal's; a quotation with no proposal takes its own number. -#}
-{%- set ref = "PE/" ~ frappe.utils.formatdate(doc.proposal_date, "ddMMyy")
+{%- set ref = qf.ref_prefix ~ "/" ~ frappe.utils.formatdate(doc.proposal_date, "ddMMyy")
     ~ "/%02d"|format((doc.proposal_sequence or doc.name.split("-")[-1])|int)
     ~ ("_R%s"|format(doc.current_version) if (doc.current_version or 0)|int > 1 else "") -%}
-{%- set validity_days = 15 -%}
 
 <div id="header-html">
   <div class="pp-head letter-head">
@@ -34,7 +34,7 @@
 </div>
 
 <div class="pp">
-  <h1>QUOTATION</h1>
+  <h1>{{ qf.heading }}</h1>
 
   <table class="pp-to"><tr>
     <td><strong>To,</strong><br><br>
@@ -43,9 +43,10 @@
       <div class="pp-ref-box"><strong>REF: {{ ref }}<br>DATE: {{ frappe.utils.formatdate(doc.proposal_date, "dd/MM/yyyy") }}</strong></div></td>
   </tr></table>
 
-  <p class="pp-sub"><strong>Sub:</strong> <span class="pp-red">Quotation for Supply of
-    {{ "%g KW"|format(pkg.capacity_kw) }} {{ pkg.connection_type }}
-    {{ rest.system_type or "On-Grid" }} system{% if pkg.panels %} with {{ pkg.panels }} Nos of solar panel{% endif %}.</span></p>
+  <p class="pp-sub"><strong>Sub:</strong> <span class="pp-red">{{ qf.subject
+    .replace("{capacity}", "%g KW"|format(pkg.capacity_kw)).replace("{phase}", pkg.connection_type or "")
+    .replace("{system}", rest.system_type or "On-Grid").replace("{panels}", pkg.panels|string)
+    .replace("{with_panels}", " with %s Nos of solar panel"|format(pkg.panels) if pkg.panels else "") }}</span></p>
 
   {# Solar plant cost: each option as the system prices it, the subsidy as a note under it. #}
   <table class="pp-grid pp-cost">
@@ -69,52 +70,60 @@
       {%- endfor %}
     {%- endfor %}
     {%- if subsidy.amount %}
-      <tr><td colspan="3" class="pp-c pp-big"><strong>Subsidy Rs {{ frappe.utils.fmt_money(subsidy.amount, precision=0) }} will be credit on customer bank account.</strong></td></tr>
+      <tr><td colspan="3" class="pp-c pp-big"><strong>{{ qf.subsidy_note.replace("{amount}", frappe.utils.fmt_money(subsidy.amount, precision=0)) }}</strong></td></tr>
     {%- endif %}
     </tbody>
   </table>
 
+  {%- if qf.show_products %}
   <table class="pp-grid pp-items">
     <thead><tr><th>Product</th><th style="width:28%">Brand</th><th style="width:20%">Quantity</th></tr></thead>
     <tbody>
     {%- for row in pkg.rows %}
       <tr>
-        <td>{{ row.product }}{% if row.spec %}<br><span class="pp-spec">({{ row.spec | replace("\n", "<br>") }})</span>{% endif %}</td>
+        <td>{{ row.product | replace("\n", "<br>") }}</td>
         <td>{{ (row.brand or "…") | replace("\n", "<br>") }}</td>
         <td>{{ row.qty or "as per required" }}</td>
       </tr>
     {%- endfor %}
     </tbody>
   </table>
-
-  {%- if doc.proposal_date %}
-  <p class="pp-section"><strong>Validity: - <span class="pp-mark">This Offer / Proposal are valid till
-    {{ frappe.utils.formatdate(frappe.utils.add_days(doc.proposal_date, validity_days), "d MMMM yyyy") | upper }}.</span></strong></p>
   {%- endif %}
 
+  {%- if doc.proposal_date and qf.validity_days %}
+  <p class="pp-section"><strong>Validity: - <span class="pp-mark">{{ qf.validity_text.replace("{date}",
+    frappe.utils.formatdate(frappe.utils.add_days(doc.proposal_date, qf.validity_days), "d MMMM yyyy") | upper) }}</span></strong></p>
+  {%- endif %}
 
-  {#- Prime's inverter warranty is a flat 10 years, second in the list, in place of the make's own. #}
-  {%- set others = [] %}
-  {%- for line in rest.warranty if not line.startswith("Inverter Warranty") %}{% set _ = others.append(line) %}{% endfor %}
-  <p class="pp-section"><strong>Warranty: -</strong> Warranty is provided directly by the manufacturer as per terms and conditions
-    mentioned in the User Manual / Warranty card.</p>
-  <ol class="pp-list">{% for line in others[:1] + ["Solar Inverter Warranty shall be for 10 years."] + others[1:] %}<li>{{ line }}</li>{% endfor %}</ol>
+  {%- if qf.show_warranty %}
+  {#- The inverter's line is second, after the system's. #}
+  {%- set others = [] %}{%- set inverter = [] %}
+  {%- for w in rest.warranty_items %}{% set _ = (inverter if w.kind == "inverter" else others).append(w.short or ([w.text] + w["sub"]) | join(" ")) %}{% endfor %}
+  <p class="pp-section"><strong>Warranty: -</strong> {{ qf.warranty_note }}</p>
+  <ol class="pp-list">{% for line in others[:1] + inverter + others[1:] %}<li>{{ line }}</li>{% endfor %}</ol>
+  {%- endif %}
 
+  {%- if qf.show_payment %}
+  {#- One block, so the heading and its table never part over a page break. #}
+  <div class="pp-keep">
   <p class="pp-label">Payment and Terms: -</p>
   <table class="pp-grid pp-pay">
     <thead><tr><th style="width:10%">Stage</th><th>Payment</th></tr></thead>
     <tbody>
-      <tr><td>1</td><td><strong>Downpayment against purchase order.</strong></td></tr>
-      <tr><td>2</td><td><strong>70% before material delivery.</strong></td></tr>
-      <tr><td>3</td><td><strong>30% after completion of work.</strong></td></tr>
+    {%- for stage in rest.payment_terms %}
+      <tr><td>{{ loop.index }}</td><td><strong>{{ stage }}</strong></td></tr>
+    {%- endfor %}
     </tbody>
   </table>
+  </div>
+  {%- endif %}
 
+  {%- if qf.show_terms %}
   <p class="pp-label">Commercial Terms and Conditions: -</p>
-  {%- if rest.kseb %}
+  {%- if rest.kseb and qf.show_kseb %}
   <ul class="pp-list">
-    <li><span class="pp-mark"><strong>KSEB Charges will be Included.</strong></span><br>
-      {#- Prime lists no net meter charge and no rental note. #}
+    <li><span class="pp-mark"><strong>{{ qf.kseb_heading }}</strong></span><br>
+      {#- No net meter charge and no rental note. #}
       {%- for row in rest.kseb if not row.item.startswith("Bi-Directional") %}<span class="pp-mark"><strong>{{ row.item }} = {{ row.amount_text }}/-</strong></span><br>{% endfor %}</li>
   </ul>
   {%- endif %}
@@ -122,7 +131,9 @@
   {%- if rest.schedule_html %}
   <ul class="pp-list"><li><strong>Delivery:</strong><div class="pp-terms">{{ rest.schedule_html }}</div></li></ul>
   {%- endif %}
+  {%- endif %}
 
+  {%- if qf.show_bank and qf.show_payment %}
   <div class="pp-bank">
     {%- if rest.payment_qr %}<img class="pp-qr" src="{{ rest.payment_qr }}" alt="">{% endif %}
     <p><strong>OUR BANK DETAILS:</strong></p>
@@ -133,6 +144,7 @@
       {%- endfor %}
     </strong></p>
   </div>
+  {%- endif %}
 </div>
 
 <div id="footer-html" class="visible-pdf">
@@ -158,22 +170,23 @@
   .pp-indent { display: inline-block; margin-left: 22px; white-space: nowrap; }
   .pp-ref { text-align: right; }
   .pp-ref-box { display: inline-block; text-align: left; }
-  .pp-sub { font-size: 14px; margin: 0 0 12px; }
-  .pp-red { color: #e3120b; font-weight: 700; }
+  .pp p.pp-sub { font-size: 14px; margin: 0 0 {{ qf.gap }}px !important; }
+  .pp-red { color: {{ qf.accent }}; font-weight: 700; }
   .pp-big { font-size: 14px; font-weight: 700; }
   .pp-bold td { font-weight: 700; }
   .pp-c { text-align: center; }
   .pp-r { text-align: right; }
   .pp-grid { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  .pp-cost { margin-bottom: {{ qf.gap }}px; }
+  .pp-keep { page-break-inside: avoid; }
   .pp-grid th, .pp-grid td { border: 1px solid #000; padding: 6px 8px; vertical-align: middle; }
   .pp-grid th { font-size: 13px; text-align: center; }
   .pp-items td { text-align: center; }
   .pp-pay th, .pp-pay td { text-align: left; }
-  .pp-spec { font-size: 11px; }
   .pp-label { font-weight: 700; }
   /* !important: Frappe's print CSS sets paragraph margins. */
-  .pp p.pp-section, .pp p.pp-label { margin: 24px 0 6px !important; }
-  .pp-mark { background: #ffff00; }
+  .pp p.pp-section, .pp p.pp-label { margin: {{ qf.gap }}px 0 6px !important; }
+  .pp-mark { background: {{ qf.highlight }}; }
   .pp-list { margin: 4px 0 10px 28px; padding: 0; }
   .pp-list li { margin-bottom: 3px; }
   .pp-terms ul, .pp-terms ol { margin: 4px 0 8px 28px; padding: 0; }

@@ -1,0 +1,131 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- Administration > Quotation Format (api/quotation_format): the quotation's layout, wording and
+    look, with a PDF preview of the unsaved form. Saved and previewed by portal_quotation_format.js.
+    A section of the other layout only is hidden (data-qf-layout). -#}
+<style>
+	.a3s-qf { max-width: 60rem; }
+	.a3s-qf__form { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+	/* min-width 0: a long option or line must not widen the grid on a phone. */
+	/* The cards and the frame set their own display, which would override `hidden`. */
+	.a3s-qf [hidden] { display: none !important; }
+	.a3s-qf > *, .a3s-qf__form > *, .a3s-qf .a3s-field { min-width: 0; }
+	.a3s-qf__doc { flex: 1 1 12rem; margin: 0; }
+	.a3s-qf__doc select { width: 100%; }
+	.a3s-qf__head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+	.a3s-qf__head .a3s-edit__card-title { margin: 0; flex: 1; }
+	.a3s-qf textarea { font: inherit; font-size: 0.875rem; line-height: 1.5; resize: vertical; min-height: 7rem; }
+	.a3s-qf input[type="color"] { height: 2.5rem; width: 5rem; padding: 0.2rem; }
+	.a3s-qf__check { display: flex; gap: 0.5rem; align-items: center; }
+	.a3s-qf__own { font-size: 0.75rem; font-weight: 700; color: var(--color-accent-hover); }
+	.a3s-qf-view.a3s-modal { display: flex; flex-direction: column; align-items: stretch; padding: 0; background: #fff; z-index: 2000; }
+	.a3s-qf-view[hidden] { display: none; }
+	.a3s-qf-view__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 1rem; }
+	.a3s-qf-view__frame { flex: 1; width: 100%; border: 0; }
+</style>
+
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Quotation Format</h2>
+		<p class="a3s-main__sub">How your quotations and proposals are worded and laid out. Saving also changes the PDF of quotations already made.</p>
+	</div>
+	<button type="button" class="a3s-btn a3s-btn--primary" data-qf-save>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg>
+		<span>Save</span>
+	</button>
+</div>
+
+<p class="a3s-attach__status" data-qf-status role="status" aria-live="polite" hidden></p>
+
+<div class="a3s-qf">
+	<div class="a3s-qf__form a3s-edit" data-qf-form>
+		<section class="a3s-card a3s-edit__card">
+			<div class="a3s-qf__head">
+				<h3 class="a3s-edit__card-title">Preview</h3>
+				{%- if format.documents %}
+				<div class="a3s-field a3s-qf__doc">
+					<select aria-label="Document to preview" data-qf-document>
+						{%- for d in format.documents %}<option value="{{ d.value | e }}">{{ d.label | e }}</option>{% endfor %}
+					</select>
+				</div>
+				<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-qf-preview>Preview full screen</button>
+				{%- endif %}
+			</div>
+			<p class="a3s-field__hint">{% if format.documents %}Shows your changes before you save them.{% else %}Make a design estimate or a quotation first, then preview it here.{% endif %}</p>
+		</section>
+
+		<section class="a3s-card a3s-edit__card">
+			<h3 class="a3s-edit__card-title">Layout</h3>
+			<div class="a3s-field">
+				<label for="qf-layout">Quotations and proposals print as</label>
+				<select id="qf-layout" data-qf-layout-choice>
+					<option value="short"{% if format.layout == "short" %} selected{% endif %}>Short quotation (2-3 pages)</option>
+					<option value="long"{% if format.layout == "long" %} selected{% endif %}>Full proposal document (cover, About Us, scope)</option>
+				</select>
+			</div>
+		</section>
+
+		{%- for s in format.sections %}
+		<section class="a3s-card a3s-edit__card" data-qf-section data-qf-layout="{{ s.layout }}">
+			<div class="a3s-qf__head">
+				<h3 class="a3s-edit__card-title">{{ s.title | e }}</h3>
+				<span class="a3s-qf__own" data-qf-own{% if not s.custom %} hidden{% endif %}>Your own</span>
+				<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-qf-reset>Restore default</button>
+			</div>
+			<div class="a3s-form__grid">
+				{%- for f in s.fields %}
+				{%- set id = "qf-" ~ f.key %}
+				{%- if f.type == "bool" %}
+				<label class="a3s-qf__check"><input type="checkbox" data-qf="{{ f.key }}" data-default="{{ f.default }}"{% if f.value %} checked{% endif %}> {{ f.label | e }}</label>
+				{%- else %}
+				<div class="a3s-field{% if f.type in ('text', 'lines') %} a3s-field--wide{% endif %}">
+					<label for="{{ id }}">{{ f.label | e }}</label>
+					{%- if f.type == "lines" %}
+					<textarea id="{{ id }}" rows="6" data-qf="{{ f.key }}" data-default="{{ f.default | e }}">
+{{ f.value | e }}</textarea>
+					{%- elif f.type == "choice" %}
+					<select id="{{ id }}" data-qf="{{ f.key }}" data-default="{{ f.default | e }}">
+						{%- for value, label in f.extra %}<option value="{{ value }}"{% if value == f.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+					</select>
+					{%- else %}
+					<input id="{{ id }}" type="{{ {'int': 'number', 'colour': 'color'}.get(f.type, 'text') }}" data-qf="{{ f.key }}"
+						{%- if f.type == "int" %} min="{{ f.extra[0] }}" max="{{ f.extra[1] }}"{% endif %}
+						data-default="{{ f.default | string | e }}" value="{{ f.value | string | e }}">
+					{%- if f.placeholders %}<p class="a3s-field__hint">Filled in when printed: {% for p in f.placeholders %}{{ '{' ~ p ~ '}' }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+					{%- elif f.extra is string %}<p class="a3s-field__hint">{{ f.extra | e }}</p>{% endif %}
+					{%- endif %}
+				</div>
+				{%- endif %}
+				{%- endfor %}
+			</div>
+		</section>
+		{%- endfor %}
+
+		<section class="a3s-card a3s-edit__card">
+			<h3 class="a3s-edit__card-title">Bank details</h3>
+			<p class="a3s-field__hint">Your company's one set of bank details: other documents print these too.</p>
+			<div class="a3s-form__grid">
+				{%- for b in format.bank %}
+				<div class="a3s-field">
+					<label for="qf-{{ b.key }}">{{ b.label }}</label>
+					<input id="qf-{{ b.key }}" data-qf-bank="{{ b.key }}" value="{{ b.value | e }}">
+				</div>
+				{%- endfor %}
+			</div>
+		</section>
+	</div>
+</div>
+
+<div class="a3s-modal a3s-qf-view" data-qf-view role="dialog" aria-modal="true" aria-label="Quotation preview" hidden>
+	<div class="a3s-qf-view__bar">
+		<strong>Preview - nothing is saved yet</strong>
+		<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-qf-close>Close</button>
+	</div>
+	<iframe class="a3s-qf-view__frame" title="Quotation preview" data-qf-frame></iframe>
+</div>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_quotation_format.js?v={{ a3s_asset_version('js/portal_quotation_format.js') }}"></script>
+{% endblock %}

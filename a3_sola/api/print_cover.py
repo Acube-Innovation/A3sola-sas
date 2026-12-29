@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils import cint, flt, getdate
 
 from a3_sola.api.print_formats import letter_head_for, print_format_for
+from a3_sola.api import quotation_format as qf
 from a3_sola.solar_crm.doctype.solar_design_estimate.solar_design_estimate import BUILDING_BY_CATEGORY as BUILDING
 
 #: The plant the scope line names, by the estimate's system type.
@@ -73,6 +74,7 @@ def print_cover(doc):
 	cover["date"] = getdate(cover["date"]).strftime("%d.%m.%Y") if cover.get("date") else ""
 	cover["customer"] = " ".join(p for p in (_titled(cover.pop("salutation", None)), cover.get("customer")) if p)
 	cover.update(_company(doc.get("company"), letter_head_for(doc)))
+	cover["title"] = qf.own(doc.get("company")).get("cover_title") or cover["title"]
 	return cover
 
 
@@ -264,6 +266,14 @@ def print_letter(doc):
 		letter["opening"] = ["Further to our proposal No. {0}{1}, we hereby submit our revised proposal{2} as below:".format(
 			proposal_number(doc, cint(doc.get("current_version")) - 1), dated, system)]
 		letter["closing"] = list(REVISED_CLOSING)
+	mine = qf.own(doc.get("company"))
+	if mine.get("letter_opening") and not revised:
+		letter["opening"] = qf.lines(mine["letter_opening"])
+	if mine.get("letter_closing"):
+		letter["closing"] = qf.lines(mine["letter_closing"])
+	# About Us: None prints the built-in pages, [] none.
+	letter["about_pages"] = [] if mine.get("show_about") == 0 else (
+		qf.about_pages(mine["about_us"]) if mine.get("about_us") else None)
 	letter.update(_company(doc.get("company"), letter_head_for(doc)))
 	letter["font_pt"] = _letter_pt(letter)
 	return letter
@@ -446,7 +456,7 @@ def print_summary(doc):
 	rows.append(("Expected generation per day",
 		"{0:.0f} - {1:.0f} units".format(low, high) if low and high else ("{0:.0f} units".format(low or high) if (low or high) else "")))
 	layout = image_src_of(est.get("tentative_layout")) if est else ""
-	return {"rows": rows, "missing": [p for p, v in rows if not v], "layout": layout, "sections": section_numbers(bool(layout))}
+	return {"rows": rows, "missing": [p for p, v in rows if not v], "layout": layout, "sections": section_numbers(bool(layout), doc.get("company"))}
 
 
 #: The plant's kind as the client's executive summary names it.
@@ -464,12 +474,27 @@ def image_src_of(file_url):
 	return image_src(file_url) if file_url else ""
 
 
-def section_numbers(layout):
+#: Sections a company may leave out (Administration > Quotation Format).
+HIDEABLE = ("terms", "payment", "schedule", "warranty", "scope", "way_forward")
+
+
+def section_numbers(layout, company=None):
 	"""Section 3's numbers: 3.2 is the Tentative Layout when the estimate has one, and every
 	later section moves down one."""
 	n = 1 if layout else 0
-	keys = ("specs", "cost", "terms", "payment", "schedule", "warranty")
-	return {key: "3.{0}".format(i + 2 + n) for i, key in enumerate(keys)}
+	mine = qf.own(company) if company else {}
+	# The proposed solution is section 3 after About Us and Components; after the company's own
+	# About Us, one past its headings.
+	main = 3
+	if mine.get("show_about") == 0:
+		main = 1
+	elif mine.get("about_us"):
+		main = 1 + sum(1 for page in qf.about_pages(mine["about_us"]) for kind, _t in page if kind == "h2")
+	keys = [k for k in ("specs", "cost", "terms", "payment", "schedule", "warranty") if mine.get("show_" + k) != 0]
+	out = {key: "{0}.{1}".format(main, i + 2 + n) for i, key in enumerate(keys)}
+	scope = main + 1
+	out.update({"main": main, "scope": scope, "way": scope + (mine.get("show_scope") != 0)})
+	return out
 
 
 def base_estimate(doc):
@@ -526,6 +551,9 @@ MAKE_TYPE = {"DCDB": "DCDB", "ACDB": "ACDB", "DC Cable": "Cable", "AC Cable": "C
 
 def prints_as_prime(company):
 	"""Whether the company's proposals go out on the Prime layout."""
+	draft = frappe.flags.get("a3s_quotation_draft")
+	if draft and draft["company"] == company:
+		return draft["layout"] == "short"
 	return print_format_for(frappe._dict(doctype="Solar Proposal", company=company)) == "Prime Proposal"
 
 
@@ -767,6 +795,10 @@ def print_rest(doc):
 	settings = get_settings()
 	est = base_estimate(doc)
 	company = frappe.get_doc("Company", doc.company) if doc.get("company") else frappe._dict()
+	draft = frappe.flags.get("a3s_quotation_draft")
+	if draft and draft["company"] == doc.get("company"):
+		company.update(draft["bank"])  # bank details typed but not saved
+	mine = qf.own(doc.get("company"))
 	money = lambda v: fmt_money(flt(v), precision=0)  # 7,76,000 - the client prints whole rupees
 	empty = {"label": "", "rows": []}
 	out = {"cost": [], "cost_options": [empty], "cost_pages": [{"options": [empty], "kseb": True}], "add_ons": [], "kseb": [], "kseb_total": 0, "kseb_words": "", "kseb_note": "", "terms_html": "",
@@ -774,7 +806,8 @@ def print_rest(doc):
 		"schedule_html": settings.get("delivery_schedule_text") or "",
 		"warranty": [], "scope": {"company": [], "customer": []}, "way_forward": list(WAY_FORWARD), "contacts": _contacts(company),
 		"company_scope_label": "", "customer_scope_label": "", "system_type": "",
-		"sections": section_numbers(bool(est and est.get("tentative_layout"))), "flow": []}
+		"sections": section_numbers(bool(est and est.get("tentative_layout")), doc.get("company")), "flow": [],
+		"hidden": [k for k in HIDEABLE if mine.get("show_" + k) == 0]}
 	if not est:
 		return out
 
@@ -880,7 +913,7 @@ def print_rest(doc):
 
 	# Warranty, as the client numbers it: the package's system warranty, the modules' performance
 	# warranty, then each option's inverter (and battery) by make and size.
-	out["warranty_items"] = warranty_items(est, proposal_estimates(doc, est))
+	out["warranty_items"] = warranty_items(est, proposal_estimates(doc, est), mine)
 	out["warranty"] = [w["text"] + "".join(" " + s for s in w["sub"]) for w in out["warranty_items"]]
 
 	# 4 scope of work, from Settings, by responsibility.
@@ -890,8 +923,36 @@ def print_rest(doc):
 	short = (company.get("company_name") or "").split(" ")[0]
 	out["company_scope_label"] = "{0} Scope".format(short) if short else (settings.get("company_scope_label") or "Our Scope")
 	out["customer_scope_label"] = settings.get("customer_scope_label") or "Client's Scope"
+	apply_format(out, mine)
 	out["flow"] = flow_pages(out)
 	return out
+
+
+def apply_format(out, mine):
+	"""The company's own wording over what print_rest worked out, before the pages are laid out."""
+	if mine.get("terms"):
+		out["terms_html"] = qf.lines_to_html(mine["terms"])
+	if mine.get("schedule"):
+		out["schedule_html"] = qf.lines_to_html(mine["schedule"])
+	if "validity_days" in mine or mine.get("terms"):
+		# Again, from the terms as they now read: never a second validity line under them.
+		from a3_sola.api.settings import get_value
+
+		days = cint(mine.get("validity_days", get_value("offer_validity_days")))
+		out["validity"] = "Offer Validity: {0} days from the date of offer.".format(days) \
+			if days and "validity" not in out["terms_html"].lower() else ""
+	if mine.get("payment_stages"):
+		out["payment_terms"] = qf.lines(mine["payment_stages"])
+	if mine.get("way_forward"):
+		out["way_forward"] = qf.lines(mine["way_forward"])
+	if mine.get("contacts"):
+		out["contacts"] = [tuple(([p.strip() for p in line.split("|")] + ["", ""])[:3]) for line in qf.lines(mine["contacts"])]
+	for side in ("company", "customer"):
+		if mine.get("scope_" + side):
+			parts = [line.partition(":") for line in qf.lines(mine["scope_" + side])]
+			out["scope"][side] = [{"category": a.strip() if sep else "", "text": (b if sep else a).strip()} for a, sep, b in parts]
+	if mine.get("show_qr") == 0:
+		out["payment_qr"] = ""
 
 
 def _contacts(company):
@@ -903,13 +964,15 @@ def _contacts(company):
 	return [tuple(c) for c in contacts]
 
 
-def warranty_items(est, estimates):
+def warranty_items(est, estimates, mine=None):
 	"""[{"text", "sub": [...]}]: the system warranty, the modules', and "Inverter Warranty" with
 	one line per option's inverter ("Solinteg 25kW - 10 years"), the battery likewise."""
 
 	def make_doc(name):
 		return frappe.get_cached_doc("Component Make", name) if name and frappe.db.exists("Component Make", name) else None
 
+	mine = mine or {}
+	wording = mine.get("module_wording")
 	items = []
 	years = cint(frappe.db.get_value("Solar Package", est.solar_package, "warranty_years")) if est.solar_package else 0
 	if years:
@@ -923,8 +986,14 @@ def warranty_items(est, estimates):
 				continue
 			seen.add(m.name)
 			n = cint(m.performance_warranty_years)
-			items.append({"text": "Solar PV Modules will have performance warranty of {0} years. {1}".format(n,
-				MODULE_OUTPUT_WARRANTY.format(n)), "sub": []})
+			head = "Solar PV Modules will have performance warranty of {0} years.".format(n)
+			product = cint(mine.get("module_years")) or cint(m.product_warranty_years)
+			split = head + (" ({0} years of product warranty and {1} years performance warranty)".format(
+				product, n - product) if 0 < product < n else "")
+			output = "{0} {1}".format(head, MODULE_OUTPUT_WARRANTY.format(n))
+			chosen = {"split": split, "output": output, "plain": head}.get(wording)
+			# "short" is the short layout's wording, "text" the full document's.
+			items.append({"text": chosen or output, "short": chosen or split, "sub": []})
 	for label, table, field, size in (("Inverter", "inverters", "inverter_make", "inverter_capacity_kw"),
 			("Battery", "batteries", "battery_make", None)):
 		lines = []
@@ -942,8 +1011,12 @@ def warranty_items(est, estimates):
 				line = "{0} - {1} years".format(name, years_)
 				if line not in lines:
 					lines.append(line)
-		if lines:
-			items.append({"text": "{0} Warranty".format(label), "sub": lines})
+		if label == "Inverter" and cint(mine.get("inverter_years")):
+			items.append({"text": "Solar Inverter Warranty shall be for {0} years.".format(cint(mine["inverter_years"])),
+				"sub": [], "kind": "inverter"})
+		elif lines:
+			items.append({"text": "{0} Warranty".format(label), "sub": lines, "kind": label.lower()})
+	items += [{"text": line, "sub": []} for line in qf.lines(mine.get("extra_warranty"))]
 	return items
 
 
@@ -1248,8 +1321,8 @@ TERMS_LINE_CHARS = 78  # a bulleted line of the column
 FLOW = ("terms", "payment", "schedule", "warranty", "scope_company", "scope_customer", "way_forward")
 
 
-def flow_pages(rest):
-	"""[[section, ...], ...]: FLOW's sections laid out page by page by their printed lines."""
+def section_lines(rest):
+	"""{section: its printed lines} for each of FLOW's."""
 	import re
 
 	from frappe.utils import strip_html
@@ -1262,7 +1335,7 @@ def flow_pages(rest):
 
 	bank_rows = len(rest.get("bank") or []) + len(rest.get("bank_credentials") or [])
 	scope = rest.get("scope") or {}
-	need = {
+	return {
 		"terms": 2 + html_lines(rest.get("terms_html")) + (lines(rest["validity"]) if rest.get("validity") else 0),
 		"payment": 2 + sum(lines(t) for t in rest.get("payment_terms") or [])
 			+ 1.5 + max(bank_rows * 1.4 + 1, 11 if rest.get("payment_qr") else 0),
@@ -1272,14 +1345,22 @@ def flow_pages(rest):
 		"scope_customer": 1.5 + sum(lines("{0}: {1}".format(x.get("category"), x.get("text"))) for x in scope.get("customer") or []),
 		"way_forward": 2.5 + sum(lines(p, 82) for p in rest.get("way_forward") or []) + 7,  # the contacts' table
 	}
+
+
+def flow_pages(rest):
+	"""[[section, ...], ...]: FLOW's sections laid out page by page by their printed lines."""
+	need = section_lines(rest)
 	pages, used = [[]], 0
+	hidden = rest.get("hidden") or []
 	for key in FLOW:
+		if key.replace("scope_company", "scope").replace("scope_customer", "scope") in hidden:
+			continue
 		if pages[-1] and used + need[key] > TERMS_PAGE_LINES:
 			pages.append([])
 			used = 0
 		pages[-1].append(key)
 		used += need[key] + 1  # the gap before the next section
-	return pages
+	return [p for p in pages if p]
 
 
 def add_on_rows(estimates):
@@ -1381,39 +1462,47 @@ def print_package(doc):
 	def make(name):
 		return frappe.db.get_value("Component Make", name, "make_name") if name else ""
 
-	def row(product, spec, brand, qty):
-		out["rows"].append({"product": product, "spec": spec or "", "brand": brand or "", "qty": qty if qty not in (None, "", 0) else ""})
+	def row(product, description, item, brand, qty, extra=""):
+		# The description, where there is one, prints in place of the name - never both.
+		text = frappe.utils.strip_html(description or "").strip()
+		if (not text or text == item) and item:
+			text = frappe.utils.strip_html(frappe.db.get_value("Item", item, "description") or "").strip() or item
+		if text and text.casefold() != product.casefold():
+			product = text
+		out["rows"].append({"product": product + extra, "brand": brand or "", "qty": qty if qty not in (None, "", 0) else ""})
 
 	module = default_module(pkg)
 	if module:
-		row("Solar Panel", module.module_specification or module.module_item,
+		row("Solar Panel", module.module_specification, module.module_item,
 			module.get("module_alternate_makes") or make(module.module_make), "{0} nos".format(cint(module.module_count)))
 	inverter = default_inverter(pkg)
 	if inverter:
 		# A kit's DTU, connectors and caps are its parts, not inverters of their own.
 		parts = [r for r in pkg.inverters if inverter.get("bundle_key") and r.get("bundle_key") == inverter.bundle_key and r.get("bundle_part")]
-		spec = inverter.inverter_specification or inverter.inverter_item
+		kit = ""
 		if parts:
-			spec += " (with " + ", ".join("{0} x {1}".format(r.inverter_specification or r.inverter_item, cint(r.inverter_count) or 1) for r in parts) + ")"
+			kit = " (with " + ", ".join("{0} x {1}".format(r.inverter_specification or r.inverter_item, cint(r.inverter_count) or 1) for r in parts) + ")"
 		row("{0:g} KW {1} Inverter".format(flt(inverter.inverter_capacity_kw) * (cint(inverter.inverter_count) or 1), est.system_type or "On-Grid")
-			if flt(inverter.inverter_capacity_kw) else "Inverter", spec, make(inverter.inverter_make), "{0} nos".format(cint(inverter.inverter_count) or 1))
+			if flt(inverter.inverter_capacity_kw) else "Inverter", inverter.inverter_specification, inverter.inverter_item,
+			make(inverter.inverter_make), "{0} nos".format(cint(inverter.inverter_count) or 1), kit)
 	for r in pkg.get("batteries") or []:
 		if not r.get("is_option"):
-			row("Battery", r.specification or r.battery_item, make(r.battery_make), "{0} nos".format(cint(r.nos)) if cint(r.nos) else "")
+			row("Battery", r.specification, r.battery_item, make(r.battery_make), "{0} nos".format(cint(r.nos)) if cint(r.nos) else "")
 	for system_type, r in default_system_items(pkg).items():
 		if system_type not in PROPOSAL_COUNTS:
-			row(system_type, r.specification or r.item, make(r.make), r.qty)
+			row(system_type, r.specification, r.item, make(r.make), r.qty)
 	for r in sorted(pkg.get("components") or [], key=lambda r: (cint(r.display_order), r.idx)):
 		if r.component_type not in ("Module", "Inverter"):
-			row(r.component_type, r.specification or r.item, r.alternate_makes or make(r.make), qty_text(r.qty, r.uom))
+			row(r.component_type, r.specification, r.item, r.alternate_makes or make(r.make), qty_text(r.qty, r.uom))
 	for r in pkg.get("installation_expenses") or []:
 		if "LABOUR" not in (r.item or "").upper():
-			row(r.item or "Installation, Testing and Commissioning", r.specification, "", "1 set")
+			row(r.item or "Installation, Testing and Commissioning", r.specification, r.item, "", "1 set")
 	# Materials, Structure and Expenses tabs: one line per item, as the package lists it.
 	for r in (pkg.get("material_bom") or []) + (pkg.get("structure_boms") or []) + (pkg.get("expenses") or []):
 		if "LABOUR" in (r.item or "").upper():
 			continue
-		desc = r.description if r.description and r.description != r.item else ""
-		row(r.item, desc, frappe.db.get_value("Item", r.item, "brand") if r.item else "",
+		item = frappe.db.get_value("Item", r.item, ["make", "brand"], as_dict=True) if r.item else None
+		# The Make set on Administration > Items, else ERPNext's Brand.
+		row(r.item, r.description, r.item, item and (make(item.make) or item.brand),
 			qty_text(r.qty, r.uom))
 	return out
