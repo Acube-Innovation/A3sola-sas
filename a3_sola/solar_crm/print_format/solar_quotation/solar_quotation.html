@@ -4,24 +4,9 @@
     GST), and the terms, schedule, warranty, scope, pictures and way forward. -#}
 {{ print_fonts() }}
 {%- set cover = print_cover(doc) -%}
+{%- set pdoc = quotation_print_doc(doc) -%}
+{%- if pdoc %}
+{% include "templates/includes/print_document.html" %}
+{%- else %}
 {% include "templates/includes/print_cover.html" %}
-{%- set qdoc = quotation_print_doc(doc) -%}
-{%- if qdoc %}
-<div style="page-break-before: always;"></div>
-{%- set letter = print_letter(qdoc) -%}
-{% include "templates/includes/print_letter.html" %}
-{%- if letter.about_pages is none %}
-<div style="page-break-before: always;"></div>
-{% include "templates/includes/print_about_us.html" %}
-{%- elif letter.about_pages %}
-<div style="page-break-before: always;"></div>
-{% include "templates/includes/print_about_own.html" %}
-{%- endif %}
-<div style="page-break-before: always;"></div>
-{%- set summary = print_summary(qdoc) -%}
-{%- set components = print_components(qdoc) -%}
-{% include "templates/includes/print_summary.html" %}
-<div style="page-break-before: always;"></div>
-{%- set rest = print_rest(qdoc) -%}
-{% include "templates/includes/print_rest.html" %}
 {%- endif %}

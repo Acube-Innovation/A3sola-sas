@@ -150,8 +150,9 @@ def _company(company, letter_head=None):
 	the bands of `letter_head`, else of the company's letterhead."""
 	from a3_sola.api.settings import get_value
 
+	home = qf.is_home(company)
 	logo = (frappe.db.get_value("Company", company, "company_logo") if company else None) \
-		or get_value("brand_logo") or DEFAULT_LOGO
+		or ((get_value("brand_logo") or DEFAULT_LOGO) if home else "")
 	address = ""
 	if company:
 		from frappe.contacts.doctype.address.address import get_default_address
@@ -162,7 +163,7 @@ def _company(company, letter_head=None):
 			first = ", ".join(p for p in (a.address_line1, a.address_line2) if p)
 			second = ", ".join(p for p in (a.city, a.state) if p) + (". PIN : {0}".format(a.pincode) if a.pincode else "")
 			address = "\n".join(p for p in (first, second) if p)
-	if not address:
+	if not address and home:
 		address = get_value("office_address") or ""
 	return {"logo": logo, "address_lines": [line.strip() for line in address.splitlines() if line.strip()],
 		**_letterhead_bands(company, letter_head)}
@@ -194,6 +195,14 @@ LETTER_OPENING = (
 	"consumption profile. The project is expected to deliver long-term cost savings, reduce carbon emissions, "
 	"and increase energy independence\u2014all aligned with your vision for a sustainable future.",
 )
+def letter_opening(company):
+	"""LETTER_OPENING naming `company`; the site's own company keeps it as written."""
+	if qf.is_home(company):
+		return list(LETTER_OPENING)
+	name = frappe.db.get_value("Company", company, "company_name") or company
+	return [p.replace("Renewcore", name) for p in LETTER_OPENING]
+
+
 #: Its close, after what is enclosed and before the thanks.
 LETTER_CLOSING = (
 	"We look forward to the opportunity to collaborate and are confident in our ability to bring this project "
@@ -242,7 +251,7 @@ def print_letter(doc):
 		"to": " ".join(p for p in (_titled(doc.get("salutation")), doc.customer_name) if p),
 		"place": _place(doc.get("location"), doc.get("district")),
 		"dear": dear,
-		"opening": list(LETTER_OPENING),
+		"opening": letter_opening(doc.get("company")),
 		"closing": list(LETTER_CLOSING),
 		"intro": "Please find enclosed our quotation for the following:" if doc.get("quotation") else
 			"Please find enclosed our {0}offer with the following {1}:".format(
@@ -252,8 +261,8 @@ def print_letter(doc):
 		"signatory": company.epc_authorised_signatory or "",
 		"designation": company.epc_signatory_designation or "",
 		"website": website.replace("https://", "").replace("http://", "").rstrip("/"),
-		"phone": company.phone_no or get_value("sales_phone") or "",
-		"email": company.email or get_value("sales_email") or "",
+		"phone": company.phone_no or (qf.is_home(doc.get("company")) and get_value("sales_phone")) or "",
+		"email": company.email or (qf.is_home(doc.get("company")) and get_value("sales_email")) or "",
 		"short": revised,
 		"remarks": remarks if revised else [],
 	}
@@ -272,8 +281,9 @@ def print_letter(doc):
 	if mine.get("letter_closing"):
 		letter["closing"] = qf.lines(mine["letter_closing"])
 	# About Us: None prints the built-in pages, [] none.
-	letter["about_pages"] = [] if mine.get("show_about") == 0 else (
-		qf.about_pages(mine["about_us"]) if mine.get("about_us") else None)
+	about = qf.about_us(doc.get("company"), mine)
+	letter["about_pages"] = [] if mine.get("show_about") == 0 else (qf.about_pages(about) if about else None)
+	letter["shown"] = {key: mine.get("show_" + key) != 0 for key in ("cover", "letter", "summary", "specs")}
 	letter.update(_company(doc.get("company"), letter_head_for(doc)))
 	letter["font_pt"] = _letter_pt(letter)
 	return letter
@@ -456,7 +466,8 @@ def print_summary(doc):
 	rows.append(("Expected generation per day",
 		"{0:.0f} - {1:.0f} units".format(low, high) if low and high else ("{0:.0f} units".format(low or high) if (low or high) else "")))
 	layout = image_src_of(est.get("tentative_layout")) if est else ""
-	return {"rows": rows, "missing": [p for p, v in rows if not v], "layout": layout, "sections": section_numbers(bool(layout), doc.get("company"))}
+	return {"rows": rows, "missing": [p for p, v in rows if not v], "layout": layout, "sections": section_numbers(bool(layout), doc.get("company")),
+		"titles": qf.titles(doc.get("company"))}
 
 
 #: The plant's kind as the client's executive summary names it.
@@ -481,19 +492,22 @@ HIDEABLE = ("terms", "payment", "schedule", "warranty", "scope", "way_forward")
 def section_numbers(layout, company=None):
 	"""Section 3's numbers: 3.2 is the Tentative Layout when the estimate has one, and every
 	later section moves down one."""
-	n = 1 if layout else 0
 	mine = qf.own(company) if company else {}
-	# The proposed solution is section 3 after About Us and Components; after the company's own
-	# About Us, one past its headings.
+	shown = lambda key: mine.get("show_" + key) != 0
+	# The proposed solution is section 3 after About Us and Components; after About Us written
+	# as text, one past its headings.
 	main = 3
-	if mine.get("show_about") == 0:
+	about = qf.about_us(company, mine)
+	if not shown("about"):
 		main = 1
-	elif mine.get("about_us"):
-		main = 1 + sum(1 for page in qf.about_pages(mine["about_us"]) for kind, _t in page if kind == "h2")
-	keys = [k for k in ("specs", "cost", "terms", "payment", "schedule", "warranty") if mine.get("show_" + k) != 0]
-	out = {key: "{0}.{1}".format(main, i + 2 + n) for i, key in enumerate(keys)}
+	elif about:
+		main = 1 + sum(1 for page in qf.about_pages(about) for kind, _t in page if kind == "h2")
+	# 3.1 is the Executive Summary (3.2 its Tentative Layout), where it prints.
+	before = (1 + (1 if layout else 0)) if shown("summary") else 0
+	keys = [k for k in ("specs", "cost", "terms", "payment", "schedule", "warranty") if shown(k)]
+	out = {key: "{0}.{1}".format(main, i + 1 + before) for i, key in enumerate(keys)}
 	scope = main + 1
-	out.update({"main": main, "scope": scope, "way": scope + (mine.get("show_scope") != 0)})
+	out.update({"main": main, "scope": scope, "way": scope + shown("scope")})
 	return out
 
 
@@ -557,7 +571,7 @@ def prints_as_prime(company):
 	return print_format_for(frappe._dict(doctype="Solar Proposal", company=company)) == "Prime Proposal"
 
 
-def add_standard_bos(bos, package_rows):
+def add_standard_bos(bos, package_rows, with_makes=True):
 	"""Fill `bos` ({item: rows}) from STANDARD_BOS: a part with no row gets one, with the
 	package's count if it has one; a row with no specification or make gets the standard one."""
 	from a3_sola.solar_crm.doctype.solar_package.solar_package import PROPOSAL_COUNTS
@@ -568,7 +582,7 @@ def add_standard_bos(bos, package_rows):
 			listed = [frappe._dict(numbers=(packaged.qty if packaged else 0) or PROPOSAL_COUNTS.get(item, 1))]
 		bos[item] = [frappe._dict(item=item, phase=r.get("phase"), numbers=r.get("numbers"),
 			specification=r.get("specification") or spec, make=r.get("make"),
-			component_makes=r.get("component_makes") or (None if r.get("make") else makes)) for r in listed]
+			component_makes=r.get("component_makes") or (None if r.get("make") or not with_makes else makes)) for r in listed]
 
 
 def proposal_estimates(doc, est):
@@ -679,7 +693,8 @@ def print_components(doc):
 	for r in est.get("bos_items") or []:
 		bos.setdefault(r.item, []).append(r)
 	if not prints_as_prime(doc.get("company")):
-		add_standard_bos(bos, default_system_items(est.solar_package) if est.get("solar_package") else {})
+		add_standard_bos(bos, default_system_items(est.solar_package) if est.get("solar_package") else {},
+			qf.is_home(doc.get("company")))
 
 	def bos_row(item, label):
 		for r in bos.get(item, []):
@@ -803,7 +818,8 @@ def print_rest(doc):
 	empty = {"label": "", "rows": []}
 	out = {"cost": [], "cost_options": [empty], "cost_pages": [{"options": [empty], "kseb": True}], "add_ons": [], "kseb": [], "kseb_total": 0, "kseb_words": "", "kseb_note": "", "terms_html": "",
 		"validity": "", "payment_terms": list(PAYMENT_TERMS), "bank": [], "bank_credentials": [], "payment_qr": "",
-		"schedule_html": settings.get("delivery_schedule_text") or "",
+		"schedule_html": qf.site_text(doc.get("company"), "delivery_schedule_text"),
+		"titles": qf.titles(doc.get("company")), "show_bank": mine.get("show_bank") != 0,
 		"warranty": [], "scope": {"company": [], "customer": []}, "way_forward": list(WAY_FORWARD), "contacts": _contacts(company),
 		"company_scope_label": "", "customer_scope_label": "", "system_type": "",
 		"sections": section_numbers(bool(est and est.get("tentative_layout")), doc.get("company")), "flow": [],
@@ -891,7 +907,7 @@ def print_rest(doc):
 		out["terms_html"] = frappe.db.get_value("Terms and Conditions", own_terms, "terms") or ""
 		out["schedule_html"] = ""
 	else:
-		out["terms_html"] = settings.get("terms_and_conditions_text") or ""
+		out["terms_html"] = qf.site_text(doc.get("company"), "terms_and_conditions_text")
 	if cint(settings.get("offer_validity_days")) and "validity" not in out["terms_html"].lower():
 		out["validity"] = "Offer Validity: {0} days from the date of offer.".format(cint(settings.offer_validity_days))
 	out["bank"] = [
@@ -917,9 +933,9 @@ def print_rest(doc):
 	out["warranty"] = [w["text"] + "".join(" " + s for s in w["sub"]) for w in out["warranty_items"]]
 
 	# 4 scope of work, from Settings, by responsibility.
-	for r in sorted(settings.get("scope_of_work") or [], key=lambda r: (cint(r.display_order), r.idx)):
-		side = "company" if r.responsibility == "Company" else "customer"
-		out["scope"][side].append({"category": r.category, "text": r.scope_text})
+	for responsibility, category, text in qf.site_scope(doc.get("company")):
+		side = "company" if responsibility == "Company" else "customer"
+		out["scope"][side].append({"category": category, "text": text})
 	short = (company.get("company_name") or "").split(" ")[0]
 	out["company_scope_label"] = "{0} Scope".format(short) if short else (settings.get("company_scope_label") or "Our Scope")
 	out["customer_scope_label"] = settings.get("customer_scope_label") or "Client's Scope"
@@ -958,9 +974,13 @@ def apply_format(out, mine):
 
 def _contacts(company):
 	"""5. Way Forward's contacts: CONTACTS, the first named as the company's authorised signatory."""
+	signatory = company.get("epc_authorised_signatory")
+	if not qf.is_home(company.get("name")):
+		# CONTACTS are the site company's people: another company names its own, or nobody.
+		return [(signatory, company.get("epc_signatory_designation") or "", company.get("phone_no") or "")] if signatory else []
 	contacts = [list(c) for c in CONTACTS]
-	if company.get("epc_authorised_signatory"):
-		contacts[0][0] = company.epc_authorised_signatory
+	if signatory:
+		contacts[0][0] = signatory
 		contacts[0][1] = company.get("epc_signatory_designation") or contacts[0][1]
 	return [tuple(c) for c in contacts]
 
@@ -1261,7 +1281,7 @@ def _component_pt(row):
 	return tallest * COMPONENTS_LINE + ROW_PAD_PT
 
 
-def component_pages(summary, components):
+def component_pages(summary, components, with_summary=True):
 	"""3.2 laid out page by page, as the frame clips what runs past its footer:
 	{"under_summary", "pages": [{"rows", "start"}]}. The first page has what fits under
 	3.1 (`under_summary`; else 3.2 starts on the next page), each next page what fits on a
@@ -1286,7 +1306,9 @@ def component_pages(summary, components):
 	summary_pt = 62 + 28 + sum(  # 3. and 3.1's headings, the table's header
 		max(_cell_lines(p, *SUMMARY_COLS[0]), _cell_lines(d, *SUMMARY_COLS[1])) * SUMMARY_LINE_PT + ROW_PAD_PT
 		for p, d in summary.get("rows") or [])
-	if summary.get("layout"):
+	if not with_summary:
+		summary_pt = 40  # the main heading alone
+	elif summary.get("layout"):
 		# The Tentative Layout fills the rest of 3.1's page: the components start the next.
 		summary_pt = COMPONENTS_ROOM_PT
 	notes_pt = sum(_cell_lines(n, 482, 12) * 12 * 1.3 + 6 for n in components.get("notes") or [])

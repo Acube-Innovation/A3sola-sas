@@ -4,21 +4,5 @@
     (project cost, terms, schedule, warranty, scope, pictures, way forward). -#}
 {{ print_fonts() }}
 {%- set cover = print_cover(doc) -%}
-{% include "templates/includes/print_cover.html" %}
-<div style="page-break-before: always;"></div>
-{%- set letter = print_letter(doc) -%}
-{% include "templates/includes/print_letter.html" %}
-{%- if letter.about_pages is none %}
-<div style="page-break-before: always;"></div>
-{% include "templates/includes/print_about_us.html" %}
-{%- elif letter.about_pages %}
-<div style="page-break-before: always;"></div>
-{% include "templates/includes/print_about_own.html" %}
-{%- endif %}
-<div style="page-break-before: always;"></div>
-{%- set summary = print_summary(doc) -%}
-{%- set components = print_components(doc) -%}
-{% include "templates/includes/print_summary.html" %}
-<div style="page-break-before: always;"></div>
-{%- set rest = print_rest(doc) -%}
-{% include "templates/includes/print_rest.html" %}
+{%- set pdoc = doc -%}
+{% include "templates/includes/print_document.html" %}

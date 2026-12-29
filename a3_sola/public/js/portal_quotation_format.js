@@ -61,7 +61,7 @@
 
 	/* A setting of the other layout is out of the way, not lost: it still posts. */
 	function showLayout() {
-		form.querySelectorAll("[data-qf-section]").forEach(function (s) {
+		form.querySelectorAll("[data-qf-layout]").forEach(function (s) {
 			s.hidden = s.dataset.qfLayout !== "both" && s.dataset.qfLayout !== layoutSelect.value;
 		});
 	}
@@ -178,6 +178,46 @@
 		draw(false);
 	}
 	editors.push(drawSections);
+
+	/* A built-in section is removed by unticking its hidden box, and added back the same way. */
+	form.querySelectorAll("[data-qf-toggle]").forEach(function (toggle) {
+		var card = toggle.closest("section"), box = toggle.previousElementSibling;
+		function draw() {
+			card.classList.toggle("is-removed", !box.checked);
+			toggle.textContent = box.checked ? "Remove" : "Add back";
+		}
+		toggle.addEventListener("click", function () {
+			box.checked = !box.checked;
+			draw();
+			setStatus("Save to keep the change.", "warn");
+		});
+		editors.push(draw);
+	});
+
+	form.querySelectorAll("[data-qf-image]").forEach(function (field) {
+		var kind = field.dataset.qfImage, input = field.querySelector('input[type="file"]'),
+			img = field.querySelector("img"), remove = field.querySelector("[data-qf-image-remove]");
+		function send(method, file) {
+			var data = new FormData();
+			data.append("kind", kind);
+			if (file) data.append("file", file);
+			setStatus(file ? "Uploading…" : "Removing…");
+			fetch("/api/method/a3_sola.api.letterhead." + method, {
+				method: "POST", headers: { "X-Frappe-CSRF-Token": csrf, "Accept": "application/json" }, body: data,
+			}).then(function (r) {
+				return r.json().catch(function () { return {}; }).then(function (body) {
+					if (!r.ok) throw new Error(serverMessage(body) || (r.status === 403 ? "You do not have permission to do that." : "That did not go through. Try again."));
+					var now = body.message.filter(function (i) { return i.kind === kind; })[0];
+					img.src = now.url;
+					img.hidden = remove.hidden = !now.url;
+					input.value = "";
+					setStatus(file ? "Uploaded." : "Removed.", "ok");
+				});
+			}).catch(function (err) { input.value = ""; fail(err); });
+		}
+		input.addEventListener("change", function () { if (input.files[0]) send("upload", input.files[0]); });
+		remove.addEventListener("click", function () { send("remove"); });
+	});
 
 	function drawEditors() { editors.forEach(function (draw) { draw(); }); }
 	drawEditors();
