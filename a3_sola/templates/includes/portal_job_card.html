@@ -42,7 +42,7 @@
 	</div>
 	{%- if job_card.kind == "Installation" %}
 	<p class="a3s-field__hint" style="margin:0.75rem 0 0">Single line diagram:
-		{%- if job_card.sld %} <a href="{{ job_card.sld | e }}" target="_blank" rel="noopener">Open</a> - sent with the Work Order PDF.
+		{%- if job_card.sld %} <a href="{{ job_card.sld | e }}" target="_blank" rel="noopener">Open</a> · <a href="{{ job_card.sld | e }}" download>Download</a> - sent with the Work Order PDF.
 		{%- else %} not on file yet - upload it on the Design Freeze.{% endif %}</p>
 	{%- endif %}
 	{%- if job_card.material and job_card.material.rows %}

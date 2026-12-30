@@ -192,6 +192,11 @@
 		return '<a class="a3s-icon-btn a3s-icon-btn--framed" href="' + esc(href) + '" title="' + esc(label) +
 			'" aria-label="' + esc(label) + '"' + (attrs || "") + ">" + svgIcon(name) + "</a>";
 	}
+	/* An uploaded file: open it, or save it. */
+	function fileLinks(name, url) {
+		return iconLink("eye", "Open " + name, url, ' target="_blank" rel="noopener"') +
+			iconLink("download", "Download " + name, url, " download");
+	}
 	/* Edit: a paper the system prints, opened in the editor (api/document_editor) - and its
 	   badge once it prints as edited rather than as generated. */
 	function editButton(d) {
@@ -210,8 +215,10 @@
 	/* A print opens to view, or downloads - its label says which. */
 	function printLink(p, signable) {
 		var name = /^view/i.test(p.label) ? "eye" : "download";
-		if (!signable) return iconLink(name, p.label, p.url, name === "eye" ? ' target="_blank" rel="noopener"' : "");
-		return iconLink(name, p.label, p.url + "&signed=1", ' data-print-base="' + esc(p.url) + '" target="_blank" rel="noopener"');
+		/* `download`: a print with no download=1 of its own (the loan's) saves all the same. */
+		var how = name === "eye" ? ' target="_blank" rel="noopener"' : " download";
+		if (!signable) return iconLink(name, p.label, p.url, how);
+		return iconLink(name, p.label, p.url + "&signed=1", ' data-print-base="' + esc(p.url) + '"' + how);
 	}
 
 	/* What the panel's Share (at the top) can send: each row marks its shareable document,
@@ -498,7 +505,7 @@
 						return '<li class="a3s-taskdocs__part"><span class="a3s-taskdocs__part-name">' + esc(label) + "</span>" +
 							'<span class="a3s-taskdocs__state is-uploaded">Uploaded</span>' +
 							parts[label].map(function (f, i) {
-								return iconLink("eye", "Open " + label + (i ? " " + (i + 1) : ""), f.url, ' target="_blank" rel="noopener"') +
+								return fileLinks(label + (i ? " " + (i + 1) : ""), f.url) +
 									shareButton(f.url, label);
 							}).join("") + "</li>";
 					}).join("") +
@@ -523,7 +530,7 @@
 						/* A paper we print opens as the sign & seal box says, like its Print. */
 						if (f.signable) return iconLink("eye", "Open" + (f.label ? " " + f.label : ""), f.url + "&signed=1",
 							' data-print-base="' + esc(f.url) + '" target="_blank" rel="noopener"');
-						return iconLink("eye", "Open" + (f.label ? " " + f.label : ""), f.url, ' target="_blank" rel="noopener"');
+						return fileLinks(f.label || d.name, f.url);
 					}).join("") +
 					(d.prints || []).map(function (p) { return printLink(p, true); }).join("") + editButton(d) +
 					((d.prints || []).length ? shareButton(d.prints[0].url, d.name, true) :
@@ -547,7 +554,7 @@
 				'<div class="a3s-taskdocs__actions">' +
 				/* A paper printed live has its own View: no second eye for the same PDF. */
 				(d.file_url && !(d.prints || []).some(function (p) { return d.file_url.indexOf(p.url) === 0; })
-					? iconLink("eye", "Open " + (d.file_name || d.name), d.file_url, ' target="_blank" rel="noopener"') : "") +
+					? fileLinks(d.file_name || d.name, d.file_url) : "") +
 				(d.prints || []).map(function (p) { return printLink(p, p.signable); }).join("") + editButton(d) +
 				(sharePrint(d) ? shareButton(sharePrint(d).url, d.name, sharePrint(d).signable) :
 					(d.file_url ? shareButton(d.file_url, d.file_name || d.name) : "")) +
