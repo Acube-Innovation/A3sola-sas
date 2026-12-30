@@ -82,7 +82,8 @@
 			'<p class="a3s-taskdocs__name">Signed delivery slip or photograph</p>' +
 			'<p class="a3s-taskdocs__meta"><span class="a3s-taskdocs__state is-' + st.toLowerCase() + '">' + st + "</span></p></div>" +
 			'<div class="a3s-taskdocs__actions">' +
-			(d.file_url ? '<a class="a3s-btn a3s-btn--secondary a3s-btn--sm" href="' + esc(d.file_url) + '" target="_blank" rel="noopener">Open</a>' : "") +
+			(d.file_url ? '<a class="a3s-btn a3s-btn--secondary a3s-btn--sm" href="' + esc(d.file_url) + '" target="_blank" rel="noopener">Open</a> ' +
+				'<a class="a3s-btn a3s-btn--ghost a3s-btn--sm" href="' + esc(d.file_url) + '" download>Download</a>' : "") +
 			(s.can_edit ? '<button type="button" class="a3s-btn a3s-btn--primary a3s-btn--sm" data-act="upload">' + (d.file_url ? "Replace" : "Upload") + "</button>" : "") +
 			"</div></li></ul>";
 	}

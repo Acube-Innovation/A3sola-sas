@@ -282,6 +282,14 @@
 				view.appendChild(icon("ic-eye"));
 				act.appendChild(view);
 			}
+			if (f.file_url) {
+				var save = el("a", "a3s-attach__remove a3s-attach__view");
+				save.href = f.file_url; save.download = f.file_name || "";
+				save.title = "Download " + f.file_name;
+				save.setAttribute("aria-label", "Download " + f.file_name);
+				save.appendChild(icon("ic-download"));
+				act.appendChild(save);
+			}
 			if (f.held) {
 				var drop1 = el("button", "a3s-attach__remove");
 				drop1.type = "button"; drop1.title = "Remove " + f.file_name;

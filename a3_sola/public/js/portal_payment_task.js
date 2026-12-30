@@ -65,7 +65,8 @@
 			'<p class="a3s-taskdocs__name">' + esc(d.name) + "</p>" +
 			'<p class="a3s-taskdocs__meta"><span class="a3s-taskdocs__state is-' + state.toLowerCase() + '">' + state + "</span></p></div>" +
 			'<div class="a3s-taskdocs__actions">' +
-			(d.file_url ? '<a class="a3s-btn a3s-btn--secondary a3s-btn--sm" href="' + esc(d.file_url) + '" target="_blank" rel="noopener">Open</a>' : "") +
+			(d.file_url ? '<a class="a3s-btn a3s-btn--secondary a3s-btn--sm" href="' + esc(d.file_url) + '" target="_blank" rel="noopener">Open</a> ' +
+				'<a class="a3s-btn a3s-btn--ghost a3s-btn--sm" href="' + esc(d.file_url) + '" download>Download</a>' : "") +
 			(!d.file_url && s.can_mark ? '<button type="button" class="a3s-btn a3s-btn--primary a3s-btn--sm" data-act="upload">Upload</button>' : "") +
 			"</div></li></ul>";
 	}
@@ -164,7 +165,9 @@
 					'<p class="a3s-paysched__pay-meta">' + [p.date, p.mode, p.reference, p.bank, p.firm].filter(Boolean).map(esc).join(" &middot; ") + "</p>" +
 					(p.status === "Sent Back" && p.remarks ? '<p class="a3s-paysched__pay-meta is-warn">' + esc(p.remarks) + "</p>" : "") + "</div>" +
 					(p.receipt ? '<a class="a3s-icon-btn a3s-icon-btn--framed" href="' + esc(p.receipt) + '" target="_blank" rel="noopener" title="Open the receipt" aria-label="Open the receipt">' +
-						'<svg class="a3s-ic" aria-hidden="true"><use href="#ic-eye"></use></svg></a>' : "") + "</li>";
+						'<svg class="a3s-ic" aria-hidden="true"><use href="#ic-eye"></use></svg></a>' +
+						'<a class="a3s-icon-btn a3s-icon-btn--framed" href="' + esc(p.receipt) + '" download title="Download the receipt" aria-label="Download the receipt">' +
+						'<svg class="a3s-ic" aria-hidden="true"><use href="#ic-download"></use></svg></a>' : "") + "</li>";
 			}).join("") + "</ul>";
 	}
 
