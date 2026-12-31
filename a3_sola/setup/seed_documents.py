@@ -1087,7 +1087,7 @@ We will advise you on best practice at handover.</p>
 {{ row("Solar Plant Capacity", (("%gkW" | format(cd.capacity_kw or 0)) ~ " " ~ grid) | trim | e) }}
 {{ row("PV Module Make &amp; Wattage", ((cd.module_make or "") | upper ~ " " ~ ("%gWP" | format(cd.module_wattage or 0))) | trim | e) }}
 {{ row("PV Module Serial Numbers", cd.module_serial_numbers | map("e") | join("<br>")) }}
-{{ row("Inverter Make &amp; Capacity", ((cd.inverter_make or "") | upper ~ " " ~ ("%gKW" | format(cd.inverter_capacity_kw or 0)) ~ " " ~ grid) | trim | e) }}
+{{ row("Inverter Make &amp; Capacity", ((cd.inverter_make or "") | upper ~ " " ~ cd.inverter_rating ~ " " ~ grid) | trim | e) }}
 {{ row("Inverter Serial Number", (cd.inverter_serial_numbers or [cd.inverter_serial_number] | select | list) | map("e") | join("<br>")) }}
 </table>
 """,

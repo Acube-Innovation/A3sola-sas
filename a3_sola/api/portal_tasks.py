@@ -284,8 +284,8 @@ def _prints(row, installation):
 		from a3_sola.api import (form3_print, kseb_agreement_print, kseb_checklist_print, kseb_covering_print,
 			kseb_netmeter_print)
 
-		return {m.CODE: m.prints(installation) for m in (form3_print, kseb_agreement_print, kseb_checklist_print,
-			kseb_covering_print, kseb_netmeter_print)}
+		return {m.CODE: m.prints(installation) for m in (kseb_covering_print, kseb_netmeter_print,
+			kseb_checklist_print, form3_print, kseb_agreement_print)}
 	if row.stage_code == "ACPT":
 		# The consumer-vendor agreement (api/vendor_agreement_print) and the RIM quotation.
 		from a3_sola.api import vendor_agreement_print
@@ -597,9 +597,29 @@ def certificate_row(inst, name):
 FORM3_TASK = "KFORMS"
 
 
+#: The contractor's test cum completion certificate, uploaded.
+COMPLETION_CERTIFICATE = "Completion Certificate"
+#: The order the papers go to the section office in.
+FORM3_ORDER = ("Covering letter to the Assistant Engineer", "Request for allocation of bidirectional meter",
+	"Installation and inverter testing checklist", "Annexure / Form 3", PANEL_CERTIFICATE, INVERTER_CERTIFICATE,
+	COMPLETION_CERTIFICATE, "KSEB Solar Agreement")
+
+
 def form3_rows(inst, rows):
-	"""Form 3's papers, then the panel's and the inverter's test certificates."""
-	return rows + [certificate_row(inst, name) for name in (PANEL_CERTIFICATE, INVERTER_CERTIFICATE)]
+	"""Form 3's papers with the test and completion certificates, in FORM3_ORDER; any other paper last."""
+	by_name = {d["name"]: d for d in rows}
+	for name in (PANEL_CERTIFICATE, INVERTER_CERTIFICATE):
+		if not (by_name.get(name) or {}).get("file_url"):
+			by_name[name] = certificate_row(inst, name)
+	if not (by_name.get(COMPLETION_CERTIFICATE) or {}).get("file_url"):
+		filed = next((d.attachment for d in inst.documents if d.attachment
+			and (d.document_name or "").lower() == COMPLETION_CERTIFICATE.lower()), None)
+		# Filed under another spelling or task: that row is replaced by this one, not shown twice.
+		for name in [n for n in by_name if n.lower() == COMPLETION_CERTIFICATE.lower()]:
+			del by_name[name]
+		by_name[COMPLETION_CERTIFICATE] = _elsewhere_row(COMPLETION_CERTIFICATE, filed,
+			{"kind": "task", "task_code": FORM3_TASK, "document_name": COMPLETION_CERTIFICATE})
+	return [by_name.pop(name) for name in FORM3_ORDER if name in by_name] + list(by_name.values())
 
 
 #: Jan Samarth's task: its site photo and quotation are fetched where they already are.

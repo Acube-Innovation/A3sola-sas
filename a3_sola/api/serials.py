@@ -15,7 +15,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 from a3_sola.api.settings import get_value
 from a3_sola.solar_crm.doctype.solar_package.solar_package import default_module
@@ -212,6 +212,13 @@ def get_completion_report_data(installation):
 
 	inverter_kw = flt(sum(flt(r.nos or r.inverter_count or 1) * named_kw(r) for r in inverters_quoted)) or flt(doc.inverter_capacity_kw)
 
+	# Several units print as each one's rating and how many ("1KW x 3Nos"), not their total.
+	units = {}
+	for r in inverters_quoted:
+		units[named_kw(r)] = units.get(named_kw(r), 0) + cint(r.nos or r.inverter_count or 1)
+	inverter_rating = " + ".join(f"{kw:g}KW x {nos}Nos" if nos > 1 else f"{kw:g}KW"
+		for kw, nos in units.items() if kw) or f"{inverter_kw:g}KW"
+
 	modules = [r for r in doc.serials if r.component_type == "Module"]
 	inverters = [r for r in doc.serials if r.component_type == "Inverter" and not r.serial_no.upper().startswith("DTU")]
 
@@ -234,7 +241,7 @@ def get_completion_report_data(installation):
 		"module_count": len(modules),
 		"inverter_make_and_capacity": (
 			f"{frappe.db.get_value('Component Make', inverter_make, 'make_name') or ''} "
-			f"{inverter_kw:g}kW {doc.system_type or ''}"
+			f"{inverter_rating} {doc.system_type or ''}"
 		).strip(),
 		"inverter_serial_number": inverters[0].serial_no if inverters else "",
 		# The parts, for a sheet that lays them out its own way (Data for Completion Report).
@@ -244,5 +251,6 @@ def get_completion_report_data(installation):
 		"module_wattage": module_wp,
 		"inverter_make": frappe.db.get_value("Component Make", inverter_make, "make_name") or "",
 		"inverter_capacity_kw": inverter_kw,
+		"inverter_rating": inverter_rating,
 		"inverter_serial_numbers": [r.serial_no for r in inverters],
 	}

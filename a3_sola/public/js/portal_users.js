@@ -28,7 +28,9 @@
 	function serverMessage(body) {
 		try {
 			var msgs = JSON.parse((body && body._server_messages) || "[]");
-			if (msgs.length) return String(JSON.parse(msgs[0]).message || "").replace(/<[^>]*>/g, "");
+			/* The thrown one, not the first: notices printed before it (ERPNext's "Removed Employee role") are not the failure. */
+			var thrown = msgs.map(function (x) { return JSON.parse(x); }).filter(function (x) { return x.raise_exception; }).pop();
+			if (thrown) return String(thrown.message || "").replace(/<[^>]*>/g, "");
 		} catch (e) { /* fall through */ }
 		return (body && body.exception) ? String(body.exception).split(":").slice(1).join(":").trim() : "";
 	}
