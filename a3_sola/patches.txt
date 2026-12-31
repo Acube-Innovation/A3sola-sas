@@ -437,3 +437,5 @@ a3_sola.patches.v1_3.prime_structure_terms
 a3_sola.patches.v1_3.quotation_format_per_company
 # The onboarding checklist's Branding task opens Quotation Format, where the logo and letterhead are uploaded.
 a3_sola.patches.v1_3.branding_task_route
+# Jobs counted the offered panel and inverter options as installed.
+a3_sola.patches.v1_3.chosen_kit_counts

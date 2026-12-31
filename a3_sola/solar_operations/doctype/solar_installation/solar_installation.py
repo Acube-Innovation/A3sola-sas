@@ -195,13 +195,16 @@ class SolarInstallation(Document):
 			self.work_out_entered_rows(entered)
 
 		# The summary reads the design, not the package's defaults: the estimate is what was sold.
-		if self.panels:
-			panel = self.panels[0]
+		# Rows offered only as options were not sold.
+		panels = [r for r in self.panels if not r.get("is_option")]
+		inverters = [r for r in self.inverters if not r.get("is_option")]
+		if panels:
+			panel = panels[0]
 			self.module_make = panel.panel_make or self.module_make
 			self.module_wattage = panel.panel_capacity_wp or self.module_wattage
-			self.module_count = sum(int(row.nos or 0) for row in self.panels) or self.module_count
-		if self.inverters:
-			inverter = self.inverters[0]
+			self.module_count = sum(int(row.nos or 0) for row in panels) or self.module_count
+		if inverters:
+			inverter = inverters[0]
 			self.inverter_make = inverter.inverter_make or self.inverter_make
 			self.inverter_capacity_kw = inverter.inverter_capacity_kw or self.inverter_capacity_kw
 
@@ -219,7 +222,7 @@ class SolarInstallation(Document):
 				row.nos = cint(row.panel_count) or unit_count(flt(self.capacity_kw) * 1000, row.panel_capacity_wp)
 				row.total_capacity_kwp = flt(cint(row.nos) * flt(row.panel_capacity_wp) / 1000, 3)
 				row.amount = flt(flt(row.rate) * flt(row.nos), 2)
-		panel_kwp = flt(sum(flt(row.total_capacity_kwp) for row in self.panels), 3)
+		panel_kwp = flt(sum(flt(row.total_capacity_kwp) for row in self.panels if not row.get("is_option")), 3)
 		if "inverters" in entered:
 			for row in self.inverters:
 				row.nos = cint(row.inverter_count) or unit_count(panel_kwp, row.inverter_capacity_kw)
