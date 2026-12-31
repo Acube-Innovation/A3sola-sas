@@ -62,7 +62,7 @@ LEAD_SECTIONS = [
 		"label": "Outreach",
 		"fields": [
 			"call_status", "outreach_stage", "last_message_date",
-			"next_followup_date", "followup_status", "consecutive_non_connects", "outreach_notes",
+			"next_followup_date", "a3s_callback_at", "followup_status", "consecutive_non_connects", "outreach_notes",
 		],
 	},
 ]
@@ -188,6 +188,7 @@ GLANCE = [
 	{"label": "Outreach stage", "field": "outreach_stage"},
 	{"label": "Call status", "field": "call_status"},
 	{"label": "Next follow-up", "field": "next_followup_date", "kind": "date"},
+	{"label": "Customer available", "field": "a3s_callback_at", "kind": "datetime"},
 	{"label": "Follow-up", "static": "followup_status", "kind": "followup"},
 	{"label": "System size", "field": "approx_capacity_kw", "kind": "number", "suffix": " kW"},
 	{"label": "Avg monthly bill", "field": "avg_monthly_bill", "kind": "money"},
@@ -221,6 +222,8 @@ def glance_rows(doc, only_fields=None):
 		kind = spec.get("kind", "text")
 		if kind == "date":
 			text = format_date(value, "medium") if value else ""
+		elif kind == "datetime":
+			text = format_datetime(value, "d MMM, h:mm a") if value else ""
 		elif kind == "money":
 			text = fmt_money(value, currency=currency) if flt(value) else ""
 		elif kind == "number":

@@ -110,6 +110,7 @@ NAV_GROUPS = [
 		"label": "Administration",
 		# Shown to admins only (nav_groups).
 		"items": [
+			{"title": "Company Details", "sub": "Profile, banks and QR codes", "ic": "bank", "route": "/a3solaportal/company-details"},
 			{"title": "Users", "sub": "Admins, staff and partners", "ic": "user", "route": "/a3solaportal/users"},
 			{"title": "Packages", "sub": "Systems, prices and BOMs", "ic": "package", "route": "/a3solaportal/packages"},
 			{"title": "Items", "sub": "Panels, inverters, meters, papers", "ic": "box", "route": "/a3solaportal/items"},
@@ -130,7 +131,7 @@ NAV_GROUPS = [
 ]
 
 #: Menu items for admins alone: the page refuses anyone else too.
-ADMIN_NAV = {"/a3solaportal/users", "/a3solaportal/quotation-format", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/dealer-tasks", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/share-messages", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue", "/a3solaportal/roof-types"}
+ADMIN_NAV = {"/a3solaportal/company-details", "/a3solaportal/users", "/a3solaportal/quotation-format", "/a3solaportal/packages", "/a3solaportal/task-assignees", "/a3solaportal/dealer-tasks", "/a3solaportal/event-packages", "/a3solaportal/menu", "/a3solaportal/share-messages", "/a3solaportal/page-layout", "/a3solaportal/global-catalogue", "/a3solaportal/roof-types"}
 #: Menu items for dealers alone: no one else is offered them, and the page refuses anyone else too.
 DEALER_NAV = {"/a3solaportal/dealer-commission", "/a3solaportal/my-profile"}
 #: Menu items for our own platform staff alone ("Log in as" across every company).

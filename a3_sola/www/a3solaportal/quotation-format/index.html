@@ -146,12 +146,12 @@
 
 		<section class="a3s-card a3s-edit__card">
 			<h3 class="a3s-edit__card-title">Bank details</h3>
-			<p class="a3s-field__hint">Your company's one set of bank details: other documents print these too.</p>
+			<p class="a3s-field__hint">The default account and QR code print. Change them on <a href="/a3solaportal/company-details">Company Details</a>.</p>
 			<div class="a3s-form__grid">
 				{%- for b in format.bank %}
 				<div class="a3s-field">
-					<label for="qf-{{ b.key }}">{{ b.label }}</label>
-					<input id="qf-{{ b.key }}" data-qf-bank="{{ b.key }}" value="{{ b.value | e }}">
+					<label>{{ b.label }}</label>
+					<span>{{ (b.value or "-") | e }}</span>
 				</div>
 				{%- endfor %}
 			</div>

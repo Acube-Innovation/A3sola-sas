@@ -510,6 +510,9 @@ def _save_version_change(doc):
 	"""
 	doc.flags.ignore_validate_update_after_submit = True
 	doc.save()
+	from a3_sola.api import outreach
+
+	outreach.refresh_lead(doc.lead)  # sent or answered: its follow-up stages move
 	return doc
 
 

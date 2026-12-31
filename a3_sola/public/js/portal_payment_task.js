@@ -128,6 +128,18 @@
 			(s.due && p.amount && s.task.status !== "Completed" ? '<p style="margin:0.6rem 0 0">' + verdict(s, p.amount) + "</p>" : "");
 	}
 
+	/* Our bank: chosen from the company's accounts, typed where none is set up. A bank saved
+	   earlier that is no longer listed stays on offer. */
+	function bankField(s) {
+		var list = (s.bank_options || []).slice();
+		if (!list.length) return '<input type="text" id="a3s-pay-bank" data-draft="bank" placeholder="e.g. HDFC Aluva" value="' + esc(draft.bank) + '">';
+		if (!draft.bank) draft.bank = list[0];
+		if (list.indexOf(draft.bank) < 0) list.push(draft.bank);
+		return '<select id="a3s-pay-bank" data-draft="bank">' + list.map(function (b) {
+			return '<option value="' + esc(b) + '"' + (b === draft.bank ? " selected" : "") + ">" + esc(b) + "</option>";
+		}).join("") + "</select>";
+	}
+
 	function form(s) {
 		if (!draft) draft = { amount: s.payment.amount || "", bank: s.payment.bank || "", company: s.payment.company || "",
 			payment_date: new Date().toISOString().slice(0, 10), mode: "Bank Transfer", reference: "" };
@@ -135,7 +147,7 @@
 			'<div class="a3s-field"><label for="a3s-pay-amount">Amount received (₹) <span class="a3s-req">*</span></label>' +
 			'<input type="number" min="0" step="any" id="a3s-pay-amount" data-draft="amount" placeholder="0" value="' + esc(draft.amount) + '"></div>' +
 			'<div class="a3s-field"><label for="a3s-pay-bank">Bank (our bank that received it) <span class="a3s-req">*</span></label>' +
-			'<input type="text" id="a3s-pay-bank" data-draft="bank" placeholder="e.g. HDFC Aluva" value="' + esc(draft.bank) + '"></div>' +
+			bankField(s) + "</div>" +
 			'<div class="a3s-field"><label for="a3s-pay-company">Received by <span class="a3s-req">*</span></label>' +
 			'<select id="a3s-pay-company" data-draft="company"><option value="">Choose the company…</option>' +
 			(s.company_options || []).map(function (c) {

@@ -811,9 +811,6 @@ def print_rest(doc):
 	settings = get_settings()
 	est = base_estimate(doc)
 	company = frappe.get_doc("Company", doc.company) if doc.get("company") else frappe._dict()
-	draft = frappe.flags.get("a3s_quotation_draft")
-	if draft and draft["company"] == doc.get("company"):
-		company.update(draft["bank"])  # bank details typed but not saved
 	mine = qf.own(doc.get("company"))
 	money = lambda v: fmt_money(flt(v), precision=0)  # 7,76,000 - the client prints whole rupees
 	empty = {"label": "", "rows": []}
@@ -922,6 +919,8 @@ def print_rest(doc):
 		out["payment_terms"] = [t.description or t.payment_term for t in terms] or out["payment_terms"]
 	out["bank_credentials"] = [("Bank", company.get("payee_bank_name") or ""),("A/c No.", company.get("payee_bank_account_no") or ""),
 		("Branch", company.get("payee_bank_branch") or ""), ("IFS Code", company.get("payee_bank_ifsc") or "")]
+	if not company.get("payee_bank_account_no"):
+		out["bank_credentials"] = []  # a QR alone: no empty bank rows beside it
 	# The company's payment QR (Company > Payee Bank > Payment QR Code): a column of its own
 	# beside the bank details, for the customer to scan and pay. Carried in the page, as the
 	# logo and layout are, so the PDF shows it even when the file was uploaded private.

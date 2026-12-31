@@ -17,6 +17,15 @@
 	set a password on your account.
 </p>
 
+<p style="margin:0 0 8px;font-weight:600;">Your users, logo, letterhead and quotation format</p>
+<p style="margin:0 0 8px;">Choose whichever suits you:</p>
+<ol style="margin:0 0 20px;padding-left:20px;color:#2a3342;">
+	<li style="margin-bottom:6px;">Fill in the attached user sheet (user-details.xlsx) and send it to us
+		{%- if sales_email %} at <a href="mailto:{{ sales_email }}">{{ sales_email }}</a>{% else %} by replying to this email{% endif %}.</li>
+	<li>Or add them yourself later, from <a href="{{ setup_url }}">Administration &rsaquo; Company Details</a>,
+		which also leads to Users and Quotation Format (letterhead and layout).</li>
+</ol>
+
 <p style="margin:0 0 8px;font-weight:600;">What your plan includes</p>
 <ul style="margin:0 0 20px;padding-left:20px;color:#2a3342;">
 	<li>{{ tenant.user_quota }} user{{ "s" if tenant.user_quota != 1 }}</li>

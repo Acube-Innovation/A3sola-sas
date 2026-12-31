@@ -800,7 +800,10 @@
 			'<div class="a3s-field"><label for="a3s-pay-mode">Mode</label><select id="a3s-pay-mode" name="mode"><option value=""></option>' +
 			options(payData.modes || [], "Bank Transfer") + "</select></div>" +
 			'<div class="a3s-field"><label for="a3s-pay-ref">Reference (UTR / cheque no.)</label><input id="a3s-pay-ref" name="reference" type="text"></div>' +
-			'<div class="a3s-field"><label for="a3s-pay-bank">Bank (our bank that received it) <span class="a3s-req">*</span></label><input id="a3s-pay-bank" name="bank" type="text" required></div>' +
+			'<div class="a3s-field"><label for="a3s-pay-bank">Bank (our bank that received it) <span class="a3s-req">*</span></label>' +
+			((payData.banks || []).length
+				? '<select id="a3s-pay-bank" name="bank" required>' + options(payData.banks, payData.banks[0]) + "</select>"
+				: '<input id="a3s-pay-bank" name="bank" type="text" required>') + "</div>" +
 			'<div class="a3s-field"><label for="a3s-pay-firm">Received by <span class="a3s-req">*</span></label>' +
 			'<select id="a3s-pay-firm" name="company" required>' + options(payData.firms || [], (payData.firms || [])[0]) + "</select>" +
 			((payData.firms || []).length ? "" : '<p class="a3s-field__hint">No company is set up to receive payments yet. Ask Accounts to add one.</p>') + "</div>" +

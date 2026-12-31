@@ -12,7 +12,7 @@ import urllib.parse
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, getdate, now_datetime, today
+from frappe.utils import add_days, get_datetime, getdate, now_datetime, today
 
 from a3_sola.api.settings import get_int, get_settings
 
@@ -149,7 +149,7 @@ def whatsapp_number(mobile_no):
 
 
 @frappe.whitelist()
-def log_outreach(lead, channel, outreach_step=None, call_status=None, outcome=None, next_action=None, message_template=None):
+def log_outreach(lead, channel, outreach_step=None, call_status=None, outcome=None, next_action=None, message_template=None, callback_at=None):
 	"""Append an Outreach Log row and advance the cadence.
 
 	The single most-used action in the app, so it is one call and two taps on a phone.
@@ -170,6 +170,8 @@ def log_outreach(lead, channel, outreach_step=None, call_status=None, outcome=No
 			"logged_by": frappe.session.user,
 		},
 	)
+	# This contact answers the last time given; only a new one stands.
+	doc.a3s_callback_at = get_datetime(callback_at) if callback_at else None
 	apply_outreach_state(doc)
 	doc.save(ignore_permissions=True)
 	return {
@@ -180,11 +182,119 @@ def log_outreach(lead, channel, outreach_step=None, call_status=None, outcome=No
 	}
 
 
+# ------------------------------------------------------------------ after a proposal is sent
+#: The follow-up stages of a sent proposal (the first four steps), with what each asks for.
+STAGE_HINTS = {
+	CADENCE_ORDER[0]: "Confirm they received it, sum up the key points and ask one easy question.",
+	CADENCE_ORDER[1]: "Light nudge: point to one section, such as the timeline, and offer a short call.",
+	CADENCE_ORDER[2]: "Restate the savings and answer likely objections. Do not repeat the proposal.",
+	CADENCE_ORDER[3]: "Give an easy way out and say the file will be closed.",
+}
+STAGES = CADENCE_ORDER[:4]
+#: Days after sending on which each stage falls due, where the company has not set its own.
+FOLLOWUP_DAYS = (0, 1, 3, 7)
+
+
+def parse_days(text):
+	"""(0, 1, 3, 7) from "0, 1, 3, 7"; None unless four whole numbers, none earlier than the last."""
+	parts = [p.strip() for p in (text or "").split(",")]
+	if len(parts) != len(STAGES) or not all(p.isdigit() for p in parts):
+		return None
+	days = tuple(int(p) for p in parts)
+	return days if list(days) == sorted(days) and days[-1] <= 365 else None
+
+
+def followup_days(company):
+	stored = frappe.db.get_value("Company", company, "a3s_followup_days") if company else None
+	return parse_days(stored) or FOLLOWUP_DAYS
+
+
+def sent_version(lead):
+	"""The latest proposal version sent to this lead's customer: its sent_on, the customer's
+	answer and its proposal's status. None where nothing has been sent."""
+	if not lead:
+		return None
+	rows = frappe.db.sql("""select p.name as proposal, p.status, v.version_no, v.sent_on, v.outcome, v.responded_on
+		from `tabSolar Proposal Version` v join `tabSolar Proposal` p on p.name = v.parent
+		where p.lead = %s and p.docstatus < 2 and v.sent_on is not null
+		order by v.sent_on desc limit 1""", lead, as_dict=True)
+	return rows[0] if rows else None
+
+
+def _draft_after(lead, sent):
+	"""A version still to be sent, newer than the answered one: a later version of the same
+	proposal (which may be an older draft taken up again), or another proposal made since."""
+	return frappe.db.sql("""select 1 from `tabSolar Proposal Version` v join `tabSolar Proposal` p on p.name = v.parent
+		where p.lead = %(lead)s and p.docstatus < 2 and p.status not in ('Accepted', 'Lost', 'Superseded') and v.sent_on is null
+			and ((p.name = %(proposal)s and v.version_no > %(version_no)s) or (p.name != %(proposal)s and v.creation > %(since)s))
+		limit 1""", {"lead": lead, "proposal": sent.proposal, "version_no": sent.version_no,
+		"since": sent.responded_on or sent.sent_on})
+
+
+def stages(sent_on, log, days):
+	"""[(stage, due date, done)] for a proposal sent on `sent_on`. A stage is done once it, or a
+	later one, is logged after the sending."""
+	logged = [STAGES.index(r.outreach_step) for r in log
+		if r.outreach_step in STAGES and str(r.contact_datetime or "") >= str(sent_on)]
+	reached = max(logged, default=-1)
+	return [(step, getdate(add_days(getdate(sent_on), days[i])), i <= reached) for i, step in enumerate(STAGES)]
+
+
+def apply_proposal_followup(doc):
+	"""While a sent proposal awaits an answer, the lead's next follow-up is its next stage."""
+	sent = sent_version(doc.name)
+	if not sent:
+		doc.a3s_followup_stage = None
+		return
+	outcome = sent.outcome or "Awaiting Response"
+	if sent.status in ("Accepted", "Lost", "Superseded") or outcome in ("Accepted", "Rejected", "Lost"):
+		doc.a3s_followup_stage = doc.a3s_callback_at = None
+		# A newer proposal still to be sent keeps the follow-up it set.
+		if not _draft_after(doc.name, sent):
+			doc.next_followup_date = None
+		return
+	if outcome == "Revision Requested":
+		# Revise it: due from the day they asked. Sending the revision starts the stages again.
+		doc.a3s_followup_stage = None
+		doc.next_followup_date = getdate(sent.responded_on or sent.sent_on)
+		return
+	# A call logged in between must not move the lead off "Proposal Sent".
+	doc.outreach_stage = SENT_STEP
+	pending = [s for s in stages(sent.sent_on, doc.get("outreach_log") or [], followup_days(doc.get("company"))) if not s[2]]
+	doc.a3s_followup_stage, doc.next_followup_date = pending[0][:2] if pending else (None, None)
+
+
+def apply_callback(doc):
+	"""The time the customer gave outranks the cadence's date."""
+	if doc.get("a3s_callback_at"):
+		doc.next_followup_date = getdate(doc.a3s_callback_at)
+
+
+def refresh_lead(lead):
+	"""Recompute a lead's follow-up after something outside it changed. Never stops the caller."""
+	if not lead or not frappe.db.exists("Lead", lead):
+		return
+	try:
+		doc = frappe.get_doc("Lead", lead)
+		doc.flags.ignore_permissions = True
+		doc.save(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(frappe.get_traceback(), f"a3_sola: follow-up on lead {lead}")
+
+
+def followers(lead):
+	"""Who a lead's follow-ups are for: its owner and anyone it is assigned to."""
+	assigned = frappe.parse_json(lead.get("_assign") or "[]")
+	return list(dict.fromkeys([lead.get("lead_owner") or lead.get("owner"), *assigned]))
+
+
 def apply_outreach_state(doc):
 	"""Recompute the outreach fields on a Lead from its log. Never hand-set."""
 	rows = sorted(doc.get("outreach_log") or [], key=lambda r: str(r.contact_datetime or ""))
 	if not rows:
 		apply_proposal(doc, None)
+		apply_proposal_followup(doc)
+		apply_callback(doc)
 		compute_followup_status(doc)
 		return
 
@@ -214,6 +324,8 @@ def apply_outreach_state(doc):
 		doc.next_followup_date = add_days(getdate(last.contact_datetime), 3)
 
 	apply_proposal(doc, getdate(last.contact_datetime), sent=last.outreach_step == SENT_STEP)
+	apply_proposal_followup(doc)
+	apply_callback(doc)
 	compute_followup_status(doc)
 
 
@@ -291,7 +403,7 @@ def daily_followup_scan():
 				"status": ["not in", ["Converted", "Do Not Contact"]],
 				"next_followup_date": ["is", "set"],
 			},
-			fields=["name", "lead_name", "owner", "next_followup_date", "followup_status", "solar_lead_status"],
+			fields=["name", "lead_name", "owner", "lead_owner", "_assign", "next_followup_date", "followup_status", "solar_lead_status"],
 		)
 		due_by_owner = {}
 		for lead in leads:
@@ -301,7 +413,8 @@ def daily_followup_scan():
 			if doc.followup_status != before:
 				frappe.db.set_value("Lead", doc.name, "followup_status", doc.followup_status, update_modified=False)
 			if doc.followup_status == "FOLLOW UP DUE":
-				due_by_owner.setdefault(lead.owner, []).append(lead)
+				for person in followers(lead):
+					due_by_owner.setdefault(person, []).append(lead)
 
 		for owner, rows in due_by_owner.items():
 			_notify_owner(owner, rows, company)

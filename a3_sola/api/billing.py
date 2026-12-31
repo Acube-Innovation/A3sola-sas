@@ -385,7 +385,7 @@ def schedule(inst):
 		"milestones": milestones, "payments": payments, "phases": open_phases,
 		"can_record": bool(partner_scope.is_partner() or inst.has_permission("write")) and bool(open_phases),  # a partner's phases are already cut to the ones he may record
 		"can_confirm": payment_tasks.may_confirm("BAL"),  # a dealer too, for his customers (the three payment tasks alike)
-		"firms": list(payment_tasks.receivers(inst)), "modes": list(PAYMENT_MODES),
+		"firms": list(payment_tasks.receivers(inst)), "banks": payment_tasks.banks(inst.company), "modes": list(PAYMENT_MODES),
 	}
 
 

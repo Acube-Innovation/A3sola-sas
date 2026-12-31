@@ -46,6 +46,39 @@
 				{%- if lead.lead_owner %}<span>Owner {{ lead.lead_owner | e }}</span>{% endif %}
 			</p>
 		</section>
+		{%- if followup %}
+		<section class="a3s-card a3s-edit__card" id="followup" aria-labelledby="sec-followup" data-followup="{{ lead.name | e }}">
+			<h3 class="a3s-edit__card-title" id="sec-followup">Proposal follow-up</h3>
+			<p class="a3s-field__hint">Proposal <a href="{{ followup.url | e }}">{{ followup.proposal | e }}</a> sent {{ followup.sent_on }}. Record the customer's answer there to stop these.</p>
+			<ul class="a3s-notes">
+				{%- for s in followup.stages %}
+				<li class="a3s-note">
+					<p class="a3s-note__text"><strong>{{ s.name }}</strong>
+						<span class="a3s-badge{% if s.done %} a3s-badge--converted{% endif %}">{{ "Done" if s.done else "Due " ~ s.due }}</span></p>
+					<p class="a3s-note__meta">{{ s.hint }}</p>
+				</li>
+				{%- endfor %}
+			</ul>
+			{%- if can_write %}
+			<form class="a3s-form__grid" data-followup-form data-step="{{ followup.current | e }}">
+				<div class="a3s-field">
+					<label for="fu-channel">How you contacted them</label>
+					<select id="fu-channel" name="channel"><option>Call</option><option>WhatsApp</option><option>Email</option><option>Site Visit</option></select>
+				</div>
+				<div class="a3s-field a3s-field--wide">
+					<label for="fu-note">What happened</label>
+					<textarea id="fu-note" name="outcome" rows="3" maxlength="500" required></textarea>
+				</div>
+				<div class="a3s-field">
+					<label for="fu-callback">When can they talk next? (optional)</label>
+					<input type="datetime-local" id="fu-callback" name="callback_at">
+				</div>
+				<p class="a3s-attach__status" data-followup-status role="status" hidden></p>
+				<div class="a3s-form__actions"><button type="submit" class="a3s-btn a3s-btn--primary">Mark "{{ followup.current }}" done</button></div>
+			</form>
+			{%- endif %}
+		</section>
+		{%- endif %}
 		{%- if sections %}
 		<div class="a3s-edit__expand"><button type="button" class="a3s-btn a3s-btn--ghost" data-expand-all aria-expanded="false">Expand all</button></div>
 		{%- endif %}
@@ -199,4 +232,4 @@
 	</aside>
 </div>
 {% endblock %}
-{% block portal_scripts %}<script src="/assets/a3_sola/js/portal_sections.js?v={{ a3s_asset_version('js/portal_sections.js') }}"></script>{% endblock %}
+{% block portal_scripts %}<script src="/assets/a3_sola/js/portal_followup.js?v={{ a3s_asset_version('js/portal_followup.js') }}"></script><script src="/assets/a3_sola/js/portal_sections.js?v={{ a3s_asset_version('js/portal_sections.js') }}"></script>{% endblock %}
