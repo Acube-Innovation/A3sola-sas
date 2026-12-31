@@ -51,12 +51,11 @@
 	}
 
 	function collect() {
-		var values = {}, bank = {};
+		var values = {};
 		form.querySelectorAll("[data-qf]").forEach(function (f) {
 			values[f.dataset.qf] = f.type === "checkbox" ? (f.checked ? 1 : 0) : f.value;
 		});
-		form.querySelectorAll("[data-qf-bank]").forEach(function (f) { bank[f.dataset.qfBank] = f.value; });
-		return { values: values, bank: bank, layout: layoutSelect.value };
+		return { values: values, layout: layoutSelect.value };
 	}
 
 	/* A setting of the other layout is out of the way, not lost: it still posts. */

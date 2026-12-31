@@ -41,6 +41,21 @@ def firms(company):
 	return receiving_firms(company)
 
 
+def banks(company):
+	"""The company's own accounts a payment can have come into, the default first: its Company
+	Details bank rows, else the one payee bank it had before them. [] where neither is set."""
+	if not company:
+		return []
+	doc = frappe.get_cached_doc("Company", company)
+	rows = sorted(doc.get("a3s_payment_accounts") or [], key=lambda r: not r.is_default)
+	rows = [(r.bank_name or r.account_name, r.branch, r.account_no) for r in rows] \
+		or [(doc.get("payee_bank_name"), doc.get("payee_bank_branch"), doc.get("payee_bank_account_no"))]
+	# Only the number's end: everyone who records a payment sees this list.
+	labels = [" ".join(x for x in (name, branch, number and "••" + number[-4:]) if x)
+		for name, branch, number in rows if name]
+	return list(dict.fromkeys(labels))
+
+
 def receivers(inst):
 	"""{receiver: account} for a payment on this job: the firms, plus the dealer himself when he
 	records it. shortcut: his receipts post to the first firm's account until Accounts decide on a
@@ -229,7 +244,7 @@ def state(installation, task_code):
 		"payment": {"amount": flt(row.get("payment_amount")), "amount_text": fmt_money(row.get("payment_amount"), currency="INR") if flt(row.get("payment_amount")) else "",
 			"bank": row.get("payment_bank") or "", "company": row.get("payment_company") or "",
 			"account": row.get("payment_account") or ""},
-		"company_options": list(receivers(inst)),
+		"company_options": list(receivers(inst)), "bank_options": banks(inst.company),
 		"due": _due(inst, task_code),
 		"confirmed_by": _full_name(row.completed_by) if row.status == "Completed" else "",
 		"confirmed_on": str(row.actual_completion_date or "") if row.status == "Completed" else "",

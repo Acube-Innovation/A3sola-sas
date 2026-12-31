@@ -320,6 +320,7 @@
   {
    "fieldname": "site_visit_for",
    "fieldtype": "Select",
+   "hidden": 1,
    "label": "Site Visit For",
    "options": "\nVirgin Power\nKSEB\nANERT"
   },
@@ -969,7 +970,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-18 12:30:00.000000",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Solar CRM",
  "name": "Site Survey",

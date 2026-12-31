@@ -14,6 +14,7 @@ portal submission and the bank letters from one record.
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 SECTIONS = {
 	_("Registered Portal Vendor"): [
@@ -31,8 +32,39 @@ SECTIONS = {
 }
 
 
+#: Company Payment Account field: the Company field its Default row fills.
+PAYEE_OF = {"account_name": "payee_legal_name", "bank_name": "payee_bank_name", "account_no": "payee_bank_account_no",
+	"branch": "payee_bank_branch", "ifsc": "payee_bank_ifsc"}
+
+
+def apply_default_account(doc):
+	"""The Default bank / scanner row as the company's payee fields, which every print reads.
+	With no rows the payee fields stay as they are."""
+	rows = doc.get("a3s_payment_accounts") or []
+	if not rows:
+		return
+	if len(rows) == 1:
+		rows[0].is_default = 1
+	chosen = [r for r in rows if cint(r.is_default)]
+	if len(chosen) != 1:
+		frappe.throw(_("Bank accounts: mark exactly one as Default."))
+	for number, row in enumerate(rows, 1):
+		filled = {f: (row.get(f) or "").strip() for f in PAYEE_OF}
+		if any(filled[f] for f in ("bank_name", "account_no", "branch", "ifsc")):
+			if not all(filled[f] for f in ("account_name", "bank_name", "account_no", "ifsc")):
+				frappe.throw(_("Bank account {0}: enter the account name, bank, account number and IFSC.").format(number))
+		elif not row.get("qr_image"):
+			frappe.throw(_("Bank account {0}: enter the bank details or upload a QR code.").format(number))
+	default = chosen[0]
+	has_bank = (default.get("account_no") or "").strip()
+	for source, target in PAYEE_OF.items():
+		doc.set(target, default.get(source) if has_bank else None)
+	doc.payment_qr_code = default.get("qr_image") or None
+
+
 def validate(doc, method=None):
 	"""A half-filled bank block on a covering letter is a payment sent to nowhere."""
+	apply_default_account(doc)
 	for label, fields in SECTIONS.items():
 		values = {f: (doc.get(f) or "").strip() if isinstance(doc.get(f), str) else doc.get(f) for f in fields}
 		filled = [f for f, v in values.items() if v]

@@ -1,0 +1,113 @@
+{% extends "templates/portal_shell.html" %}
+
+{% block portal_content %}
+{#- Administration > Company Details (api/company_details). Bank and contact rows are drawn, and
+    everything saved, by portal_company_details.js. -#}
+<style>
+	.a3s-cd { max-width: 60rem; display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+	.a3s-cd > *, .a3s-cd .a3s-field { min-width: 0; }
+	.a3s-cd [hidden] { display: none !important; }
+	.a3s-cd__row { border: 1px solid var(--color-border); border-radius: 0.75rem; padding: 0.75rem; margin-bottom: 0.75rem; }
+	.a3s-cd__row-foot { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 0.75rem; }
+	.a3s-cd__default { display: flex; gap: 0.5rem; align-items: center; }
+	.a3s-cd img { max-width: 100%; max-height: 7rem; object-fit: contain; border: 1px solid var(--color-border); border-radius: 0.5rem; }
+	.a3s-cd input[type="file"] { max-width: 100%; }
+</style>
+
+<div class="a3s-page__head">
+	<div>
+		<h2 class="a3s-main__title">Company Details</h2>
+		<p class="a3s-main__sub">What your quotations, proposals and letters say about your company.</p>
+	</div>
+	<button type="button" class="a3s-btn a3s-btn--primary" data-cd-save>
+		<svg class="a3s-ic" aria-hidden="true"><use href="#ic-save"></use></svg>
+		<span>Save</span>
+	</button>
+</div>
+
+<p class="a3s-attach__status" data-cd-status role="status" aria-live="polite" hidden></p>
+
+<div class="a3s-cd a3s-edit" data-cd>
+	{%- for card in company.cards %}
+	<section class="a3s-card a3s-edit__card">
+		<h3 class="a3s-edit__card-title">{{ card.title }}</h3>
+		{%- if card.hint %}<p class="a3s-field__hint">{{ card.hint }}</p>{% endif %}
+		<div class="a3s-form__grid">
+			{%- for f in card.fields %}
+			<div class="a3s-field{% if f.type == 'lines' %} a3s-field--wide{% endif %}">
+				<label for="cd-{{ f.key }}">{{ f.label }}</label>
+				{%- if f.type == "lines" %}
+				<textarea id="cd-{{ f.key }}" rows="3" data-cd-field="{{ f.key }}">
+{{ f.value | e }}</textarea>
+				{%- else %}
+				<input id="cd-{{ f.key }}" type="{{ f.type }}" data-cd-field="{{ f.key }}" value="{{ f.value | e }}">
+				{%- endif %}
+			</div>
+			{%- endfor %}
+			{%- if card.title == "Profile" %}
+			{%- for label, value in company.fixed %}
+			<div class="a3s-field"><label>{{ label }}</label><span>{{ (value or "-") | e }}</span></div>
+			{%- endfor %}
+			{%- endif %}
+		</div>
+	</section>
+	{%- if card.title == "Profile" %}
+	<section class="a3s-card a3s-edit__card">
+		<h3 class="a3s-edit__card-title">Address</h3>
+		<div class="a3s-form__grid">
+			{%- for f in company.address %}
+			<div class="a3s-field">
+				<label for="cd-{{ f.key }}">{{ f.label }}</label>
+				<input id="cd-{{ f.key }}" data-cd-address="{{ f.key }}" value="{{ f.value | e }}">
+			</div>
+			{%- endfor %}
+		</div>
+	</section>
+
+	<section class="a3s-card a3s-edit__card">
+		<h3 class="a3s-edit__card-title">Logo, signature and stamp</h3>
+		<p class="a3s-field__hint">PNG or JPEG, up to 5MB. An upload or removal applies at once.</p>
+		<div class="a3s-form__grid">
+			{%- for i in company.images %}
+			<div class="a3s-field" data-cd-image="{{ i.kind }}">
+				<label for="cd-img-{{ i.kind }}">{{ i.label }}</label>
+				<img alt="{{ i.label }}" src="{{ i.src | e }}"{% if not i.url %} hidden{% endif %}>
+				<input id="cd-img-{{ i.kind }}" type="file" accept="image/png,image/jpeg">
+				<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-cd-image-remove{% if not i.url %} hidden{% endif %}>Remove</button>
+			</div>
+			{%- endfor %}
+		</div>
+	</section>
+
+	<section class="a3s-card a3s-edit__card">
+		<h3 class="a3s-edit__card-title">Bank accounts and QR scanners</h3>
+		<p class="a3s-field__hint">The default one prints on quotations. For a scanner alone, upload the QR and leave the bank fields empty: no bank details then print.</p>
+		<div data-cd-accounts></div>
+		<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-cd-add="accounts">+ Add a bank or scanner</button>
+	</section>
+	{%- endif %}
+	{%- endfor %}
+
+	<section class="a3s-card a3s-edit__card">
+		<h3 class="a3s-edit__card-title">Support contacts</h3>
+		<p class="a3s-field__hint">Who the customer calls, as the completion file prints it.</p>
+		<div data-cd-contacts></div>
+		<button type="button" class="a3s-btn a3s-btn--secondary a3s-btn--sm" data-cd-add="contacts">+ Add a contact</button>
+	</section>
+
+	<section class="a3s-card a3s-edit__card">
+		<h3 class="a3s-edit__card-title">Users and quotation format</h3>
+		<p class="a3s-field__hint">Add your team, and set your letterhead and quotation wording.</p>
+		<div class="a3s-form__actions">
+			<a class="a3s-btn a3s-btn--secondary" href="/a3solaportal/users">Users</a>
+			<a class="a3s-btn a3s-btn--secondary" href="/a3solaportal/quotation-format">Quotation Format and letterhead</a>
+		</div>
+	</section>
+</div>
+
+<script type="application/json" data-cd-data>{{ {"accounts": company.accounts, "contacts": company.contacts, "types": company.contact_types} | tojson }}</script>
+{% endblock %}
+
+{% block portal_scripts %}
+<script src="/assets/a3_sola/js/portal_company_details.js?v={{ a3s_asset_version('js/portal_company_details.js') }}"></script>
+{% endblock %}

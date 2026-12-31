@@ -136,10 +136,12 @@
     <tr><th style="width:35%">Registered name of the Company</th><td>{{ company.payee_legal_name or company.company_name }}</td></tr>
     {% if company.payee_pan %}<tr><th>PAN</th><td>{{ company.payee_pan }}</td></tr>{% endif %}
     {% if company.payee_gstin %}<tr><th>GST</th><td>{{ company.payee_gstin }}</td></tr>{% endif %}
+    {% if company.payee_bank_account_no %}
     <tr><th>Bank</th><td>{{ company.payee_bank_name or "" }}</td></tr>
     <tr><th>A/c No.</th><td>{{ company.payee_bank_account_no or "" }}</td></tr>
     <tr><th>Branch</th><td>{{ company.payee_bank_branch or "" }}</td></tr>
     <tr><th>IFS Code</th><td>{{ company.payee_bank_ifsc or "" }}</td></tr>
+    {% endif %}
   </tbody>
 </table>
 {% if ctx.payment_qr %}<img src="{{ ctx.payment_qr }}" style="height:110px">{% endif %}

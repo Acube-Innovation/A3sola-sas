@@ -166,7 +166,7 @@ def lead_rows(filters=None, or_filters=None, limit=LIMIT):
 	# so the list still renders on a site where the fixtures have not run yet.
 	meta = frappe.get_meta("Lead")
 	extra = [f for f in ("city", "state", "subsidy_scheme", "approx_capacity_kw", "outreach_stage", "next_followup_date",
-		"followup_status", "a3s_dealer", "solar_lead_status") if meta.has_field(f)]
+		"followup_status", "a3s_dealer", "solar_lead_status", "a3s_callback_at") if meta.has_field(f)]
 
 	leads = frappe.get_list(
 		"Lead",
@@ -206,6 +206,8 @@ def lead_rows(filters=None, or_filters=None, limit=LIMIT):
 		lead["created"] = frappe.utils.format_date(lead.get("creation"), "medium")
 		# The follow-up view: where the lead is on the cadence, and when it is next followed up.
 		lead["next_followup"] = frappe.utils.format_date(lead.get("next_followup_date"), "medium") if lead.get("next_followup_date") else ""
+		if lead.get("a3s_callback_at"):
+			lead["next_followup"] = frappe.utils.format_datetime(lead["a3s_callback_at"], "d MMM, h:mm a")
 		lead["followup_due"] = lead.get("followup_status") == "FOLLOW UP DUE"
 		lead["stage_key"] = STAGE_KEYS.get(lead.get("outreach_stage") or "", "")
 

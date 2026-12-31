@@ -1254,6 +1254,7 @@
 		call("save_package", { data: { name: pkg.name, modified: pkg.modified, values: pkg.values, tables: tables } }).then(function (saved) {
 			btn.disabled = false;
 			load(saved, "Saved. Prices, KSEB and the other worked-out rows are updated.");
+			askToCreate();
 		}).catch(function (err) {
 			btn.disabled = false;
 			setStatus(statusEl, err.message, "error");
@@ -1265,12 +1266,26 @@
 	function paintHead() {
 		if (!pkg.name) { headActs.innerHTML = ""; return; }
 		var v = pkg.values, html = "";
-		if (!v.item) html += '<button type="button" class="a3s-btn a3s-btn--secondary" data-do="create_item">' + icon("box") + "<span>Create Item</span></button>";
-		else if (!v.bom) html += '<button type="button" class="a3s-btn a3s-btn--secondary" data-do="create_bom">' + icon("stack") + "<span>Create BOM</span></button>";
+		if (!v.item) html += '<button type="button" class="a3s-btn a3s-btn--primary" data-do="create_item">' + icon("box") + "<span>Create Item</span></button>";
+		else if (!v.bom) html += '<button type="button" class="a3s-btn a3s-btn--primary" data-do="create_bom">' + icon("stack") + "<span>Create BOM</span></button>";
 		else html += '<button type="button" class="a3s-btn a3s-btn--secondary" data-do="update_bom">' + icon("stack") + "<span>Update BOM</span></button>" +
 			'<button type="button" class="a3s-btn a3s-btn--ghost" data-do="view_bom">' + icon("eye") + "<span>View BOM</span></button>";
 		html += '<a class="a3s-btn a3s-btn--ghost" href="/a3solaportal/packages/edit?copy=' + encodeURIComponent(pkg.name) + '">' + icon("stack") + "<span>Duplicate</span></a>";
 		headActs.innerHTML = html;
+	}
+	/* After a save: say what the package still lacks, and offer to make it. */
+	function askToCreate() {
+		var v = pkg.values;
+		if (v.item && v.bom) return;
+		var what = !v.item ? "create_item" : "create_bom";
+		window.a3sConfirm({
+			title: !v.item && !v.bom ? "Item and BOM not created" : !v.item ? "Item not created" : "BOM not created",
+			text: "The package is saved, but it has no " + (!v.item && !v.bom ? "Item or BOM" : !v.item ? "Item" : "BOM") + " yet.",
+			ok: !v.item ? "Create Item" : "Create BOM"
+		}).then(function (yes) {
+			var b = yes && headActs.querySelector('[data-do="' + what + '"]');
+			if (b) b.click();
+		});
 	}
 	headActs.addEventListener("click", function (e) {
 		var b = e.target.closest("[data-do]");

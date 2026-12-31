@@ -218,7 +218,7 @@ def get_context(context):
 		leads = {
 			l["name"]: l for l in frappe.get_all(
 				"Lead", filters={"name": ("in", list(lead_ids))},
-				fields=["name", "subsidy_scheme", "outreach_stage", "next_followup_date", "followup_status"],
+				fields=["name", "subsidy_scheme", "outreach_stage", "next_followup_date", "followup_status", "a3s_callback_at"],
 				limit_page_length=0,
 			)
 		}
@@ -260,6 +260,8 @@ def get_context(context):
 		r["stage_key"] = STAGE_KEYS.get(r["outreach_stage"], "")
 		r["next_followup"] = frappe.utils.format_date(lead.get("next_followup_date"), "medium") \
 			if lead.get("next_followup_date") else ""
+		if lead.get("a3s_callback_at"):
+			r["next_followup"] = frappe.utils.format_datetime(lead["a3s_callback_at"], "d MMM, h:mm a")
 		r["followup_due"] = lead.get("followup_status") == "FOLLOW UP DUE"
 		todo = latest.get(r.name)
 		r["assigned_to"] = (people.get(todo.allocated_to) or todo.allocated_to) if todo else ""

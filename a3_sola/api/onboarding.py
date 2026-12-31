@@ -123,6 +123,19 @@ def build_checklist(tenant_name):
 	return added
 
 
+#: The user sheet sent with the welcome: the columns of Administration > Users.
+USER_SHEET = ("First name", "Last name", "Email (their login)", "Mobile", "Type: Admin / Employee / Contractor / Dealer",
+	"Designation (Admin, Employee)", "Department (Admin, Employee)", "Gender (Admin, Employee)",
+	"Date of birth (Admin, Employee)", "Date of joining", "Contractor type: Electrical / Structural / EPC / Other")
+
+
+def user_sheet():
+	from frappe.utils.xlsxutils import make_xlsx
+
+	return {"fname": "user-details.xlsx",
+		"fcontent": make_xlsx([list(USER_SHEET)], "Users", column_widths=[28] * len(USER_SHEET)).getvalue()}
+
+
 def send_welcome_email(tenant_name, reset_link=None):
 	if not cint(get_value("provisioning_send_welcome_email", 1)):
 		return False
@@ -152,12 +165,14 @@ def send_welcome_email(tenant_name, reset_link=None):
 					"product_name": product,
 					"company_legal_name": get_value("company_legal_name") or "",
 					"sales_email": get_value("sales_email"),
+					"setup_url": frappe.utils.get_url("/a3solaportal/company-details"),
 				},
 			)
 		frappe.sendmail(
 			recipients=[tenant.primary_contact_email],
 			subject=subject,
 			message=message,
+			attachments=[user_sheet()],
 			reference_doctype=tenant.doctype,
 			reference_name=tenant.name,
 			now=False,

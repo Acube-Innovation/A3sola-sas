@@ -418,17 +418,6 @@ def clean(data, builtin, layout="short"):
 	return out
 
 
-def _clean_bank(data):
-	out = {}
-	for field, label in BANK_FIELDS:
-		if field in (data or {}):
-			value = _text(data[field], "text")
-			if "<" in value or ">" in value or len(value) > 140:
-				frappe.throw(_("{0}: up to 140 characters, without < or >.").format(label))
-			out[field] = value
-	return out
-
-
 def _session_company():
 	require_admin()
 	company = _company()
@@ -462,7 +451,7 @@ def page(company):
 	from a3_sola.api import letterhead
 
 	return {"sections": sections, "images": letterhead.images(company), "layout": layout_of(company), "documents": documents(company),
-		"bank": [{"key": f, "label": label, "value": bank.get(f) or ""} for f, label in BANK_FIELDS]}
+		"bank": [{"label": label, "value": bank.get(f) or ""} for f, label in BANK_FIELDS]}
 
 
 def documents(company):
@@ -494,30 +483,25 @@ def _set_layout(company, layout):
 	doc.save()
 
 
-def _form(company, values, layout, bank):
+def _form(company, values, layout):
 	data = frappe.parse_json(values) if isinstance(values, str) else (values or {})
-	bank = frappe.parse_json(bank) if isinstance(bank, str) else (bank or {})
 	if layout not in LAYOUTS:
 		frappe.throw(_("Choose a layout."))
-	return clean(data, defaults(company), layout), _clean_bank(bank)
+	return clean(data, defaults(company), layout)
 
 
 @frappe.whitelist(methods=["POST"])
-def save(values=None, layout=None, bank=None):
+def save(values=None, layout=None):
 	company = _session_company()
-	mine, account = _form(company, values, layout, bank)
+	mine = _form(company, values, layout)
 	if layout != layout_of(company):
 		_set_layout(company, layout)
 	frappe.db.set_value("Company", company, FIELD, json.dumps(mine, ensure_ascii=False) if mine else None)
-	stored = frappe.db.get_value("Company", company, [f for f, _l in BANK_FIELDS], as_dict=True) or {}
-	changed = {k: v for k, v in account.items() if v != (stored.get(k) or "")}
-	if changed:
-		frappe.db.set_value("Company", company, changed)
 	return page(company)
 
 
 @frappe.whitelist(methods=["POST"])
-def preview(document, values=None, layout=None, bank=None):
+def preview(document, values=None, layout=None):
 	"""The PDF of `document` ("doctype|name") as the unsaved form would print it. Saves nothing."""
 	company = _session_company()
 	doctype, _sep, name = (document or "").partition("|")
@@ -527,8 +511,8 @@ def preview(document, values=None, layout=None, bank=None):
 	doc.check_permission("read")
 	if doc.company != company:
 		frappe.throw(_("That document belongs to another company."), frappe.PermissionError)
-	mine, account = _form(company, values, layout, bank)
-	frappe.flags.a3s_quotation_draft = {"company": company, "own": mine, "layout": layout, "bank": account}
+	mine = _form(company, values, layout)
+	frappe.flags.a3s_quotation_draft = {"company": company, "own": mine, "layout": layout}
 	try:
 		content = render(doc)
 	finally:

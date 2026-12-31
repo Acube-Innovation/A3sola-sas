@@ -13,8 +13,10 @@ never has to re-find anything.
 """
 
 import frappe
-from frappe.utils import format_datetime, strip_html
+from frappe.utils import format_date, format_datetime, strip_html
 
+from a3_sola.api import outreach
+from a3_sola.www.a3solaportal.collections import record_route
 from a3_sola.www.a3solaportal import fill_shell, require_login
 from a3_sola.api import assignments, cascade_delete, kyc, portal_chain
 from a3_sola.api.leads import (
@@ -24,6 +26,17 @@ from a3_sola.api.leads import (
 )
 
 no_cache = 1
+
+
+def proposal_followup(doc):
+	"""The stages of the proposal sent to this lead while it awaits an answer; else None."""
+	sent = outreach.sent_version(doc.name)
+	if not sent or not doc.get("a3s_followup_stage"):
+		return None
+	rows = outreach.stages(sent.sent_on, doc.get("outreach_log") or [], outreach.followup_days(doc.get("company")))
+	return {"proposal": sent.proposal, "url": record_route("proposals", sent.proposal), "sent_on": format_date(sent.sent_on, "medium"), "current": doc.a3s_followup_stage,
+		"stages": [{"name": step, "due": format_date(due, "medium"), "done": done, "hint": outreach.STAGE_HINTS[step]}
+			for step, due, done in rows]}
 
 
 def get_context(context):
@@ -96,6 +109,7 @@ def get_context(context):
 	context.glance = glance_rows(doc)
 
 	context.can_write = doc.has_permission("write")
+	context.followup = proposal_followup(doc)
 	context.can_delete = cascade_delete.can_delete()
 	context.delete_doctype, context.delete_name, context.delete_kind = doc.doctype, doc.name, "lead"
 	context.edit_route = lead_route(doc.name) + "/edit"

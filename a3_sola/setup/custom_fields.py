@@ -71,7 +71,10 @@ CUSTOM_FIELDS = {
 		{"fieldname": "payee_bank_branch", "fieldtype": "Data", "label": "Branch", "insert_after": "payee_bank_account_no"},
 		{"fieldname": "payee_bank_ifsc", "fieldtype": "Data", "label": "IFSC Code", "insert_after": "payee_bank_branch"},
 		{"fieldname": "payment_qr_code", "fieldtype": "Attach Image", "label": "Payment QR Code", "insert_after": "payee_bank_ifsc"},
-		{"fieldname": "a3s_customer_care_sb", "fieldtype": "Section Break", "label": "Customer Care", "insert_after": "payment_qr_code", "collapsible": 1,
+		# Every bank / scanner of the company; the Default row is copied into the payee fields above
+		# (overrides/company.validate), which is what the prints read.
+		{"fieldname": "a3s_payment_accounts", "fieldtype": "Table", "options": "Company Payment Account", "label": "Bank Accounts and Scanners", "insert_after": "payment_qr_code"},
+		{"fieldname": "a3s_customer_care_sb", "fieldtype": "Section Break", "label": "Customer Care", "insert_after": "a3s_payment_accounts", "collapsible": 1,
 		 "description": "What the customer's completion file prints: who to call, and where to leave a review."},
 		{"fieldname": "google_review_url", "fieldtype": "Data", "options": "URL", "label": "Google Review Link", "insert_after": "a3s_customer_care_sb"},
 		# Where a new job's contractors start; each job may name others (or one for both).
@@ -92,6 +95,8 @@ CUSTOM_FIELDS = {
 		{"fieldname": "a3s_print_formats", "fieldtype": "Table", "options": "Company Print Format", "label": "Print Formats",
 		 "insert_after": "a3s_print_formats_sb"},
 		# Overrides A3 Sola Settings > Proposal Series Prefix for this company (solar_proposal.series_prefix).
+		{"fieldname": "a3s_followup_days", "fieldtype": "Data", "label": "Proposal Follow-up Days", "insert_after": "a3s_print_formats",
+		 "description": "Days after sending on which the four follow-up stages fall due, e.g. 0, 1, 3, 7."},
 		{"fieldname": "a3s_proposal_series_prefix", "fieldtype": "Data", "label": "Proposal Series Prefix", "insert_after": "a3s_print_formats",
 		 "description": "e.g. PRIME-PROP. New proposals are numbered and named with it (PRIME/PROP/26-27/1). Blank: the site's prefix."},
 	],
@@ -267,6 +272,10 @@ CUSTOM_FIELDS = {
 		 "description": "Set when a Solar Proposal is made for this lead."},
 		{"fieldname": "proposal_updated_on", "fieldtype": "Date", "label": "Proposal Updated On", "insert_after": "proposal_created_on", "read_only": 1,
 		 "description": "Set when a Solar Proposal for this lead is made or edited."},
+		# The stage of a sent proposal now due (api/outreach.apply_proposal_followup).
+		{"fieldname": "a3s_followup_stage", "fieldtype": "Data", "label": "Proposal Follow-up Stage", "insert_after": "proposal_updated_on", "read_only": 1},
+		# When the customer said they can talk; it sets the next follow-up until a contact is logged.
+		{"fieldname": "a3s_callback_at", "fieldtype": "Datetime", "label": "Customer Available At", "insert_after": "a3s_followup_stage"},
 		{"fieldname": "a3s_outreach_log_sb", "fieldtype": "Section Break", "label": "Outreach Log", "insert_after": "proposal_updated_on"},
 		{"fieldname": "outreach_log", "fieldtype": "Table", "options": "Outreach Log", "label": "Outreach Log", "insert_after": "a3s_outreach_log_sb"},
 		{"fieldname": "outreach_notes", "fieldtype": "Small Text", "label": "Notes / Remarks", "insert_after": "outreach_log"},

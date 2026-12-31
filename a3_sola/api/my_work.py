@@ -73,19 +73,29 @@ def project_tasks(user, team=False):
 
 
 def lead_follow_ups(user, team=False):
-	"""Leads the person owns whose next follow-up is set, while the lead is still open."""
-	filters = {"next_followup_date": ["is", "set"], "status": ["not in", CLOSED_LEAD]}
-	rows = frappe.get_all("Lead", filters=filters, fields=["name", "lead_name", "next_followup_date", "status",
-		"lead_owner", "owner", "mobile_no"], order_by="next_followup_date asc", limit_page_length=LIMIT * 2)
+	"""Leads the person owns or is assigned to, whose next follow-up is set, while the lead is
+	still open; a sent proposal's stage is named, with what it asks for."""
+	from a3_sola.api import outreach, portal_users
+
+	filters = {"next_followup_date": ["is", "set"], "status": ["not in", CLOSED_LEAD],
+		"company": portal_users._company()}
+	mine = None if team else [["lead_owner", "=", user], ["owner", "=", user], ["_assign", "like", '%"{0}"%'.format(user)]]
+	rows = frappe.get_all("Lead", filters=filters, or_filters=mine, fields=["name", "lead_name", "next_followup_date",
+		"status", "solar_lead_status", "lead_owner", "owner", "_assign", "mobile_no", "a3s_followup_stage", "a3s_callback_at"],
+		order_by="next_followup_date asc", limit_page_length=LIMIT * 2)
 	out = []
 	for r in rows:
-		owner = r.lead_owner or r.owner
-		if not team and owner != user:
+		people = outreach.followers(r)
+		if (not team and user not in people) or r.solar_lead_status in outreach.TERMINAL_LEAD_STATUS:
 			continue
+		stage = r.a3s_followup_stage
+		url = "/a3solaportal/leads/{0}".format(frappe.utils.quote(r.name))
+		at = r.a3s_callback_at and "Customer available {0}".format(frappe.utils.format_datetime(r.a3s_callback_at, "h:mm a"))
 		out.append({
-			"kind": FOLLOW_UP, "title": "Follow up: {0}".format(r.lead_name or r.name),
-			"context": " · ".join(x for x in (r.status, r.mobile_no) if x), "due": getdate(r.next_followup_date),
-			"status": r.status, "url": "/a3solaportal/leads/{0}".format(frappe.utils.quote(r.name)), "people": [owner],
+			"kind": FOLLOW_UP, "title": "{0}: {1}".format(stage or "Follow up", r.lead_name or r.name),
+			"context": " · ".join(x for x in (at, outreach.STAGE_HINTS.get(stage) or r.status, r.mobile_no) if x),
+			"due": getdate(r.next_followup_date), "status": r.status,
+			"url": url + "#followup" if stage else url, "people": people,
 		})
 	return out[:LIMIT]
 
