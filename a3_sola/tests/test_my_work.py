@@ -41,13 +41,13 @@ class TestMyWork(FrappeTestCase):
 				due_date=None, planned_date=date(2026, 11, 1), assigned_to="first@x", consumer_name="Anna"),
 			frappe._dict(parent="JOB-1", stage_code="ADV", stage_name="Advance", status="Pending",
 				due_date=date(2026, 10, 31), planned_date=None, assigned_to="other@x", consumer_name="Anna")]
-		with patch.object(frappe.db, "sql", side_effect=[people, rows]):
+		with patch.object(my_work, "_company", return_value="C"), patch.object(frappe.db, "sql", side_effect=[people, rows]):
 			mine = my_work.project_tasks("second@x")
 		self.assertEqual([w["title"] for w in mine], ["Form 1 Generation"])
 		# Not started, so not due yet: due when the plan has it end.
 		self.assertEqual(mine[0]["due"], date(2026, 11, 1))
 		self.assertTrue(mine[0]["url"].endswith("/tasks/FRM1"))
-		with patch.object(frappe.db, "sql", side_effect=[people, rows]):
+		with patch.object(my_work, "_company", return_value="C"), patch.object(frappe.db, "sql", side_effect=[people, rows]):
 			self.assertEqual(len(my_work.project_tasks("second@x", team=True)), 2)
 
 	def test_a_todo_that_repeats_listed_work_is_left_out(self):
@@ -81,5 +81,15 @@ class TestMyWork(FrappeTestCase):
 				lead_owner="me@x", owner="admin@x", mobile_no="9"),
 			frappe._dict(name="L2", lead_name="Ben", next_followup_date=date(2026, 10, 29), status="Open",
 				lead_owner=None, owner="other@x", mobile_no=None)]
-		with patch.object(frappe, "get_all", return_value=leads):
+		with patch.object(my_work, "_company", return_value="C"), patch.object(frappe, "get_all", return_value=leads):
 			self.assertEqual([w["title"] for w in my_work.lead_follow_ups("me@x")], ["Follow up: Anna"])
+
+	def test_a_todo_is_shown_in_its_records_company_only(self):
+		todo = lambda ref, who: frappe._dict(reference_type="Lead" if ref else None, reference_name=ref, allocated_to=who)
+		todos = [todo("L-mine", "out@x"), todo("L-other", "me@x"), todo(None, "me@x"), todo(None, "out@x")]
+		leads = [frappe._dict(name="L-mine", company="C"), frappe._dict(name="L-other", company="D")]
+		with patch.object(my_work, "_company", return_value="C"), \
+				patch.object(frappe, "get_all", side_effect=[leads, ["me@x"]]):
+			self.assertEqual(my_work._in_company(todos, team=True), [todos[0], todos[2]])
+		with patch.object(my_work, "_company", return_value="C"), patch.object(frappe, "get_all", return_value=leads):
+			self.assertEqual(my_work._in_company(todos, team=False), [todos[0], todos[2], todos[3]])

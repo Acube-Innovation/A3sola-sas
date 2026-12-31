@@ -32,8 +32,15 @@ def is_manager(user=None):
 
 
 def items(user, team=False):
-	"""Every open piece of work of `user` - or, for the team, of everyone."""
+	"""Every open piece of work of `user` - or, for the team, of everyone - in the company
+	being worked in: each kind below keeps to it."""
 	return project_tasks(user, team) + lead_follow_ups(user, team) + assignments(user, team) + tickets(user, team)
+
+
+def _company():
+	from a3_sola.api import portal_users
+
+	return portal_users._company()
 
 
 def _route(slug, name):
@@ -45,6 +52,7 @@ def _route(slug, name):
 def project_tasks(user, team=False):
 	"""Open task rows of open jobs the person is on - as any of a task's people, not only the
 	first. Due when the task is due, else when the plan has it end."""
+	company = _company()
 	people = frappe.db.sql("""select parent, stage_code, user from `tabInstallation Task Assignee`
 		where parenttype = 'Solar Installation'""", as_dict=True)
 	by_task = {}
@@ -54,8 +62,8 @@ def project_tasks(user, team=False):
 			s.assigned_to, i.consumer_name
 		from `tabInstallation Stage Log` s join `tabSolar Installation` i on i.name = s.parent
 		where s.parenttype = 'Solar Installation' and i.docstatus < 2 and i.status not in ('Closed', 'Cancelled')
-			and s.status not in %(closed)s
-		order by coalesce(s.due_date, s.planned_date), s.idx""", {"closed": CLOSED_TASK}, as_dict=True)
+			and s.status not in %(closed)s and i.company = %(company)s
+		order by coalesce(s.due_date, s.planned_date), s.idx""", {"closed": CLOSED_TASK, "company": company}, as_dict=True)
 	out = []
 	for r in rows:
 		on_it = by_task.get((r.parent, r.stage_code)) or ([r.assigned_to] if r.assigned_to else [])
@@ -75,10 +83,9 @@ def project_tasks(user, team=False):
 def lead_follow_ups(user, team=False):
 	"""Leads the person owns or is assigned to, whose next follow-up is set, while the lead is
 	still open; a sent proposal's stage is named, with what it asks for."""
-	from a3_sola.api import outreach, portal_users
+	from a3_sola.api import outreach
 
-	filters = {"next_followup_date": ["is", "set"], "status": ["not in", CLOSED_LEAD],
-		"company": portal_users._company()}
+	filters = {"next_followup_date": ["is", "set"], "status": ["not in", CLOSED_LEAD], "company": _company()}
 	mine = None if team else [["lead_owner", "=", user], ["owner", "=", user], ["_assign", "like", '%"{0}"%'.format(user)]]
 	rows = frappe.get_all("Lead", filters=filters, or_filters=mine, fields=["name", "lead_name", "next_followup_date",
 		"status", "solar_lead_status", "lead_owner", "owner", "_assign", "mobile_no", "a3s_followup_stage", "a3s_callback_at"],
@@ -141,6 +148,24 @@ def _survey_url(todo, user):
 	return "/a3solaportal/site-surveys/new?source_dt=Solar+Consumer&source={0}".format(frappe.utils.quote(todo.reference_name))
 
 
+def _in_company(todos, team):
+	"""The to-dos of the company being worked in, by their record's company. One whose record
+	names none, or on no record, is kept for its holder, and for the team of a member's."""
+	company = _company()
+	names = {}
+	for t in todos:
+		if t.reference_type and t.reference_name:
+			names.setdefault(t.reference_type, set()).add(t.reference_name)
+	of = {}
+	for doctype, wanted in names.items():
+		if frappe.db.exists("DocType", doctype) and frappe.get_meta(doctype).has_field("company"):
+			for row in frappe.get_all(doctype, filters={"name": ["in", list(wanted)]}, fields=["name", "company"]):
+				of[(doctype, row.name)] = row.company
+	members = set(frappe.get_all("Company Membership", filters={"company": company}, pluck="user")) if team else set()
+	return [t for t in todos if (of[(t.reference_type, t.reference_name)] == company
+		if of.get((t.reference_type, t.reference_name)) else not team or t.allocated_to in members)]
+
+
 def assignments(user, team=False):
 	"""Open ToDos: a survey to do, a record handed to the person, an escalation, a snag."""
 	from a3_sola.www.a3solaportal.collections import SLUG_OF_DOCTYPE
@@ -149,9 +174,9 @@ def assignments(user, team=False):
 	if not team:
 		filters["allocated_to"] = user
 	rows = frappe.get_all("ToDo", filters=filters, fields=["name", "description", "date", "reference_type",
-		"reference_name", "allocated_to", "priority"], order_by="date asc", limit_page_length=LIMIT * 2)
+		"reference_name", "allocated_to", "priority"], order_by="date asc", limit_page_length=0)
 	out = []
-	for r in rows:
+	for r in _in_company(rows, team):
 		if _is_duplicate(r):
 			continue
 		task_code = _task_of(r)
@@ -179,7 +204,8 @@ def tickets(user, team=False):
 	"""Open service tickets the person holds: due to be answered, then to be resolved."""
 	if not frappe.db.exists("DocType", "Service Ticket"):
 		return []
-	filters = {"docstatus": ["<", 2], "status": ["not in", CLOSED_TICKET], "assigned_to": ["is", "set"]}
+	filters = {"docstatus": ["<", 2], "status": ["not in", CLOSED_TICKET], "assigned_to": ["is", "set"],
+		"company": _company()}
 	if not team:
 		filters["assigned_to"] = user
 	rows = frappe.get_all("Service Ticket", filters=filters, fields=["name", "customer", "category", "severity",
