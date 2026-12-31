@@ -65,3 +65,7 @@ class TestSerialUniqueness(FrappeTestCase):
 		self.assertEqual(data["module_count"], 6)
 		self.assertTrue(data["inverter_serial_number"])
 		self.assertEqual(data["consumer_number"], installation.consumer_number)
+
+	def test_offered_options_are_not_expected(self):
+		rows = [frappe._dict(nos=5, is_option=1), frappe._dict(nos=6, is_option=0), frappe._dict(nos=6, is_option=1)]
+		self.assertEqual(serials.expected_modules(frappe._dict(panels=rows)), 6)

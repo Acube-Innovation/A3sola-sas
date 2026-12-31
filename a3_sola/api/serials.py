@@ -48,7 +48,8 @@ def validate_serial_uniqueness(serial_no, installation, company=None):
 
 def expected_modules(inst):
 	"""Modules the job carries: the estimate's panel rows first (what was sold), else the package's."""
-	panels = sum(int(r.nos or r.panel_count or 0) for r in inst.get("panels") or [])
+	panels = sum(int(r.get("nos") or r.get("panel_count") or 0)
+		for r in inst.get("panels") or [] if not r.get("is_option"))
 	return panels or int(inst.get("modules_expected") or inst.get("module_count") or 0)
 
 
