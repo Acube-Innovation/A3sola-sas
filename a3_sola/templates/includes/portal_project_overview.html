@@ -96,7 +96,7 @@
 			{%- endfor %}
 		</ul>
 		{%- endif %}
-		<script type="application/json" data-payschedule>{{ {"phases": pay.phases, "firms": pay.firms, "modes": pay.modes} | tojson }}</script>
+		<script type="application/json" data-payschedule>{{ {"phases": pay.phases, "firms": pay.firms, "banks": pay.banks, "modes": pay.modes} | tojson }}</script>
 	</section>
 	{%- endif %}
 
