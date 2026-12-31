@@ -162,6 +162,7 @@ a3_sola.patches.v1_2.work_orders_after_dispatch
 
 # The Data for Completion Report laid out as the client's sheet.
 a3_sola.patches.v1_2.completion_report_layout
+a3_sola.patches.v1_2.completion_report_inverter_units
 
 # Payments received by Renewcore or RIM Projects, each mapped to its own ledger.
 a3_sola.patches.v1_2.payment_receiving_firms

@@ -44,8 +44,8 @@ PACKS = {
 	"KSEB Form 3": {
 		"code": "KFORMS",
 		"items": [
-			"KSEB-FORM-3", "KSEB-COVERING-COMPLETION", "KSEB-NETMETER-REQUEST",
-			"KSEB-TESTING-CHECKLIST", "@agreement_print",
+			"KSEB-COVERING-COMPLETION", "KSEB-NETMETER-REQUEST", "KSEB-TESTING-CHECKLIST",
+			"KSEB-FORM-3", "@agreement_print",
 		],
 		"done_when": ("acknowledged_on", "ae_acknowledgement_no"),
 		"done_label": "the Assistant Engineer's acknowledgement",
