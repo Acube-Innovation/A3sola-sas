@@ -26,9 +26,9 @@ class TestMyWork(FrappeTestCase):
 			work(ON, "today"), work(date(2026, 11, 6), "in 7 days"), work(date(2026, 11, 2), "in 3 days"),
 			work(date(2026, 11, 7), "in 8 days"),
 		], on=ON)
-		# Late first, oldest first, then what has no date yet.
-		self.assertEqual([w["title"] for w in b["pending"]], ["late 10", "late 1", "undated"])
-		self.assertEqual(b["pending"][0]["late_days"], 10)
+		# Late first, newest first, then what has no date yet.
+		self.assertEqual([w["title"] for w in b["pending"]], ["late 1", "late 10", "undated"])
+		self.assertEqual(b["pending"][0]["late_days"], 1)
 		self.assertEqual([w["title"] for w in b["today"]], ["today"])
 		self.assertEqual([w["title"] for w in b["upcoming"]], ["in 3 days", "in 7 days"])
 		self.assertEqual(b["later"], 1)
@@ -83,6 +83,13 @@ class TestMyWork(FrappeTestCase):
 				lead_owner=None, owner="other@x", mobile_no=None)]
 		with patch.object(my_work, "_company", return_value="C"), patch.object(frappe, "get_all", return_value=leads):
 			self.assertEqual([w["title"] for w in my_work.lead_follow_ups("me@x")], ["Follow up: Anna"])
+
+	def test_a_converted_lead_is_chased_only_for_a_sent_proposal(self):
+		lead = lambda name, stage: frappe._dict(name=name, lead_name=name, next_followup_date=ON, status="Converted",
+			lead_owner="me@x", a3s_followup_stage=stage)
+		with patch.object(my_work, "_company", return_value="C"), \
+				patch.object(frappe, "get_all", return_value=[lead("Sent", "Step 1: First Contact"), lead("Done", None)]):
+			self.assertEqual([w["title"] for w in my_work.lead_follow_ups("me@x")], ["Step 1: First Contact: Sent"])
 
 	def test_a_todo_is_shown_in_its_records_company_only(self):
 		todo = lambda ref, who: frappe._dict(reference_type="Lead" if ref else None, reference_name=ref, allocated_to=who)

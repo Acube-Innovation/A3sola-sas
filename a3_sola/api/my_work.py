@@ -21,7 +21,7 @@ LIMIT = 200
 MANAGER_ROLES = ("System Manager", "Solar Project Manager", "Solar Operations Manager", "Solar CRM Manager",
 	"Solar Sales Manager")
 CLOSED_TASK = ("Completed", "Skipped")
-CLOSED_LEAD = ("Converted", "Do Not Contact", "Lost Quotation")
+CLOSED_LEAD = ("Do Not Contact", "Lost Quotation")
 CLOSED_TICKET = ("Resolved", "Closed")
 #: Kinds of work, as the dashboard names them.
 TASK, FOLLOW_UP, ASSIGNMENT, TICKET = "Task", "Follow-up", "Assignment", "Ticket"
@@ -85,15 +85,17 @@ def lead_follow_ups(user, team=False):
 	still open; a sent proposal's stage is named, with what it asks for."""
 	from a3_sola.api import outreach
 
+	# "Converted" is kept: every customer record converts its lead, before any proposal goes out.
 	filters = {"next_followup_date": ["is", "set"], "status": ["not in", CLOSED_LEAD], "company": _company()}
 	mine = None if team else [["lead_owner", "=", user], ["owner", "=", user], ["_assign", "like", '%"{0}"%'.format(user)]]
 	rows = frappe.get_all("Lead", filters=filters, or_filters=mine, fields=["name", "lead_name", "next_followup_date",
 		"status", "solar_lead_status", "lead_owner", "owner", "_assign", "mobile_no", "a3s_followup_stage", "a3s_callback_at"],
-		order_by="next_followup_date asc", limit_page_length=LIMIT * 2)
+		order_by="next_followup_date desc", limit_page_length=LIMIT * 2)
 	out = []
 	for r in rows:
 		people = outreach.followers(r)
-		if (not team and user not in people) or r.solar_lead_status in outreach.TERMINAL_LEAD_STATUS:
+		if (not team and user not in people) or r.solar_lead_status in outreach.TERMINAL_LEAD_STATUS \
+				or (r.status == "Converted" and not r.a3s_followup_stage):
 			continue
 		stage = r.a3s_followup_stage
 		url = "/a3solaportal/leads/{0}".format(frappe.utils.quote(r.name))
@@ -223,7 +225,7 @@ def tickets(user, team=False):
 
 
 def buckets(work, on=None):
-	"""Work as the dashboard shows it: Pending (late, oldest first, then undated), Today, the next
+	"""Work as the dashboard shows it: Pending (late, newest first, then undated), Today, the next
 	seven days, and how many fall later."""
 	on = getdate(on or today())
 	horizon = on + timedelta(days=UPCOMING_DAYS)
@@ -241,7 +243,8 @@ def buckets(work, on=None):
 			upcoming.append(w)
 		else:
 			later += 1
-	late.sort(key=lambda w: w["due"])
+	# Newest first: the column shows only its first rows, and yesterday's must be among them.
+	late.sort(key=lambda w: w["due"], reverse=True)
 	upcoming.sort(key=lambda w: w["due"])
 	return {"pending": late + undated, "today": now, "upcoming": upcoming, "later": later,
 		"counts": {"overdue": len(late), "today": len(now), "upcoming": len(upcoming), "undated": len(undated)}}
