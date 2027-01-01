@@ -400,13 +400,16 @@ def daily_followup_scan():
 			"Lead",
 			filters={
 				"company": company,
-				"status": ["not in", ["Converted", "Do Not Contact"]],
+				"status": ["!=", "Do Not Contact"],
 				"next_followup_date": ["is", "set"],
 			},
-			fields=["name", "lead_name", "owner", "lead_owner", "_assign", "next_followup_date", "followup_status", "solar_lead_status"],
+			fields=["name", "lead_name", "owner", "lead_owner", "_assign", "next_followup_date", "followup_status", "solar_lead_status",
+				"status", "a3s_followup_stage"],
 		)
 		due_by_owner = {}
 		for lead in leads:
+			if lead.status == "Converted" and not lead.a3s_followup_stage:
+				continue  # converted, with no sent proposal to chase
 			doc = frappe.get_doc("Lead", lead.name)
 			before = doc.followup_status
 			compute_followup_status(doc)
