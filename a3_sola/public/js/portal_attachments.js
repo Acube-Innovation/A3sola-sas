@@ -138,7 +138,7 @@
 			input.dispatchEvent(new Event("input", { bubbles: true }));
 			input.dispatchEvent(new Event("change", { bubbles: true }));
 			if (window.a3sReadFrom && documentName) window.a3sReadFrom.mark(input, documentName);
-			filled.push((LABELS[name] || name) + " " + fields[name]);
+			filled.push(labelOf(input) + " " + fields[name]);
 		});
 		return filled;
 	}
