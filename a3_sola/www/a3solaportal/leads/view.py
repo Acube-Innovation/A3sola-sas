@@ -12,6 +12,8 @@ right the same snapshot and at-a-glance summary, so a person moving between the 
 never has to re-find anything.
 """
 
+from urllib.parse import quote
+
 import frappe
 from frappe.utils import format_date, format_datetime, strip_html
 
@@ -34,7 +36,7 @@ def proposal_followup(doc):
 	if not sent or not doc.get("a3s_followup_stage"):
 		return None
 	rows = outreach.stages(sent.sent_on, doc.get("outreach_log") or [], outreach.followup_days(doc.get("company")))
-	return {"proposal": sent.proposal, "url": record_route("proposals", sent.proposal), "sent_on": format_date(sent.sent_on, "medium"), "current": doc.a3s_followup_stage,
+	return {"proposal": sent.proposal, "url": "/api/method/a3_sola.api.portal_proposal.pdf?name=" + quote(sent.proposal), "proposal_route": record_route("proposals", sent.proposal), "sent_on": format_date(sent.sent_on, "medium"), "current": doc.a3s_followup_stage,
 		"stages": [{"name": step, "due": format_date(due, "medium"), "done": done, "hint": outreach.STAGE_HINTS[step]}
 			for step, due, done in rows]}
 

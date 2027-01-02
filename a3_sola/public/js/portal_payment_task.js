@@ -315,6 +315,12 @@
 	var current = JSON.parse(card.querySelector("[data-paytask-data]").textContent);
 	function redraw(s) { current = s; paint(s); }
 
+	/* Refused: the page may be behind (confirmed in another tab), so it is drawn afresh. */
+	function refused(err) {
+		call("payment_tasks.state", { installation: installation, task_code: task })
+			.then(redraw).catch(function () {}).then(function () { setStatus(err.message, "error"); });
+	}
+
 	body.addEventListener("click", function (e) {
 		var pick = e.target.closest("[data-answer]");
 		if (pick) {
@@ -384,21 +390,23 @@
 		}
 		if (what === "confirm") {
 			setStatus("Confirming…");
+			act.disabled = true; // one click, one confirmation
 			call("payment_tasks.confirm", { installation: installation, task_code: task })
 				.then(function (s) {
 					redraw(s);
 					setStatus(s.task.status === "Completed" ? "Payment confirmed. The task is complete."
 						: "Payment confirmed. " + (s.pending_text || "Some") + " is still pending on this phase.", "ok");
 				})
-				.catch(function (err) { setStatus(err.message, "error"); });
+				.catch(refused);
 		}
 		if (what === "back") body.querySelector("[data-back]").hidden = false;
 		if (what === "send-back") {
 			var reason = body.querySelector("#a3s-pay-reason").value.trim();
 			if (!reason) { setStatus("Say why the payment is not confirmed.", "error"); return; }
+			act.disabled = true;
 			call("payment_tasks.send_back", { installation: installation, task_code: task, reason: reason })
 				.then(function (s) { answer = ""; draft = null; redraw(s); setStatus("Sent back.", "ok"); })
-				.catch(function (err) { setStatus(err.message, "error"); });
+				.catch(refused);
 		}
 	});
 

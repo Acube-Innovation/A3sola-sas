@@ -71,12 +71,12 @@ def role_holders(role, company=None):
 	his own customers. Only `company`'s people (api/company_people) - the session's when not
 	given."""
 	from a3_sola.api import partner_scope
-	from a3_sola.setup.employee_profile import EMPLOYEE_PROFILE
+	from a3_sola.setup.employee_profile import ACCOUNTANT_PROFILE, EMPLOYEE_PROFILE
 
 	users = _designated(ROLE_DESIGNATIONS.get(role))
 	if not users:
 		users = set(frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent"))
-		users -= set(frappe.get_all("User", filters={"role_profile_name": EMPLOYEE_PROFILE}, pluck="name"))
+		users -= set(frappe.get_all("User", filters={"role_profile_name": ["in", [EMPLOYEE_PROFILE, ACCOUNTANT_PROFILE]]}, pluck="name"))
 	if not users:
 		return []
 	admins = set(frappe.get_all("Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent"))

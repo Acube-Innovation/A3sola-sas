@@ -15,6 +15,10 @@ whenever the profile is saved.
 import frappe
 
 EMPLOYEE_PROFILE = "Solar Employee"
+#: An Employee designated Accountant or Finance Manager: the same, and the books and stores,
+#: which ERPNext's ledgers, journals, invoices and stock documents are read by.
+ACCOUNTANT_PROFILE = "Solar Accountant"
+ACCOUNTANT_ROLES = ("Accounts User", "Accounts Manager", "Stock User")
 #: Kept for Admin: these make their holder an administrator.
 ADMIN_ONLY_ROLES = ("Solar CRM Manager", "System Manager")
 
@@ -30,16 +34,22 @@ def employee_roles():
 
 
 def ensure():
-	"""Create the profile, or bring its roles in step with the staff profiles. Idempotent."""
+	"""Create both profiles, or bring their roles in step with the staff profiles. Idempotent."""
 	roles = employee_roles()
 	if len(roles) < 2:
 		return None  # the staff profiles are not set up yet (a fresh install, part way)
-	if frappe.db.exists("Role Profile", EMPLOYEE_PROFILE):
-		doc = frappe.get_doc("Role Profile", EMPLOYEE_PROFILE)
+	extra = [r for r in ACCOUNTANT_ROLES if r not in roles and frappe.db.exists("Role", r)]
+	_ensure(ACCOUNTANT_PROFILE, roles + extra)
+	return _ensure(EMPLOYEE_PROFILE, roles)
+
+
+def _ensure(profile, roles):
+	if frappe.db.exists("Role Profile", profile):
+		doc = frappe.get_doc("Role Profile", profile)
 		if [r.role for r in doc.roles] == roles:
 			return doc
 		doc.set("roles", [{"role": r} for r in roles])
 		doc.save(ignore_permissions=True)
 		return doc
-	return frappe.get_doc({"doctype": "Role Profile", "role_profile": EMPLOYEE_PROFILE,
+	return frappe.get_doc({"doctype": "Role Profile", "role_profile": profile,
 		"roles": [{"role": r} for r in roles]}).insert(ignore_permissions=True)

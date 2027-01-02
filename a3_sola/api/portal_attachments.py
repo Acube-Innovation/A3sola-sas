@@ -389,6 +389,12 @@ def _read_ack(doctype, name, content, filename, password):
 	return {"fields": portal_ack.fields_of(found), "warnings": portal_ack.warnings(found, installation), "source": source}
 
 
+def _read_invoice(doctype, name, content, filename, password):
+	from a3_sola.api import supplier_bill
+
+	return supplier_bill.invoice_rows(content, filename, doctype)
+
+
 #: (doctype, document type): how a file of that type on that record is read into its form.
 READERS = {
 	("Lead", "KSEB Bill"): _read_kseb, (CONSUMER, "KSEB Bill"): _read_kseb,
@@ -397,6 +403,7 @@ READERS = {
 	("Installation Task", "Digital Approval Letter"): _read_letter,
 	("Loan Application", "Digital Approval Letter"): _read_loan_letter,
 	("Portal Application", "PM Surya Ghar Acknowledgement"): _read_ack,
+	("Stock Entry", "Supplier Invoice"): _read_invoice, ("Purchase Receipt", "Supplier Invoice"): _read_invoice,
 }
 
 

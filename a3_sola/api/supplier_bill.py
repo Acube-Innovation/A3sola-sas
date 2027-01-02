@@ -563,6 +563,30 @@ def _uom(unit):
 	return uom if frappe.db.exists("UOM", uom) else "Nos"
 
 
+def invoice_rows(content, filename, doctype):
+	"""A supplier's invoice read into the rows of a Stock Entry or Purchase Receipt form
+	(api/portal_attachments.READERS). A line no Item is named for keeps its description in the
+	Item box, to be picked; freight and other charges are not stock."""
+	parsed = parse(extract_text(content, filename)[0])
+	rows, unmatched = [], []
+	for line in parsed["lines"]:
+		item = match_item(line["description"])
+		if not item:
+			unmatched.append(line["description"])
+		rows.append({"item_code": item or line["description"], "qty": flt(line.get("qty")), "rate": flt(line.get("rate"))})
+	if not rows:
+		frappe.throw(_("No item lines could be read from {0}.").format(filename), title=_("Not Read"))
+	if doctype == "Stock Entry":
+		fields = {"stock_entry_type": "Material Receipt"}  # a bill's goods come in
+	else:
+		supplier = find_supplier(parsed.get("supplier_name"), parsed.get("supplier_gstin"))
+		fields = {"supplier": supplier} if supplier else {}
+	warnings = [_("Check each quantity against the invoice.")]
+	if unmatched:
+		warnings.append(_("Pick the Item for: {0}.").format("; ".join(unmatched)))
+	return {"fields": fields, "rows": rows, "warnings": warnings}
+
+
 # ------------------------------------------------------------------ the page's calls
 def _upload():
 	upload = (frappe.request.files.getlist("file") or [None])[0] if frappe.request and frappe.request.files else None
@@ -1317,6 +1341,9 @@ def state(installation):
 		b["grand_total"], b["rounded_total"] = flt(b.grand_total), flt(b.rounded_total)
 		b["outstanding"] = flt(b.pop("outstanding_amount"))
 		b["payments"] = _payments(b.name) if b.docstatus == 1 else []
+		b["has_file"] = bool(_bill_file(b.name))
+		b["lines"] = frappe.get_all("Purchase Invoice Item", filters={"parent": b.name}, order_by="idx asc",
+			fields=["description", "item_name", "qty", "uom", "rate", "amount"])
 	return {
 		"installation": inst.name, "consumer_name": inst.get("consumer_name"), "company": inst.company,
 		"task": {"code": CODE, "name": row.stage_name if row else _("Supplier Invoice")},
@@ -1325,8 +1352,59 @@ def state(installation):
 		"statement": _statement_summary(bills),
 		"suppliers": project_suppliers(inst, bills),
 
+		"can_delete": _can_delete(inst.name),
 		"can_edit": bool(frappe.has_permission(INSTALLATION, "write", inst.name)) and bool(row) and row.status != "Completed",
 	}
+
+
+def _bill_file(invoice):
+	"""The vendor's invoice as uploaded with the bill: the first file attached to it."""
+	return frappe.db.get_value("File", {"attached_to_doctype": "Purchase Invoice", "attached_to_name": invoice},
+		"name", order_by="creation asc")
+
+
+def _job_bill(inst, invoice):
+	if frappe.db.get_value("Purchase Invoice", invoice, "solar_installation") != inst.name:
+		frappe.throw(_("No such bill on this project."), frappe.DoesNotExistError)
+
+
+@frappe.whitelist()
+def bill_file(installation, invoice):
+	"""The vendor's own invoice, for whoever may see the project: in the browser when a PDF or a
+	picture, saved otherwise (an uploaded page must not run as the portal's)."""
+	_job_bill(_job(installation), invoice)
+	name = _bill_file(invoice)
+	if not name:
+		frappe.throw(_("No invoice file was uploaded with this bill."), frappe.DoesNotExistError)
+	doc = frappe.get_doc("File", name)
+	frappe.local.response.filename = doc.file_name
+	frappe.local.response.filecontent = doc.get_content()
+	frappe.local.response.type = "download"
+	if doc.file_name.lower().endswith((".pdf", ".jpg", ".jpeg", ".png", ".webp")):
+		frappe.local.response.display_content_as = "inline"
+
+
+def _can_delete(installation):
+	return bool(frappe.has_permission("Purchase Invoice", "delete") and frappe.has_permission(INSTALLATION, "read", installation))
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_bill(installation, invoice):
+	"""Cancel and delete a bill entered by mistake. One with a payment is kept."""
+	inst = _job(installation)
+	_job_bill(inst, invoice)
+	if not _can_delete(inst.name):
+		frappe.throw(_("Only Accounts may delete a supplier bill."), frappe.PermissionError)
+	payments = _payments(invoice)
+	if payments:
+		frappe.throw(_("This bill is paid by {0}. Cancel that payment first.").format(", ".join(p.name for p in payments)),
+			title=_("Not Deleted"))
+	pi = frappe.get_doc("Purchase Invoice", invoice)
+	pi.flags.ignore_permissions = True
+	if pi.docstatus == 1:
+		pi.cancel()
+	frappe.delete_doc("Purchase Invoice", invoice, force=True, ignore_permissions=True)
+	return state(inst.name)
 
 
 def project_suppliers(inst, bills):
