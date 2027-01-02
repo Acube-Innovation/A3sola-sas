@@ -78,11 +78,16 @@
 		}).join("<br>");
 		var action = b.docstatus === 1 && !paid && state.can_pay
 			? '<button type="button" class="a3s-btn a3s-btn--ghost a3s-supbill__pay" data-mark-paid="' + esc(b.name) + '">Mark as paid</button>' : "";
+		var link = ' class="a3s-textlink" data-bill="' + esc(b.name) + '"';
+		var tools = '<button type="button"' + link + " data-bill-list>View list</button>" +
+			(b.has_file ? ' &middot; <a class="a3s-textlink" target="_blank" rel="noopener" href="/api/method/a3_sola.api.supplier_bill.bill_file?installation=' +
+				encodeURIComponent(installation) + "&amp;invoice=" + encodeURIComponent(b.name) + '">Vendor invoice</a>' : "") +
+			(state.can_delete ? ' &middot; <button type="button"' + link + " data-bill-delete>Delete</button>" : "");
 		return "<tr><td>" + esc(b.bill_no || "") + "</td><td>" + esc(b.bill_date || "") + '</td><td class="num">' + money.format(b.total) +
 			'</td><td><a href="' + esc(b.url) + '">' + esc(b.name) + "</a>" + (b.docstatus === 1 ? "" : " (draft)") + "</td>" +
 			'<td><span class="a3s-supbill__pill ' + (paid ? "is-paid" : "is-unpaid") + '">' + esc(paid ? "Paid" : (b.status || "Unpaid")) + "</span>" +
 			(!paid && b.outstanding ? '<small class="a3s-field__hint" style="display:block">Due ' + money.format(b.outstanding) + "</small>" : "") + "</td>" +
-			"<td>" + ((pays && action ? pays + "<br>" + action : pays || action) || "&mdash;") + "</td></tr>";
+			"<td>" + ((pays && action ? pays + "<br>" + action : pays || action) || "&mdash;") + "</td><td>" + tools + "</td></tr>";
 	}
 
 	/* A supplier's card once it has a bill on the project: invoices come in by the one upload. */
@@ -103,7 +108,7 @@
 				'<span class="a3s-supbill__cardtools"><button type="button" class="a3s-textlink" data-edit-supplier="' + esc(c.supplier) + '">Edit details</button>' +
 				'<span class="a3s-supbill__pill ' + (c.state === "paid" ? "is-paid" : c.state === "none" ? "is-none" : "is-unpaid") + '">' + CARD_STATE[c.state] + "</span></span></div>" +
 				(mine.length ? '<div class="a3s-tablewrap"><table class="a3s-table"><thead><tr><th>Bill no.</th><th>Date</th><th class="num">Total</th>' +
-					"<th>Purchase Invoice</th><th>Status</th><th>Payment</th></tr></thead><tbody>" + mine.map(billRow).join("") + "</tbody></table></div>" : "") +
+					"<th>Purchase Invoice</th><th>Status</th><th>Payment</th><th>Actions</th></tr></thead><tbody>" + mine.map(billRow).join("") + "</tbody></table></div>" : "") +
 				'<div class="a3s-supbill__cardfoot">' +
 				(mine.length ? '<span class="a3s-field__hint">Billed ' + money.format(c.total) + " &middot; paid " + money.format(c.paid) +
 					' &middot; <b class="' + (c.due > 0 ? "is-due" : "is-paidtext") + '">due ' + money.format(c.due) + "</b></span>" : "") +
@@ -113,6 +118,46 @@
 				"</div></div>";
 		}).join("");
 		return html;
+	}
+
+	/* ------------------------------------------------------------- a bill's list, and deleting it */
+	function billModal(b, title, inner, buttons) {
+		var modal = document.createElement("div");
+		modal.className = "a3s-modal";
+		modal.setAttribute("role", "dialog");
+		modal.setAttribute("aria-modal", "true");
+		modal.innerHTML = '<div class="a3s-modal__panel a3s-supbill__paypanel"><p class="a3s-modal__title">' + title + "</p>" +
+			"<p><b>" + esc(b.bill_no || b.name) + "</b> from " + esc(b.supplier_name || b.supplier) + " &middot; " + money.format(b.total) + "</p>" +
+			inner + '<div class="a3s-form__actions" style="margin-top:0.75rem">' + buttons +
+			'<button type="button" class="a3s-btn a3s-btn--ghost" data-close>Close</button></div></div>';
+		document.body.appendChild(modal);
+		modal.addEventListener("click", function (e) { if (e.target === modal || e.target.closest("[data-close]")) modal.remove(); });
+		return modal;
+	}
+
+	function byName(name) { return state.bills.filter(function (b) { return b.name === name; })[0]; }
+
+	function showList(b) {
+		billModal(b, "Items on this bill", '<div class="a3s-tablewrap"><table class="a3s-table"><thead><tr><th>Description</th><th class="num">Qty</th><th>Unit</th>' +
+			'<th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' + b.lines.map(function (l) {
+				var text = String(l.description || l.item_name || "").replace(/<[^>]*>/g, " ");
+				return "<tr><td>" + esc(text) + '</td><td class="num">' + esc(l.qty) + "</td><td>" + esc(l.uom || "") +
+					'</td><td class="num">' + money.format(l.rate) + '</td><td class="num">' + money.format(l.amount) + "</td></tr>";
+			}).join("") + "</tbody></table></div>", "");
+	}
+
+	function deleteBill(b) {
+		var modal = billModal(b, "Delete this bill?",
+			"<p>Purchase Invoice " + esc(b.name) + " is cancelled and deleted, with its uploaded invoice.</p>" +
+			'<p class="a3s-attach__status" data-del-status hidden></p>',
+			'<button type="button" class="a3s-btn a3s-btn--primary" data-del>Delete</button>');
+		var note = modal.querySelector("[data-del-status]"), go = modal.querySelector("[data-del]");
+		go.addEventListener("click", function () {
+			go.disabled = true; note.hidden = false; note.dataset.tone = ""; note.textContent = "Deleting\u2026";
+			call("delete_bill", { installation: installation, invoice: b.name }).then(function (s) {
+				modal.remove(); state = s; paint(); setStatus("Bill " + (b.bill_no || b.name) + " is deleted.", "ok");
+			}).catch(function (e) { go.disabled = false; note.dataset.tone = "error"; note.textContent = e.message; });
+		});
 	}
 
 	/* ------------------------------------------------------------- paid or unpaid */
@@ -211,7 +256,8 @@
 			if (acc && sel.value !== "Reimbursement") sel.value = acc;
 		});
 		modal.querySelector('[data-pay="account"]').addEventListener("change", function () { toggleReimb(modal, due); });
-		modal.querySelector("[data-mp-save]").addEventListener("click", function () {
+		var save = modal.querySelector("[data-mp-save]");
+		save.addEventListener("click", function () {
 			var got = readPayment(modal, p);
 			var to = modal.querySelector("[data-pay-to]");
 			if (to) got.payment.party_bank_account = to.value;
@@ -223,6 +269,7 @@
 			var form = new FormData();
 			if (got.proof) form.append("proof", got.proof, got.proof.name);
 			note.hidden = false; note.dataset.tone = ""; note.textContent = "Saving the payment\u2026";
+			save.disabled = true; // one click, one payment
 			(card ? call("pay_supplier", { installation: installation, supplier: card.supplier, payment: JSON.stringify(got.payment) }, form)
 				: call("mark_paid", { installation: installation, invoice: invoice, payment: JSON.stringify(got.payment) }, form)).then(function (s) {
 				close(); state = s; paint();
@@ -230,7 +277,7 @@
 				var now = state.bills.filter(function (b) { return b.name === invoice; })[0] || {};
 				setStatus(invoice + (now.outstanding > 0 ? " is part paid, " + money.format(now.outstanding) + " still due" : " is paid") +
 					": its Payment Entry is made in ERPNext" + (got.payment.account === "Reimbursement" ? ", and the reimbursement claim raised." : "."), "ok");
-			}).catch(function (e) { note.dataset.tone = "error"; note.textContent = e.message; });
+			}).catch(function (e) { save.disabled = false; note.dataset.tone = "error"; note.textContent = e.message; });
 		});
 	}
 
@@ -834,6 +881,9 @@
 			draft.payment.status = st.dataset.payStatus; paint(); return;
 		}
 		if (mp) { markPaid(mp.dataset.markPaid); return; }
+		var bl = e.target.closest("[data-bill-list]"), bd = e.target.closest("[data-bill-delete]");
+		if (bl) { showList(byName(bl.dataset.bill)); return; }
+		if (bd) { deleteBill(byName(bd.dataset.bill)); return; }
 		var ps = e.target.closest("[data-pay-supplier]");
 		if (ps) { markPaid(null, cards()[+ps.dataset.paySupplier]); return; }
 		if (e.target.closest("[data-make-supplier]")) { makeSupplier(); return; }

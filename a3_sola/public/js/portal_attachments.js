@@ -376,6 +376,13 @@
 		/* What a document was read as, into the form, and said. */
 		function applyRead(out, fileName, documentType) {
 			var warned = out.warnings || [];
+			/* A supplier's invoice fills the item rows too: after the rows already entered. */
+			var grid = out.rows && document.querySelector("[data-item-table]");
+			if (grid) {
+				var kept = JSON.parse(grid.querySelector('input[name="__items"]').value || "[]").filter(function (r) { return r.item_code; });
+				grid.dispatchEvent(new CustomEvent("a3s:set-rows", { detail: kept.concat(out.rows) }));
+				warned = [out.rows.length + " item rows added."].concat(warned);
+			}
 			return applyFields(out.fields || {}, out.document_type || documentType, out).then(function (res) {
 				var parts = [];
 				if (res.filled.length) parts.push("Read " + fileName + ": filled " + res.filled.join(", ") + ".");

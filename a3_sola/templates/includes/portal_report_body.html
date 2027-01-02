@@ -10,15 +10,29 @@
 </div>
 <form class="a3s-list__filters" method="get" action="{{ report.route }}">
 	<div class="a3s-toolbar">
+		{%- if report.pick %}
+		<select class="a3s-toolbar__select" name="pick" aria-label="{{ report.pick }}" onchange="this.form.submit()">
+			<option value="">Choose a {{ report.pick | lower }}…</option>
+			{%- for o in options %}<option value="{{ o.value | e }}"{% if o.value == picked %} selected{% endif %}>{{ o.label | e }}</option>{%- endfor %}
+		</select>
+		{%- endif %}
 		{%- if shown.report_date is defined %}
 		<label class="a3s-toolbar__select">As on <input type="date" name="report_date" value="{{ shown.report_date }}" onchange="this.form.submit()"></label>
-		{%- else %}
+		{%- elif shown.from_date is defined %}
 		<input class="a3s-toolbar__select" type="date" name="from_date" value="{{ shown.from_date }}" aria-label="From date" onchange="this.form.submit()">
 		<span aria-hidden="true">to</span>
 		<input class="a3s-toolbar__select" type="date" name="to_date" value="{{ shown.to_date }}" aria-label="To date" onchange="this.form.submit()">
 		{%- endif %}
 	</div>
 </form>
+{%- if summary %}
+<div class="a3s-mockup__kpis" style="grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));margin-bottom:1rem">
+	{%- for label, value in summary %}
+	<div class="a3s-card a3s-kpi"><span class="a3s-kpi__label">{{ label }}</span><span class="a3s-kpi__value">{{ value }}</span></div>
+	{%- endfor %}
+</div>
+{%- endif %}
+{%- if note %}<p class="a3s-field__hint">{{ note }}</p>{%- endif %}
 {% if rows %}
 <div class="a3s-card a3s-tablewrap">
 	<table class="a3s-table" data-report-table>
@@ -33,7 +47,7 @@
 {% else %}
 <div class="a3s-card a3s-empty">
 	<h3 class="a3s-empty__title">Nothing to report</h3>
-	<p class="a3s-empty__text">There is nothing for {{ report.title | lower }} on these dates.</p>
+	<p class="a3s-empty__text">{% if report.pick and not picked %}Choose a {{ report.pick | lower }} above.{% elif report.pick and not shown %}Nothing is booked on this project yet.{% else %}There is nothing for {{ report.title | lower }} on these dates.{% endif %}</p>
 </div>
 {% endif %}
 <script>

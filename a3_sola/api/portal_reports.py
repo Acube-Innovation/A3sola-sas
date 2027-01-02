@@ -1,6 +1,7 @@
 # Copyright (c) 2026, Acube Innovations and contributors
 # For license information, please see license.txt
-"""Portal pages for three of ERPNext's own reports: receivables ageing, trial balance, stock balance.
+"""Portal pages for three of ERPNext's own reports - receivables ageing, trial balance, stock balance -
+and two ledgers (api/portal_ledgers): a customer's account and a project's income and expenses.
 
 Not an endpoint: each page runs the report on the server as the signed-in user, for their
 company, and draws the rows. `frappe.desk.query_report.run` does the permission check, so a
@@ -31,6 +32,10 @@ REPORTS = {
 		"report": "Stock Balance", "doctype": "Stock Ledger Entry", "dates": ("from_date", "to_date"),
 		"show": ("item_name", "warehouse", "opening_qty", "in_qty", "out_qty", "bal_qty", "val_rate", "bal_val"),
 	},
+	"customer-ledger": {"title": "Customer Ledger", "subtitle": "One customer's bills and payments", "icon": "ledger",
+		"doctype": "GL Entry", "ledger": "customer", "pick": "Customer", "dates": ("from_date", "to_date")},
+	"project-ledger": {"title": "Project Ledger", "subtitle": "A project's income, expenses and profit", "icon": "briefcase",
+		"doctype": "GL Entry", "ledger": "project", "pick": "Project", "dates": ()},
 }
 BASE = "/a3solaportal/reports/"
 
@@ -97,6 +102,16 @@ def report_context(context, slug):
 	if is_partner() or not frappe.has_permission(cfg["doctype"], "read"):
 		raise frappe.PermissionError(_("You cannot open this report."))
 	company = company_of_session() or frappe.defaults.get_global_default("company")
+	fill_shell(context, active_route=BASE + slug, page_title=cfg["title"],
+		crumbs=[{"label": "Home", "href": "/a3solaportal/dashboard"}, {"label": cfg["title"]}])
+	context.report = {**cfg, "slug": slug, "company": company, "route": BASE + slug}
+	if cfg.get("ledger"):
+		from a3_sola.api import portal_ledgers
+
+		build = portal_ledgers.customer if cfg["ledger"] == "customer" else portal_ledgers.project
+		currency = frappe.get_cached_value("Company", company, "default_currency")
+		context.update(build(company, currency, frappe.form_dict.get("pick") or "", _date, _cell))
+		return context
 	filters, shown = _filters(slug, company)
 	from frappe.desk.query_report import run
 
@@ -110,9 +125,6 @@ def report_context(context, slug):
 			continue
 		# A group line (Trial Balance's parents, the Total line) is drawn the way the report marks it.
 		rows.append({"cells": [_cell(c, r.get(c["fieldname"]), currency, _ledger(r, c)) for c in cols], "total": (r.get("account") or r.get("party") or r.get("item_code") or "Total").strip("'") == "Total"})
-	fill_shell(context, active_route=BASE + slug, page_title=cfg["title"],
-		crumbs=[{"label": "Home", "href": "/a3solaportal/dashboard"}, {"label": cfg["title"]}])
-	context.report = {**cfg, "slug": slug, "company": company, "route": BASE + slug}
 	context.headers = [{"label": _(c.get("label") or c["fieldname"]), "num": c.get("fieldtype") in ("Currency", "Float", "Int")} for c in cols]
 	context.rows = rows
 	context.shown = shown

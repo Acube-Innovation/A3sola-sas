@@ -32,7 +32,7 @@ from frappe.utils import cint, format_datetime, get_url
 from a3_sola.api import partner_scope
 from a3_sola.api.permissions import get_permitted_companies
 from a3_sola.api.settings import get_value
-from a3_sola.setup.employee_profile import EMPLOYEE_PROFILE
+from a3_sola.setup.employee_profile import ACCOUNTANT_PROFILE, EMPLOYEE_PROFILE
 
 ADMIN_ROLES = ("System Manager", "Solar CRM Manager")
 ADMIN_PROFILE = "Solar Tenant Administrator"
@@ -372,8 +372,17 @@ def _clean(data):
 	return data
 
 
+def _profile_of(data):
+	"""The kind's one profile; an Employee who keeps the books has the accountant's."""
+	from a3_sola.api.task_assignees import ACCOUNTS_ROLE, ROLE_DESIGNATIONS
+
+	if data.type == "Employee" and data.designation in ROLE_DESIGNATIONS[ACCOUNTS_ROLE]:
+		return ACCOUNTANT_PROFILE
+	return PROFILE_OF[data.type]
+
+
 def _ensure_profile(profile):
-	if profile == EMPLOYEE_PROFILE and not frappe.db.exists("Role Profile", profile):
+	if profile in (EMPLOYEE_PROFILE, ACCOUNTANT_PROFILE) and not frappe.db.exists("Role Profile", profile):
 		from a3_sola.setup import employee_profile
 
 		employee_profile.ensure()
@@ -419,7 +428,7 @@ def save_user(data, name=None):
 	if name and memberships.is_shared(name):
 		return _save_shared(name, data)
 	# One kind, one profile: setting it replaces every role the user held before.
-	profile = PROFILE_OF[data.type]
+	profile = _profile_of(data)
 	if name and data.type == "Admin":
 		current = frappe.db.get_value("User", name, ["name", "role_profile_name", "enabled"], as_dict=True)
 		if current and type_of(current) == "Admin" and is_admin_by_role(current):
@@ -486,7 +495,7 @@ def save_user(data, name=None):
 def _access_here(data):
 	"""(profile, roles) a user is given in this company: his kind's one profile, as a membership
 	rather than on the User - the same rule as for a login of his own (save_user)."""
-	profile = PROFILE_OF[data.type]
+	profile = _profile_of(data)
 	_ensure_profile(profile)
 	_check_staff(data, record=False)
 	return profile, memberships_profile_roles(profile)

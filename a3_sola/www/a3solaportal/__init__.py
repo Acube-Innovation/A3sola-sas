@@ -99,6 +99,8 @@ NAV_GROUPS = [
 			{"title": "Serial No", "sub": "Modules and inverters", "ic": "barcode", "route": "/a3solaportal/serial-numbers"},
 			{"title": "Chart of Accounts", "sub": "Ledger heads", "ic": "ledger", "route": "/a3solaportal/accounts"},
 			{"title": "General Ledger", "sub": "Posted transactions", "ic": "ledger", "route": "/a3solaportal/gl-entries"},
+			{"title": "Customer Ledger", "sub": "Bills, receipts and balance", "ic": "ledger", "route": "/a3solaportal/reports/customer-ledger"},
+			{"title": "Project Ledger", "sub": "Income, expenses and profit", "ic": "briefcase", "route": "/a3solaportal/reports/project-ledger"},
 			{"title": "Journal Entry", "sub": "Accounting adjustments", "ic": "ledger", "route": "/a3solaportal/journal-entries"},
 			{"title": "Receivables Ageing", "sub": "Who owes us, by how long", "ic": "wallet", "route": "/a3solaportal/reports/receivables"},
 			{"title": "Trial Balance", "sub": "Debit and credit by account", "ic": "ledger", "route": "/a3solaportal/reports/trial-balance"},

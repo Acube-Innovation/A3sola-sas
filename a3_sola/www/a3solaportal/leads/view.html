@@ -49,7 +49,9 @@
 		{%- if followup %}
 		<section class="a3s-card a3s-edit__card" id="followup" aria-labelledby="sec-followup" data-followup="{{ lead.name | e }}">
 			<h3 class="a3s-edit__card-title" id="sec-followup">Proposal follow-up</h3>
-			<p class="a3s-field__hint">Proposal <a href="{{ followup.url | e }}">{{ followup.proposal | e }}</a> sent {{ followup.sent_on }}. Record the customer's answer there to stop these.</p>
+			<p><a class="a3s-btn a3s-btn--primary" href="{{ followup.url | e }}" target="_blank" rel="noopener" aria-label="View PDF of proposal {{ followup.proposal | e }} (opens in a new tab)">
+				<svg class="a3s-ic" aria-hidden="true"><use href="#ic-eye"></use></svg> {{ followup.proposal | e }} (PDF)</a></p>
+			<p class="a3s-field__hint">Sent {{ followup.sent_on }}. Record the customer's answer on the <a href="{{ followup.proposal_route | e }}">proposal</a> to stop these.</p>
 			<ul class="a3s-notes">
 				{%- for s in followup.stages %}
 				<li class="a3s-note">

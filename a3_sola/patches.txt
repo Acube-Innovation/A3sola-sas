@@ -441,3 +441,5 @@ a3_sola.patches.v1_3.quotation_format_per_company
 a3_sola.patches.v1_3.branding_task_route
 # Jobs counted the offered panel and inverter options as installed.
 a3_sola.patches.v1_3.chosen_kit_counts
+# Accountants get the accounts and stock tabs.
+a3_sola.patches.v1_3.accountant_profile
